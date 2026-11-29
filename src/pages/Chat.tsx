@@ -428,6 +428,7 @@ const Tab3: React.FC = () => {
             // clear input
             //textInputRef.current!.value = "";
             textAreaInputRef.current!.value = "";
+            scheduleMsgInputResize();
 
             // close dm input
             //setShCallsign(false);
@@ -461,30 +462,53 @@ const Tab3: React.FC = () => {
   }, []);
 
 
-  // Keep the auto grow of the message input in sync with the native textarea. Ionic sizes the box from
-  // its own copy of the value (data-replicated-value), which on iOS can lag behind the native text,
-  // e.g. after an autocorrect or dictation edit. The box then stays one line high and clips the text.
-  // The native textarea is the source of truth, so we copy its value over on every kind of edit.
+  // Height of the message input: calculated here from the native textarea instead of Ionic's autoGrow.
+  // Ionic sizes the box from a hidden copy of the text (data-replicated-value) inside a grid with
+  // "grid-auto-rows: 100%" (a WebKit workaround). On iOS the box then sometimes stays one line high and the
+  // other lines are cut off. The scrollHeight of the textarea itself is reliable. Up to MSG_INPUT_MAX_LINES
+  // lines the box grows, then the text scrolls inside.
+  const MSG_INPUT_MAX_LINES = 4;
+  const resizeMsgInputRef = useRef<() => void>(() => {});
+  const scheduleMsgInputResize = () => { window.setTimeout(() => resizeMsgInputRef.current(), 30); };
+
   useEffect(() => {
     if (activeChatFilter === null) return;
     const ionTa = textAreaInputRef.current;
     if (!ionTa) return;
 
     let nativeTa: HTMLTextAreaElement | null = null;
-    const syncGrow = () => {
-      const wrapper = nativeTa?.closest('.native-wrapper') as HTMLElement | null;
-      if (nativeTa && wrapper) wrapper.dataset.replicatedValue = nativeTa.value;
+    let observer: ResizeObserver | null = null;
+    let lastWidth = 0;
+
+    const resize = () => {
+      if (!nativeTa) return;
+      const cs = window.getComputedStyle(nativeTa);
+      const lineH = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3 || 22;
+      const maxH = lineH * MSG_INPUT_MAX_LINES;
+      nativeTa.style.height = "auto";
+      const h = Math.max(lineH, Math.min(nativeTa.scrollHeight, maxH));
+      nativeTa.style.height = h + "px";
+      nativeTa.style.overflowY = nativeTa.scrollHeight > maxH ? "auto" : "hidden";
     };
-    const events = ['input', 'keyup', 'compositionend', 'change', 'focus'];
+    resizeMsgInputRef.current = resize;
+    const events = ["input", "keyup", "compositionend", "change", "focus"];
 
     ionTa.getInputElement().then(el => {
       nativeTa = el;
-      events.forEach(e => el.addEventListener(e, syncGrow));
-      syncGrow();
+      events.forEach(e => el.addEventListener(e, resize));
+      // the width changes with the orientation or the keyboard: the number of lines with it
+      observer = new ResizeObserver(entries => {
+        const w = entries[0].contentRect.width;
+        if (w !== lastWidth) { lastWidth = w; resize(); }
+      });
+      observer.observe(el);
+      resize();
     });
 
     return () => {
-      if (nativeTa) events.forEach(e => nativeTa!.removeEventListener(e, syncGrow));
+      if (nativeTa) events.forEach(e => nativeTa!.removeEventListener(e, resize));
+      observer?.disconnect();
+      resizeMsgInputRef.current = () => {};
     };
   }, [activeChatFilter]);
 
@@ -730,6 +754,7 @@ const Tab3: React.FC = () => {
         // Fill message text into the textarea
         if (textAreaInputRef.current) {
           textAreaInputRef.current.value = resendTxt;
+          scheduleMsgInputResize();
         }
         // If DM segment is active, fill toCall (the original recipient) into To Callsign input
         if (activeChatFilter === "DM") {
@@ -757,6 +782,7 @@ const Tab3: React.FC = () => {
           // in ALL/group channels prefill the message text with an @mention instead
           if (textAreaInputRef.current) {
             textAreaInputRef.current.value = "@" + replyToCall + " ";
+            scheduleMsgInputResize();
           }
         }
       }
@@ -1721,7 +1747,7 @@ const Tab3: React.FC = () => {
                   ref={textAreaInputRef}
                   autoCorrect='on' 
                   spellcheck={true} 
-                  autoGrow={true} 
+                  autoGrow={false} 
                   maxlength={MAX_CHAR_TEXTINPUT} 
                   rows={1}
                   placeholder='Type Message'
