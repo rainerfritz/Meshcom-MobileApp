@@ -1041,12 +1041,12 @@ const Tab1: React.FC = () => {
         bleDiag("MTU not available: " + error);
       }
 
-      for (let s of services) {
+      for (const s of services) {
         console.log("Service UUID: " + s.uuid);
         // get characterstics
-        for (let charact of s.characteristics) {
+        for (const charact of s.characteristics) {
           console.log("Characteristic UUID: " + charact.uuid);
-          for (let c of charact.descriptors)
+          for (const c of charact.descriptors)
             console.log("Descriptor UUID:: " + c.uuid);
         }
       }

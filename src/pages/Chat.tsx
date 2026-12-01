@@ -383,7 +383,7 @@ const Tab3: React.FC = () => {
 
         if(txMsg !== null ){
 
-          let txMsg_str = txMsg.toString();
+          const txMsg_str = txMsg.toString();
 
           let final_msg_str = "";
 
@@ -398,14 +398,14 @@ const Tab3: React.FC = () => {
 
             LogS.log(0,"CHAT SendMsg: " + final_msg_str);
 
-            let txt_enc = new TextEncoder(); // always utf-8
+            const txt_enc = new TextEncoder(); // always utf-8
             const enc_txt_msg = txt_enc.encode(final_msg_str);
             console.log("UTF-8 Encoded Msg: " + enc_txt_msg);
     
             const txt_len = enc_txt_msg.length;
             const txt_buffer = new ArrayBuffer(txt_len + 2);
     
-            let view1 = new DataView(txt_buffer);
+            const view1 = new DataView(txt_buffer);
             view1.setUint8(0, txt_len + 2);
             view1.setUint8(1, 0xA0);
     
@@ -549,7 +549,7 @@ const Tab3: React.FC = () => {
         // sound: "android.resource://io.ionic.meshcom/raw/morse_r.wav"
         const channels = await LocalNotifications.listChannels();
         console.log("Channels:");
-        for (let ch of channels.channels) {
+        for (const ch of channels.channels) {
           console.log("id: " + ch.id);
           console.log("importance " + ch.importance);
           console.log("sound " + ch.sound);

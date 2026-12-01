@@ -63,7 +63,7 @@ const NodeMap = () => {
   // show searchbar
   const [shSrchBar, setShSrchBar] = useState<boolean>(false);
   // list of positions searching for
-  let [results, setResults] = useState<PosType[]>([...positions]);
+  const [results, setResults] = useState<PosType[]>([...positions]);
   // remeber last state of show markerinfo
   const sh_point_search = useRef<boolean>(true);
 
@@ -432,9 +432,9 @@ const NodeMap = () => {
   // map the callsigns of the mheards into an array - needed for comparison
   const getMHcalls = ():string[] =>{
 
-    let mh_call_arr:string[] = [];
+    const mh_call_arr:string[] = [];
 
-    for(let mhs of mharr_s){
+    for(const mhs of mharr_s){
       if(mhs.mh_nodecall === currConfig.callSign){
 
         if(!mh_call_arr.includes(mhs.mh_callSign)){

@@ -2,7 +2,7 @@ import {Store} from "pullstate";
 import { PosType } from "../utils/AppInterfaces";
 
 
-let posArr_:PosType [] = [];
+const posArr_:PosType [] = [];
 
 const PosiStore = new Store({
     posArr:posArr_

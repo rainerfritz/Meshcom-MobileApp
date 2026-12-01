@@ -87,7 +87,7 @@ export function useMSG() {
         let via_str = " ";
 
         // get current time and date
-        let now_obj = new Date();
+        const now_obj = new Date();
         let now_timestamp = now_obj.getTime();
         console.log("Timestamp Now: " + now_timestamp);
 
@@ -119,15 +119,15 @@ export function useMSG() {
                 console.log("MSGID: " + msgID);
                 let route_calls = false;
                 let isDM_ = 0;    // flag broadcast or DM message
-                let dm_callsign_start = 0;  // start position of DM call in message
+                const dm_callsign_start = 0;  // start position of DM call in message
                 let dm_callsign = "";
-                let dm_call_arr: number[] = [];     // buffer for DM callsign
+                const dm_call_arr: number[] = [];     // buffer for DM callsign
                 let timestamp_node = 0;
                 let isGrpMsg_ = 0;
                 let grpNum_ = 0;
                 
                 // if txt or pos msg extract callsign
-                let call_arr: number[] = [];
+                const call_arr: number[] = [];
 
                 // if we have a via message with more than one callsign, store it here
                 // msg could be: 048 ! x040AA66D 04 0 OE1KFR-2,OE1KFR-1>*!4814.28N/01619.00E# 0 /A=242 0969
@@ -136,7 +136,7 @@ export function useMSG() {
                 // 034 : x00025236 05 0 OE1KFR-4>OE1KFR-2:Test HW:09 MOD:03 FCS:06FD V:0E
                 // instead of >* we have >CALLSIGN:
 
-                let route_arr: number[] = [];
+                const route_arr: number[] = [];
 
 
                 if(msg_type === 58 || msg_type === 33){
@@ -255,7 +255,7 @@ export function useMSG() {
                         }
 
                         // Extract the final routing element
-                        let last_elem_arr: number[] = [];
+                        const last_elem_arr: number[] = [];
                         let elem_idx = 0;
                         for (let i = last_sep_pos + 1; i < sep_pos; i++) {
                             last_elem_arr[elem_idx++] = msg.getUint8(i);
@@ -318,7 +318,7 @@ export function useMSG() {
                     }
 
                     //get text
-                    let txt_arr: number[] = [];
+                    const txt_arr: number[] = [];
 
                     
                     for (let i = 0; i < msg_len; i++) {
@@ -466,7 +466,7 @@ export function useMSG() {
                             }
 
                             case "--txpower": {
-                                let tx_pwr_ = +cmd_str_arr[1];
+                                const tx_pwr_ = +cmd_str_arr[1];
 
                                 if(tx_pwr_ >= 1 && tx_pwr_ <= 30){
                                     ConfigStore.update(s => {s.config.tx_pwr = tx_pwr_});
@@ -541,7 +541,7 @@ export function useMSG() {
                             }
 
                             case "--utcoff": {
-                                let utcoff_ = +cmd_str_arr[1];
+                                const utcoff_ = +cmd_str_arr[1];
                                 console.log("UTC Offset: " + utcoff_);
                                 if(utcoff_ >= -15 && utcoff_ <= 30){
                                     ConfigStore.update(s => {s.config.node_utc_offset = utcoff_});
@@ -608,7 +608,7 @@ export function useMSG() {
                     // Postext: 4711.55N/01444.60E_MeshCom Zeltweg /B=089/A=002451  -> Message with a comment
 
                     //get text
-                    let pos_arr:number[] = [];
+                    const pos_arr:number[] = [];
 
                     // HW id of the originating node, byte right after the 0x00 payload terminator (wire-format §1.1)
                     let hw_id = 0;
@@ -771,13 +771,13 @@ export function useMSG() {
                 console.log("Data Msg received");
 
                 // print the whole message
-                let msg_text = "";
+                const msg_text = "";
 
                 // GPSData, WxData, InfoData Message from Node "G", "W", "I"
                 const msg_type = String.fromCharCode(msg.getUint8(1));
 
                 // get the message from dataview as string
-                let txt_arr: number[] = [];
+                const txt_arr: number[] = [];
 
                 for (let i = 0; i < msg_len; i++) {
                     //read till 0x00 byte in APRS msg
@@ -785,7 +785,7 @@ export function useMSG() {
                     txt_arr[i] = msg.getUint8(i);
                 }
 
-                let msg_text_ = convBARRtoStr(txt_arr);
+                const msg_text_ = convBARRtoStr(txt_arr);
                 // convert to string
                 console.log("Data Msg: " + msg_text_);
 
@@ -846,7 +846,7 @@ export function useMSG() {
                                 console.log("Sat: " + sat);
                                 const sfix = gps_data.SFIX;
                                 console.log("Sfix: " + sfix);
-                                let DateTime_gps = gps_data.DATE;
+                                const DateTime_gps = gps_data.DATE;
                                 console.log("DateTime: " + DateTime_gps);
                                 //const utc_offset = gps_data.UTCOFF;
                                 //console.log("UTC Offset: " + utc_offset);
@@ -1340,7 +1340,7 @@ export function useMSG() {
 
     // convert string to ascii (number) array for sending to node
     const convSTRtoARR = (str:string): number[] => {
-        let ascii_arr: number[] = [];
+        const ascii_arr: number[] = [];
         for (let i = 0; i < str.length; i++) {
             ascii_arr[i] = str.charCodeAt(i);
         }
@@ -1350,10 +1350,10 @@ export function useMSG() {
 
     // convert byte array to string
     const convBARRtoStr = (arr: number[]): string => {
-        let str = String.fromCharCode.apply(null, arr);
+        const str = String.fromCharCode.apply(null, arr);
         const arr_len = arr.length;
         // bad design to copy the array. change the number arrays above to Uint8array
-        let textbuff = new Uint8Array(arr_len);
+        const textbuff = new Uint8Array(arr_len);
 
         for(let i=0; i<arr_len; i++){
             textbuff[i] = arr[i];
@@ -1392,10 +1392,10 @@ export function useMSG() {
         }
 
         // calculate the distance
-        let radlat1 = Math.PI * pos.lat / 180;
-        let radlat2 = Math.PI * own_lat / 180;
-        let theta = pos.lon - own_lon;
-        let radtheta = Math.PI * theta / 180;
+        const radlat1 = Math.PI * pos.lat / 180;
+        const radlat2 = Math.PI * own_lat / 180;
+        const theta = pos.lon - own_lon;
+        const radtheta = Math.PI * theta / 180;
         let distance = Math.sin(radlat1) * Math.sin(radlat2) + Math.cos(radlat1) * Math.cos(radlat2) * Math.cos(radtheta);
         if (distance > 1) {
             distance = 1;

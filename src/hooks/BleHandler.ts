@@ -78,14 +78,14 @@ export function useBLE() {
 
         if (cmd !== "") {
 
-            let txt_enc = new TextEncoder(); // always utf-8
+            const txt_enc = new TextEncoder(); // always utf-8
             const enc_txt_msg = txt_enc.encode(cmd);
             //console.log("UTF-8 CMD Msg: " + enc_txt_msg);
 
             const txt_len = enc_txt_msg.length;
             const txt_buffer = new ArrayBuffer(txt_len + 2);
 
-            let view1 = new DataView(txt_buffer);
+            const view1 = new DataView(txt_buffer);
             view1.setUint8(0, txt_len + 2);
             view1.setUint8(1, 0xA0);
 

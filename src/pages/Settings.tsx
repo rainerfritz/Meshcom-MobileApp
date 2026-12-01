@@ -165,12 +165,12 @@ const Tab2: React.FC = () => {
   // onewire pin ref
   const owPinInputRef = useRef<HTMLIonInputElement>(null);
   const owPinNr = useRef<number>(0);
-  let MAX_PIN_NUM = 60;
+  const MAX_PIN_NUM = 60;
 
   // userbutton pin ref
   const userBtnInputRef = useRef<HTMLIonInputElement>(null);
   const userBtnNr = useRef<number>(0);
-  let MAX_USER_BTN_NUM = 60;
+  const MAX_USER_BTN_NUM = 60;
 
   // Node UTC Time-Offset setting
   const node_utc_offset = useRef<number>(0);
@@ -218,7 +218,7 @@ const Tab2: React.FC = () => {
   const scanResult = useStoreState(ScanI2CStore, getScanResult);
 
   // timer to count how often sendpos and sendtrackwas sent
-  let now_obj = new Date();
+  const now_obj = new Date();
   const txpos_last = useRef<number>(Date.now());
   const minWaitTime_txpos = 10000; // 10 sec
 
@@ -628,7 +628,7 @@ const Tab2: React.FC = () => {
           return;
         }
 
-        let cal_len = call_s.length;
+        const cal_len = call_s.length;
         console.log("Callsign len: " + cal_len);
         
         if (cal_len > MAX_CALLSIGN_LEN) {
@@ -919,7 +919,7 @@ const Tab2: React.FC = () => {
 
       case "txpwr": {
 
-        let pwr = 0;
+        const pwr = 0;
 
         cmd_ = "--txpower " + tx_pwr.current.toString();
 

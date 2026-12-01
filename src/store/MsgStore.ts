@@ -2,7 +2,7 @@ import {Store} from "pullstate";
 import { MsgType } from "../utils/AppInterfaces";
 
 //let msgTypeArr = <MsgType []>[];
-let msgTypeArr:MsgType[] = [];
+const msgTypeArr:MsgType[] = [];
 
 /*interface MsgType {
     msgNr:number,

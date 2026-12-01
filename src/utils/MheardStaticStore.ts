@@ -21,7 +21,7 @@ class MheardStaticStore {
         //if we have the mheard in the array, update it
         console.log("Mheard Static Store: " + JSON.stringify(mheard));
         let mhfound = false;
-        let mh_dateStr = mheard.mh_date + "T" + mheard.mh_time;
+        const mh_dateStr = mheard.mh_date + "T" + mheard.mh_time;
         //console.log("Mheard DateTimeString: " + mh_dateStr);
         mheard.mh_timestamp = new Date(mh_dateStr).getTime();
         //console.log("Mheard Timestamp: " + mheard.mh_timestamp);
