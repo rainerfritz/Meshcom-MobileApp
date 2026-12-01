@@ -16,7 +16,6 @@ import AppActiveState from '../store/AppActive';
 import DevIDStore from '../store/DevIDstore';
 import BLEconnStore from '../store/BLEconnected';
 import {useBLE} from '../hooks/BleHandler';
-import DatabaseService from '../DBservices/DataBaseService';
 import ConfigObject from '../utils/ConfigObject';
 import { testPosis } from '../utils/TestMsgsPosis';
 

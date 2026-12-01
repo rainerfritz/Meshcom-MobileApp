@@ -530,7 +530,7 @@ class DatabaseService {
         }
         // check if we have connection
         const retCC = (await DatabaseService.connection.checkConnectionsConsistency()).result;
-        const conn = (await DatabaseService.connection?.isConnection(DatabaseService.dbName, false)).result;
+        const conn = (await DatabaseService.connection.isConnection(DatabaseService.dbName, false)).result;
         if (conn && retCC) {
             LogS.log(0, 'DB - getting SQLite Connection:' + conn);
             DatabaseService.db = await DatabaseService.connection.retrieveConnection(DatabaseService.dbName, false);
