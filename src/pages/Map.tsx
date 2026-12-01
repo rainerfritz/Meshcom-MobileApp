@@ -525,7 +525,7 @@ const NodeMap = () => {
                   <IonItem><IonText>No Search Results</IonText></IonItem>
                 </>:<>
                 {results.map((result) => (
-                  <IonItem onClick={() => goToCallsign(result)}>{result.callSign}</IonItem>
+                  <IonItem key={result.callSign} onClick={() => goToCallsign(result)}>{result.callSign}</IonItem>
                 ))}
                 </>}
                 
