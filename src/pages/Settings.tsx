@@ -28,7 +28,7 @@ import MheardStaticStore from '../utils/MheardStaticStore';
 import AprsSettingsStore from '../store/AprSettingsStore';
 import { usePhoneGps } from '../utils/PhoneGps';
 import { normalizeCallsignSsid } from '../utils/Callsign';
-import { checkIna226, inaNumText, inaSampleLabel, INA_SAMPLES, INA_SHUNT_MIN, INA_SHUNT_MAX, INA_IMAX_MAX } from '../utils/Ina226';
+import { checkIna226, inaNumText, inaSampleLabel, INA_SAMPLES, INA_SHUNT_MIN, INA_SHUNT_MAX, INA_IMAX_MIN, inaImaxLimit } from '../utils/Ina226';
 import { checkNetPassword, MAX_NET_PWD_CHARS } from '../utils/NetPassword';
 import { checkMaxVoltage, isSingleCellMaxV, MAXV_MIN, MAXV_MAX } from '../utils/MaxVoltage';
 import { checkManualCommand, MAX_MANUAL_CMD_BYTES } from '../utils/ManualCommand';
@@ -3260,7 +3260,7 @@ const Tab2: React.FC = () => {
                 <IonItem>
                   <IonInput value={inaShuntText} onIonInput={(ev) => setInaShuntText((ev.detail.value ?? "").toString())} label='Set Shunt' labelPlacement="floating" type='text' maxlength={7} inputmode="decimal"></IonInput>
                 </IonItem>
-                <div className="mc-field-label">Max. current in A (0 - {INA_IMAX_MAX})</div>
+                <div className="mc-field-label">Max. current in A ({INA_IMAX_MIN} - {inaImaxLimit(+inaShuntText.trim().replace(",", "."))})</div>
                 <IonItem>
                   <IonInput value={inaImaxText} onIonInput={(ev) => setInaImaxText((ev.detail.value ?? "").toString())} label='Set Max. Current' labelPlacement="floating" type='text' maxlength={5} inputmode="decimal"></IonInput>
                 </IonItem>
