@@ -43,7 +43,7 @@ import WxDataStore from '../store/WxData';
 import ScanI2CStore from '../store/ScanI2CStore';
 import SensorSettingsStore from '../store/SensorSettings';
 import { useRef } from 'react';
-import { PosType, MsgType, ConfType, MheardType, SensorSettings, WxData, GpsData, WifiSettings, InfoData, NodeSettings, AprsSettings, Mheard, SensorSettingsS1, WifiSettings2, NodeSettingsS1, InfoDataS1 } from '../utils/AppInterfaces';
+import { PosType, MsgType, ConfType, MheardType, SensorSettings, WxData, GpsData, WifiSettings, InfoData, NodeSettings, AprsSettings, Mheard, SensorSettingsS1, WifiSettings2, NodeSettingsS1, InfoDataS1, InfoDataS2 } from '../utils/AppInterfaces';
 import ConfigObject from '../utils/ConfigObject';
 import DatabaseService from '../DBservices/DataBaseService';
 import NodeInfoStore from '../store/NodeInfoStore';
@@ -57,6 +57,7 @@ import LogS from '../utils/LogService';
 import AprsSettingsStore from '../store/AprSettingsStore';
 import NodeSettingsStoreS1 from '../store/NodeSettingsStoreS1';
 import NodeInfoStoreS1 from '../store/NodeInfoStoreS1';
+import NodeInfoStoreS2 from '../store/NodeInfoStoreS2';
 import SensorSettingsS1Store from '../store/SensorSettingsS1';
 import WifiSettingsStore2 from '../store/WiFiSettings2';
 
@@ -1034,6 +1035,21 @@ export function useMSG() {
                                 // update node info S1 store
                                 NodeInfoStoreS1.update(s => {
                                     s.infoDataS1 = info_data_s1;
+                                });
+
+                                break;
+                            }
+
+                            case "IS2": {
+                                //{"TYP":"IS2","CHG":"charging","CHGMA":312}
+                                LogS.log(0, "NodeInfo S2 Data received!");
+
+                                const info_data_s2:InfoDataS2 = json_data;
+
+                                console.log("Charge state: " + info_data_s2.CHG + " " + info_data_s2.CHGMA);
+
+                                NodeInfoStoreS2.update(s => {
+                                    s.infoDataS2 = info_data_s2;
                                 });
 
                                 break;

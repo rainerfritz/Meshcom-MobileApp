@@ -36,6 +36,7 @@ import MheardStaticStore from '../utils/MheardStaticStore';
 import BleConfigFinish from '../store/BLEConfFin';
 import NodeSettingsStoreS1, { defaultNodeSettingsS1 } from '../store/NodeSettingsStoreS1';
 import NodeInfoStoreS1, { defaultInfoDataS1 } from '../store/NodeInfoStoreS1';
+import NodeInfoStoreS2, { defaultInfoDataS2 } from '../store/NodeInfoStoreS2';
 import UpdateFW from '../store/UpdtFW';
 import { RECOMMENDED_FW_VERSION, isFwOlderThan } from '../utils/FwVersion';
 import { usePhoneGps } from '../utils/PhoneGps';
@@ -1354,6 +1355,11 @@ const Tab1: React.FC = () => {
     // reset node info S1, so the build date of the previous node is not shown
     NodeInfoStoreS1.update(s => {
       s.infoDataS1 = { ...defaultInfoDataS1 };
+    });
+
+    // reset node info S2, so the charge state of the previous node is not shown
+    NodeInfoStoreS2.update(s => {
+      s.infoDataS2 = { ...defaultInfoDataS2 };
     });
 
     // reset manual disco flag (BLEconnStore.manual_disconnect was already captured atomically

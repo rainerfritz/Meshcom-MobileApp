@@ -214,6 +214,20 @@ export interface InfoDataS1 {
     BDATE: string
 }
 
+// Node Info S2 interface (third info json, battery charge state)
+/**
+ * idoc2["TYP"] = "IS2";
+ * idoc2["CHG"] = "no battery" | "charging" | "full" | "discharging";
+ * idoc2["CHGMA"] = signed mA, + into the battery, - out of it
+ * Only sent by boards with a PMU that knows the state (T-Beam variants). CHGMA is missing where the PMU
+ * has no current measurement (T-Beam Supreme, AXP2101) or the read failed.
+ */
+export interface InfoDataS2 {
+    TYP: string,
+    CHG: string,
+    CHGMA?: number
+}
+
 
 // sensor settings interface
 /**

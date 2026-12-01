@@ -6,7 +6,7 @@ import { useLocation } from 'react-router-dom';
 import { useStoreState } from 'pullstate';
 import { getConfigStore, getGpsData, getSensorSettings, getWxData, getDevID, getBLEconnStore, getAppActiveState } from '../store/Selectors';
 import ConfigStore from '../store/ConfStore';
-import { ConfType, GpsData, WxData, SensorSettings, SensorSettingsS1, InfoDataS1, NodeSettings } from '../utils/AppInterfaces';
+import { ConfType, GpsData, WxData, SensorSettings, SensorSettingsS1, InfoDataS1, InfoDataS2, NodeSettings } from '../utils/AppInterfaces';
 import {useBLE} from '../hooks/BleHandler';
 import AppActiveState  from '../store/AppActive';
 import { DevIDStore } from '../store';
@@ -23,10 +23,12 @@ import ConfigObject from '../utils/ConfigObject';
 import LogS from '../utils/LogService';
 import SensorSettingsS1Store from '../store/SensorSettingsS1';
 import NodeInfoStoreS1 from '../store/NodeInfoStoreS1';
+import NodeInfoStoreS2 from '../store/NodeInfoStoreS2';
 import { Clipboard } from '@capacitor/clipboard';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { inaReadings } from '../utils/Ina226';
+import { chargeInfo } from '../utils/BatteryCharge';
 
 
 
@@ -54,6 +56,10 @@ const Info: React.FC = () => {
 
   // node info S1 (build date)
   const infoDataS1_s:InfoDataS1 = NodeInfoStoreS1.useState(s => s.infoDataS1);
+
+  // node info S2 (battery charge state), only sent by boards with a PMU that reports it
+  const infoDataS2_s:InfoDataS2 = NodeInfoStoreS2.useState(s => s.infoDataS2);
+  const charge = chargeInfo(infoDataS2_s);
 
   // app active state
   const app_active_s:boolean = AppActiveState.useState(s => s.active);
@@ -236,8 +242,11 @@ const Info: React.FC = () => {
           <div className="mc-card mc-hero">
             <div className="mc-hero-top">
               <div>
-                <div className="mc-hero-main">{config_s.bat_perc}<small>%</small></div>
+                {charge?.noBattery
+                  ? <div className="mc-hero-main mc-hero-text">No Battery</div>
+                  : <div className="mc-hero-main">{config_s.bat_perc}<small>%</small></div>}
                 <div className="mc-hero-sub">Battery</div>
+                {charge && charge.text !== "" && <div className={"mc-hero-charge" + (charge.good ? " is-good" : "")}>{charge.text}</div>}
               </div>
               <div className="mc-stats">
                 <div className="mc-stat">
@@ -250,7 +259,7 @@ const Info: React.FC = () => {
                 </div>
               </div>
             </div>
-            <div className={"mc-meter " + batLevel}><span style={{ width: batWidth + "%" }}></span></div>
+            {!charge?.noBattery && <div className={"mc-meter " + batLevel}><span style={{ width: batWidth + "%" }}></span></div>}
           </div>
 
           <div className="mc-card">

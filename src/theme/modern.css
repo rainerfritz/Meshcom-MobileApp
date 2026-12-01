@@ -265,6 +265,23 @@ ion-toolbar.mc-toolbar {
   font-weight: 600;
 }
 
+/* "No Battery" instead of the percent value */
+.mc-hero-main.mc-hero-text {
+  font-size: 1.8rem;
+  line-height: 1.15;
+}
+
+/* charge state under the battery label (IS2) */
+.mc-hero-charge {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--mc-text-2);
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mc-hero-charge.is-good { color: var(--mc-good); }
+
 .mc-stats {
   display: flex;
   gap: 18px;
