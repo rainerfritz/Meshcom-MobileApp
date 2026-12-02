@@ -36,6 +36,7 @@ import MheardStaticStore from '../utils/MheardStaticStore';
 import BleConfigFinish from '../store/BLEConfFin';
 import NodeSettingsStoreS1, { defaultNodeSettingsS1 } from '../store/NodeSettingsStoreS1';
 import NodeSettingsStore from '../store/NodeSettingsStore';
+import SensorSettingsS1Store from '../store/SensorSettingsS1';
 import NodeInfoStoreS1, { defaultInfoDataS1 } from '../store/NodeInfoStoreS1';
 import NodeInfoStoreS2, { defaultInfoDataS2 } from '../store/NodeInfoStoreS2';
 import UpdateFW from '../store/UpdtFW';
@@ -1358,6 +1359,14 @@ const Tab1: React.FC = () => {
       delete s.nodeSettings.NOPMOTHER;
       delete s.nodeSettings.BLED;
       delete s.nodeSettings.CHGLED;
+    });
+
+    // same for the S1 keys only ESP32 nodes send
+    SensorSettingsS1Store.update(s => {
+      delete s.sensorSettingsS1.UV;
+      delete s.sensorSettingsS1.UVF;
+      delete s.sensorSettingsS1.WIND;
+      delete s.sensorSettingsS1.WINDP;
     });
 
     // reset node info S1, so the build date of the previous node is not shown

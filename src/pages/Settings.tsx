@@ -10,7 +10,7 @@ import { getDevID, getBLEconnStore, getConfigStore, getScanResult } from '../sto
 import ConfigStore from '../store/ConfStore';
 import { ConfType, InfoData, SensorSettings,WifiSettings, NodeSettings, SensorSettingsS1, WifiSettings2, NodeSettingsS1 } from '../utils/AppInterfaces';
 import { iosTransitionAnimation, RangeValue } from '@ionic/core';
-import { chevronDown, chevronForward, eyeOutline, eyeOffOutline, checkmarkCircle, idCardOutline, wifiOutline, mapOutline, chatboxOutline, pricetagOutline, bluetoothOutline, timeOutline, locationOutline, globeOutline, peopleOutline, toggleOutline, flashOutline, serverOutline, hardwareChipOutline, thermometerOutline, gitNetworkOutline, swapHorizontalOutline, gitBranchOutline, keyOutline, terminalOutline, constructOutline, listOutline, bulbOutline, desktopOutline } from 'ionicons/icons';
+import { chevronDown, chevronForward, eyeOutline, eyeOffOutline, checkmarkCircle, idCardOutline, wifiOutline, mapOutline, chatboxOutline, pricetagOutline, bluetoothOutline, timeOutline, locationOutline, globeOutline, peopleOutline, toggleOutline, flashOutline, serverOutline, hardwareChipOutline, thermometerOutline, gitNetworkOutline, swapHorizontalOutline, gitBranchOutline, keyOutline, terminalOutline, constructOutline, listOutline, bulbOutline, desktopOutline, sunnyOutline } from 'ionicons/icons';
 import {aprs_char_table, aprs_pri_symbols} from '../store/AprsSymbols';
 import AlertCard from '../components/AlertCard';
 import { useNavigate } from "react-router-dom";
@@ -30,6 +30,7 @@ import { usePhoneGps } from '../utils/PhoneGps';
 import { normalizeCallsignSsid } from '../utils/Callsign';
 import { checkIna226, inaNumText, inaSampleLabel, INA_SAMPLES, INA_SHUNT_MIN, INA_SHUNT_MAX, INA_IMAX_MIN, inaImaxLimit } from '../utils/Ina226';
 import { ledSettings, chargeLedChoice, chargeLedCmd, ChargeLedChoice } from '../utils/NodeLeds';
+import { parseWindPin, WIND_PIN_MAX } from '../utils/WindSensor';
 import { checkNetPassword, MAX_NET_PWD_CHARS } from '../utils/NetPassword';
 import { checkMaxVoltage, isSingleCellMaxV, MAXV_MIN, MAXV_MAX } from '../utils/MaxVoltage';
 import { checkManualCommand, MAX_MANUAL_CMD_BYTES } from '../utils/ManualCommand';
@@ -315,6 +316,13 @@ const Tab2: React.FC = () => {
   const [shExtUdp, setShExtUdp] = useState<boolean>(false);
 
   const [shDisplaySet, setShDisplaySet] = useState<boolean>(false);
+
+  // UV sensor and anemometer, shown only if the node sends the keys in S1
+  const [shUvWind, setShUvWind] = useState<boolean>(false);
+  const [windPinText, setWindPinText] = useState<string>("");
+  useEffect(() => {
+    setWindPinText(sensorSettingsS1_s.WINDP !== undefined ? String(sensorSettingsS1_s.WINDP) : "");
+  }, [sensorSettingsS1_s.WINDP]);
 
   // LEDs of the node, shown only for the keys the node sends in SN
   const leds = ledSettings(nodeSettings);
@@ -1947,6 +1955,24 @@ const Tab2: React.FC = () => {
     sendTxtCmd("netCmd");
   }
 
+  // anemometer pin. The node answers with S1 if it takes the pin and stays silent if it refuses it, so the field
+  // goes back to the value of the node and follows it from there
+  const setWindPin = () => {
+    const pin = parseWindPin(windPinText);
+    if (pin === null) {
+      setAlHeader("Wind pin not set!");
+      setAlMsg("The pin has to be a whole number from 0 to " + WIND_PIN_MAX + ", 0 = no pin.");
+      setShAlertCard(true);
+      return;
+    }
+    net_cmd_str.current = "--windpin " + pin;
+    sendTxtCmd("netCmd");
+    setWindPinText(String(sensorSettingsS1_s.WINDP ?? ""));
+    setAlHeader("Wind pin sent");
+    setAlMsg("The field shows the new pin once the node has taken it over.");
+    setShAlertCard(true);
+  }
+
   // INA226: send one command, the node answers with its sensor settings (S1)
   const sendInaCmd = (cmd: string) => {
     ina_cmd_str.current = cmd;
@@ -3312,6 +3338,47 @@ const Tab2: React.FC = () => {
                     ))}
                   </IonSelect>
                 </IonItem>
+              </div>}
+          </div>}
+
+              {/*UV sensor and anemometer*/}
+          {(sensorSettingsS1_s.UV !== undefined || sensorSettingsS1_s.WIND !== undefined) && <div className='mc-fold' style={{ marginTop: 20 }}>
+            <div className='mc-fold-head' onClick={() => setShUvWind(!shUvWind)}>
+              <div className="mc-icon"><IonIcon icon={sunnyOutline} /></div>
+              <div className="mc-card-title">UV / Wind Sensor</div>
+              <IonIcon className="mc-fold-chev" icon={shUvWind ? chevronDown : chevronForward} />
+            </div>
+            {shUvWind &&
+              <div className='mc-card'>
+                {sensorSettingsS1_s.UV !== undefined && <>
+                  <div className="mc-card-head">
+                    <div className="mc-title"><span className="mc-card-title">UV Sensor (LTR390)</span></div>
+                  </div>
+                  <IonItem>
+                    <IonToggle enableOnOffLabels={true} checked={sensorSettingsS1_s.UV} onIonChange={(ev) => { if (ev.detail.checked !== sensorSettingsS1_s.UV) sendNetToggle("uv", !ev.detail.checked); }}>Enable</IonToggle>
+                  </IonItem>
+                  {sensorSettingsS1_s.UV && <div className="mc-field-label">{sensorSettingsS1_s.UVF ? "UV sensor found on the I2C bus." : "No UV sensor found on the I2C bus."}</div>}
+                </>}
+                {sensorSettingsS1_s.WIND !== undefined && <>
+                  <div className="mc-card-head" style={{ marginTop: 20 }}>
+                    <div className="mc-title"><span className="mc-card-title">Anemometer</span></div>
+                  </div>
+                  <IonItem>
+                    <IonToggle enableOnOffLabels={true} checked={sensorSettingsS1_s.WIND} onIonChange={(ev) => { if (ev.detail.checked !== sensorSettingsS1_s.WIND) sendNetToggle("wind", !ev.detail.checked); }}>Enable</IonToggle>
+                  </IonItem>
+                  {sensorSettingsS1_s.WIND && sensorSettingsS1_s.WINDP === 0 && <div className="mc-field-label">No pin set, the wind sensor does not measure.</div>}
+                  <div className="mc-card-head mc-split" style={{ marginTop: 20 }}>
+                    <div className="mc-title"><span className="mc-card-title">GPIO Pin (0 = none)</span></div>
+                    <div>
+                      <IonButton size="small" fill="outline" color='success' onClick={() => setWindPin()}>
+                        <IonIcon icon={checkmarkCircle} ></IonIcon>
+                      </IonButton>
+                    </div>
+                  </div>
+                  <IonItem>
+                    <IonInput value={windPinText} onIonInput={(ev) => setWindPinText((ev.detail.value ?? "").toString())} label='Set Wind Pin' labelPlacement="floating" type='text' maxlength={2} inputmode="numeric"></IonInput>
+                  </IonItem>
+                </>}
               </div>}
           </div>}
             </>}

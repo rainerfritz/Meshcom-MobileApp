@@ -29,6 +29,7 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { inaReadings } from '../utils/Ina226';
 import { chargeInfo } from '../utils/BatteryCharge';
+import { sensorChips, SensorState } from '../utils/SensorChips';
 
 
 
@@ -217,9 +218,10 @@ const Info: React.FC = () => {
   const showTemp = tempSensorOn || wx_s.TEMP !== 0;
   const showTout = SensorSettings_s.OW || wx_s.TOUT !== 0;
 
-  // sensor ON/OFF chip
-  const chip = (label:string, on:boolean) => (
-    <span className={"mc-chip " + (on ? "is-on" : "")} key={label}>{label}</span>
+  // sensor chip: on, off, or enabled but not found on the node
+  const chip = (label:string, state:SensorState) => (
+    <span className={"mc-chip" + (state === "on" ? " is-on" : state === "missing" ? " is-missing" : "")} key={label}
+      title={state === "missing" ? label + " not found" : undefined}>{label}</span>
   );
 
 
@@ -305,15 +307,7 @@ const Info: React.FC = () => {
             </div>
             <div className="mc-section-title">Enabled sensors</div>
             <div className="mc-chips">
-              {chip("BME280", SensorSettings_s.BME)}
-              {chip("BMP280", SensorSettings_s.BMP)}
-              {chip("BMP390", SensorSettings_s.BMP3)}
-              {chip("BME680", SensorSettings_s[680])}
-              {chip("MCU811", SensorSettings_s[811])}
-              {chip("LPS", SensorSettings_s.LPS33)}
-              {chip("OneWire", SensorSettings_s.OW)}
-              {chip("AHT-20", SensorSettings_s.AHT)}
-              {chip("INA226", sensorSettingsS1_s.INA226)}
+              {sensorChips(SensorSettings_s, sensorSettingsS1_s).map((c) => chip(c.label, c.state))}
             </div>
             <div className="mc-rows mc-rows-after">
               {row("OneWire Pin", SensorSettings_s.OWPIN)}

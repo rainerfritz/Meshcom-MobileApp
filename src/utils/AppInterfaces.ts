@@ -295,7 +295,12 @@ export interface SensorSettingsS1 {
     SHT: boolean,
     SHTF: boolean,
     "226": boolean,
-    "226F": boolean
+    "226F": boolean,
+    // UV sensor (LTR390) and anemometer, only ESP32 nodes send these keys (also without a sensor attached)
+    UV?: boolean,    // --uv on/off
+    UVF?: boolean,   // UV sensor found
+    WIND?: boolean,  // --wind on/off
+    WINDP?: number   // GPIO of the anemometer (--windpin), 0 = none
 }
 
 // wifi settings interface

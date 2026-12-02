@@ -213,6 +213,17 @@ ion-toolbar.mc-toolbar {
   opacity: 1;
 }
 
+/* sensor enabled on the node, but not found */
+.mc-chip.is-missing {
+  color: var(--mc-bad);
+  background: color-mix(in srgb, var(--mc-bad) 14%, transparent);
+  border-color: color-mix(in srgb, var(--mc-bad) 30%, transparent);
+}
+
+.mc-chip.is-missing::before {
+  opacity: 1;
+}
+
 .mc-badge {
   display: inline-block;
   padding: 3px 10px;
