@@ -360,9 +360,9 @@ export interface WifiSettings2 {
     nsetdoc["MCR"] = meshcom_settings.node_cr;
     nsetdoc["MBW"] = meshcom_settings.node_bw;
     nsetdoc["GWNPOS"] = bGATEWAY_NOPOS;
-    nsetdoc["MHONLY"] = bMHONLY;
     nsetdoc["NOALL"] = bNoMSGtoALL;
     nsetdoc["GWS"] = meshcom_settings.node_gwsrv;
+ * nsetdoc["NOPMOTHER"], ["BLED"], ["CHGLED"] (newer firmware). BLED / CHGLED are left out if that LED is not fitted.
  */
 export interface NodeSettings {
     TYP: string,
@@ -380,9 +380,11 @@ export interface NodeSettings {
     MCR: number,
     MBW: number,
     GWNPOS: boolean,
-    MHONLY: boolean,
     NOALL: boolean,
-    GWS: string
+    GWS: string,
+    NOPMOTHER?: boolean, // no foreign direct messages to the EXTUDP peer, missing = firmware without this setting
+    BLED?: boolean,      // board LED on, missing = no board LED
+    CHGLED?: boolean     // true = charge LED follows charging, false = dark, missing = no charge LED
 }
 
 // Node Settings additional interface
@@ -407,7 +409,9 @@ export interface NodeSettingsS1 {
     MTU?: number,   // network MTU (--mtu)
     VOLT?: boolean, // true = display shows the battery voltage, false = percent
     NCON?: boolean, // net console on, missing = not in the firmware build
-    KISS?: number   // KISS/TCP bit mask: 1 on, 2 TX, 4 RxMeta, 8 Auth, missing = not in the firmware build
+    KISS?: number,  // KISS/TCP bit mask: 1 on, 2 TX, 4 RxMeta, 8 Auth, missing = not in the firmware build
+    MWAKE?: boolean, // a message wakes a display that is switched off (--msgwake), missing = older firmware
+    LEDNF?: string  // LEDs not fitted, e.g. "CHGLED". Not used, SN leaves out BLED / CHGLED for them anyway
 }
 
 // APRS Settings interface 

@@ -35,6 +35,7 @@ import ConfigObject from '../utils/ConfigObject';
 import MheardStaticStore from '../utils/MheardStaticStore';
 import BleConfigFinish from '../store/BLEConfFin';
 import NodeSettingsStoreS1, { defaultNodeSettingsS1 } from '../store/NodeSettingsStoreS1';
+import NodeSettingsStore from '../store/NodeSettingsStore';
 import NodeInfoStoreS1, { defaultInfoDataS1 } from '../store/NodeInfoStoreS1';
 import NodeInfoStoreS2, { defaultInfoDataS2 } from '../store/NodeInfoStoreS2';
 import UpdateFW from '../store/UpdtFW';
@@ -1350,6 +1351,13 @@ const Tab1: React.FC = () => {
     // reset node settings S1, so a node without SN1 (older firmware) does not show the values of the previous node
     NodeSettingsStoreS1.update(s => {
       s.nodeSettingsS1 = { ...defaultNodeSettingsS1 };
+    });
+
+    // forget the SN keys a node only sends if it has the feature, so the next node does not show them before its SN
+    NodeSettingsStore.update(s => {
+      delete s.nodeSettings.NOPMOTHER;
+      delete s.nodeSettings.BLED;
+      delete s.nodeSettings.CHGLED;
     });
 
     // reset node info S1, so the build date of the previous node is not shown

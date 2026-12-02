@@ -10,7 +10,7 @@ import { getDevID, getBLEconnStore, getConfigStore, getScanResult } from '../sto
 import ConfigStore from '../store/ConfStore';
 import { ConfType, InfoData, SensorSettings,WifiSettings, NodeSettings, SensorSettingsS1, WifiSettings2, NodeSettingsS1 } from '../utils/AppInterfaces';
 import { iosTransitionAnimation, RangeValue } from '@ionic/core';
-import { chevronDown, chevronForward, eyeOutline, eyeOffOutline, checkmarkCircle, idCardOutline, wifiOutline, mapOutline, chatboxOutline, pricetagOutline, bluetoothOutline, timeOutline, locationOutline, globeOutline, peopleOutline, toggleOutline, flashOutline, serverOutline, hardwareChipOutline, thermometerOutline, gitNetworkOutline, swapHorizontalOutline, gitBranchOutline, keyOutline, terminalOutline, constructOutline, listOutline } from 'ionicons/icons';
+import { chevronDown, chevronForward, eyeOutline, eyeOffOutline, checkmarkCircle, idCardOutline, wifiOutline, mapOutline, chatboxOutline, pricetagOutline, bluetoothOutline, timeOutline, locationOutline, globeOutline, peopleOutline, toggleOutline, flashOutline, serverOutline, hardwareChipOutline, thermometerOutline, gitNetworkOutline, swapHorizontalOutline, gitBranchOutline, keyOutline, terminalOutline, constructOutline, listOutline, bulbOutline, desktopOutline } from 'ionicons/icons';
 import {aprs_char_table, aprs_pri_symbols} from '../store/AprsSymbols';
 import AlertCard from '../components/AlertCard';
 import { useNavigate } from "react-router-dom";
@@ -29,6 +29,7 @@ import AprsSettingsStore from '../store/AprSettingsStore';
 import { usePhoneGps } from '../utils/PhoneGps';
 import { normalizeCallsignSsid } from '../utils/Callsign';
 import { checkIna226, inaNumText, inaSampleLabel, INA_SAMPLES, INA_SHUNT_MIN, INA_SHUNT_MAX, INA_IMAX_MIN, inaImaxLimit } from '../utils/Ina226';
+import { ledSettings, chargeLedChoice, chargeLedCmd, ChargeLedChoice } from '../utils/NodeLeds';
 import { checkNetPassword, MAX_NET_PWD_CHARS } from '../utils/NetPassword';
 import { checkMaxVoltage, isSingleCellMaxV, MAXV_MIN, MAXV_MAX } from '../utils/MaxVoltage';
 import { checkManualCommand, MAX_MANUAL_CMD_BYTES } from '../utils/ManualCommand';
@@ -312,6 +313,16 @@ const Tab2: React.FC = () => {
 
   // ext. UDP Interface Settings
   const [shExtUdp, setShExtUdp] = useState<boolean>(false);
+
+  const [shDisplaySet, setShDisplaySet] = useState<boolean>(false);
+
+  // LEDs of the node, shown only for the keys the node sends in SN
+  const leds = ledSettings(nodeSettings);
+  const [shLeds, setShLeds] = useState<boolean>(false);
+  const [chgLedSel, setChgLedSel] = useState<ChargeLedChoice>("on");
+  useEffect(() => {
+    if (nodeSettings.CHGLED !== undefined) setChgLedSel(chargeLedChoice(nodeSettings.CHGLED));
+  }, [nodeSettings.CHGLED]);
   const ext_udp_ip_ref = useRef<HTMLIonInputElement>(null);
   const ext_udp_IP_str = useRef<string>("");
   const ext_udp_enable_str = useRef<string>("");
@@ -332,7 +343,6 @@ const Tab2: React.FC = () => {
   const [maxHopSel, setMaxHopSel] = useState<number>(4);
   const [shMaxV, setShMaxV] = useState<boolean>(false);
   const [maxVText, setMaxVText] = useState<string>("");
-  const [shBattDisp, setShBattDisp] = useState<boolean>(false);
   const [battDispSel, setBattDispSel] = useState<string>("volt");
   const [shMtu, setShMtu] = useState<boolean>(false);
   const [mtuSel, setMtuSel] = useState<number>(1280);
@@ -875,16 +885,6 @@ const Tab2: React.FC = () => {
         break;
       }
 
-      case "display": {
-
-        if (config_s.display_off) {
-          cmd_ = "--display on";
-        } else {
-          cmd_ = "--display off";
-        }
-        break;
-      }
-
       case "track": {
 
         if (config_s.track_on) {
@@ -1337,6 +1337,12 @@ const Tab2: React.FC = () => {
 
       case "mtu": {
         cmd_ = "--mtu " + mtuSel;
+        break;
+      }
+
+      // charge LED menu (--charge led on/off)
+      case "chargeLed": {
+        cmd_ = chargeLedCmd(chgLedSel);
         break;
       }
 
@@ -2963,9 +2969,6 @@ const Tab2: React.FC = () => {
                     <IonButton expand="block" fill={nodeSettings.GW ? 'solid' : 'outline'} slot='start' onClick={() => sendTxtCmd("gw")}>GATEWAY</IonButton>
                   </div>
                   <div >
-                    <IonButton expand="block" fill={nodeSettings.DISP ? 'outline' : 'solid'} slot='start' onClick={() => sendTxtCmd("display")}>DISPLAY</IonButton>
-                  </div>
-                  <div >
                     <IonButton expand="block" fill={nodeInfo_s.BOOST ? 'solid' : 'outline'} slot='start' onClick={() => sendTxtCmd("rxboost")}>RX Gain Boost</IonButton>
                   </div>
                   <div>
@@ -3055,6 +3058,43 @@ const Tab2: React.FC = () => {
                 </div>
               </>}
             </> : <></>}
+          </div>
+
+          {/*Display of the node: on/off (SN DISP is true when it is off) and --msgwake (SN1 MWAKE)*/}
+          <div className='mc-fold'>
+            <div className='mc-fold-head' onClick={() => setShDisplaySet(!shDisplaySet)}>
+              <div className="mc-icon"><IonIcon icon={desktopOutline} /></div>
+              <div className="mc-card-title">Display</div>
+              <IonIcon className="mc-fold-chev" icon={shDisplaySet ? chevronDown : chevronForward} />
+            </div>
+            {shDisplaySet &&
+              <div className='mc-card'>
+                <IonItem>
+                  <IonToggle enableOnOffLabels={true} checked={!nodeSettings.DISP} onIonChange={(ev) => { if (ev.detail.checked !== !nodeSettings.DISP) sendNetToggle("display", !ev.detail.checked); }}>Display</IonToggle>
+                </IonItem>
+                {nodeSettingsS1_s.MWAKE !== undefined && <>
+                  <IonItem>
+                    <IonToggle enableOnOffLabels={true} checked={nodeSettingsS1_s.MWAKE} onIonChange={(ev) => { if (ev.detail.checked !== nodeSettingsS1_s.MWAKE) sendNetToggle("msgwake", !ev.detail.checked); }}>Msg wakes Display</IonToggle>
+                  </IonItem>
+                  <div className="mc-field-label">A message switches on a display that is off.</div>
+                </>}
+                {nodeSettingsS1_s.VOLT !== undefined && <>
+                  <div className="mc-card-head mc-split" style={{ marginTop: 20 }}>
+                    <div className="mc-title"><span className="mc-card-title">Battery Display</span></div>
+                    <div>
+                      <IonButton size="small" fill="outline" color='success' onClick={() => sendTxtCmd("battDisp")}>
+                        <IonIcon icon={checkmarkCircle} ></IonIcon>
+                      </IonButton>
+                    </div>
+                  </div>
+                  <IonItem>
+                    <IonSelect value={battDispSel} interface="action-sheet" interfaceOptions={customActionSheetOptions} placeholder="Battery Display" onIonChange={(ev) => setBattDispSel(ev.detail.value)}>
+                      <IonSelectOption value="volt">Voltage</IonSelectOption>
+                      <IonSelectOption value="proz">Percent</IonSelectOption>
+                    </IonSelect>
+                  </IonItem>
+                </>}
+              </div>}
           </div>
 
           
@@ -3301,6 +3341,43 @@ const Tab2: React.FC = () => {
           </div>}
 
 
+          {/*LEDs of the node: board LED switch and charge LED menu*/}
+          {leds.any && <div className='mc-fold'>
+            <div className='mc-fold-head' onClick={() => setShLeds(!shLeds)}>
+              <div className="mc-icon"><IonIcon icon={bulbOutline} /></div>
+              <div className="mc-card-title">Board LEDs</div>
+              <IonIcon className="mc-fold-chev" icon={shLeds ? chevronDown : chevronForward} />
+            </div>
+            {shLeds &&
+              <div className='mc-card'>
+                {leds.board && <>
+                  <div className="mc-card-head">
+                    <div className="mc-title"><span className="mc-card-title">Board LED</span></div>
+                  </div>
+                  <IonItem>
+                    <IonToggle enableOnOffLabels={true} checked={!!nodeSettings.BLED} onIonChange={(ev) => { if (ev.detail.checked !== !!nodeSettings.BLED) sendNetToggle("board led", !ev.detail.checked); }}>Enable</IonToggle>
+                  </IonItem>
+                </>}
+                {leds.charge && <>
+                  <div className="mc-card-head mc-split" style={leds.board ? { marginTop: 20 } : undefined}>
+                    <div className="mc-title"><span className="mc-card-title">Charge LED</span></div>
+                    <div>
+                      <IonButton size="small" fill="outline" color='success' onClick={() => sendTxtCmd("chargeLed")}>
+                        <IonIcon icon={checkmarkCircle} ></IonIcon>
+                      </IonButton>
+                    </div>
+                  </div>
+                  <IonItem>
+                    <IonSelect value={chgLedSel} interface="action-sheet" interfaceOptions={customActionSheetOptions} placeholder="Charge LED" onIonChange={(ev) => setChgLedSel(ev.detail.value)}>
+                      <IonSelectOption value="on">Follows charging</IonSelectOption>
+                      <IonSelectOption value="off">Off</IonSelectOption>
+                    </IonSelect>
+                  </IonItem>
+                </>}
+              </div>}
+          </div>}
+
+
           <div className='mc-fold'>
             <div className='mc-fold-head' onClick={() => setShFixedIPSet(!shFixedIPSet)}>
               <div className="mc-icon"><IonIcon icon={gitNetworkOutline} /></div>
@@ -3395,6 +3472,12 @@ const Tab2: React.FC = () => {
                 <IonItem>
                   <IonToggle enableOnOffLabels={true} checked={wifiSettings2_s.EUDP} onIonChange={(ev) => enableExtUDP(ev)}>Enable</IonToggle>
                 </IonItem>
+                {nodeSettings.NOPMOTHER !== undefined && <>
+                  <IonItem>
+                    <IonToggle enableOnOffLabels={true} checked={nodeSettings.NOPMOTHER} onIonChange={(ev) => { if (ev.detail.checked !== nodeSettings.NOPMOTHER) sendNetToggle("nopmother", !ev.detail.checked); }}>No foreign DMs</IonToggle>
+                  </IonItem>
+                  <div className="mc-field-label">Direct messages between other stations are not forwarded to the UDP peer.</div>
+                </>}
               </div>
             </>}
           </div>
@@ -3519,32 +3602,6 @@ const Tab2: React.FC = () => {
                 </IonItem>
               </div>}
           </div>
-
-
-          {nodeSettingsS1_s.VOLT !== undefined && <div className='mc-fold'>
-            <div className='mc-fold-head' onClick={() => setShBattDisp(!shBattDisp)}>
-              <div className="mc-icon"><IonIcon icon={flashOutline} /></div>
-              <div className="mc-card-title">Battery Display</div>
-              <IonIcon className="mc-fold-chev" icon={shBattDisp ? chevronDown : chevronForward} />
-            </div>
-            {shBattDisp &&
-              <div className='mc-card'>
-                <div className="mc-card-head mc-split">
-                  <div className="mc-title"><span className="mc-card-title">Show on the node display</span></div>
-                  <div>
-                    <IonButton size="small" fill="outline" color='success' onClick={() => sendTxtCmd("battDisp")}>
-                      <IonIcon icon={checkmarkCircle} ></IonIcon>
-                    </IonButton>
-                  </div>
-                </div>
-                <IonItem>
-                  <IonSelect value={battDispSel} interface="action-sheet" interfaceOptions={customActionSheetOptions} placeholder="Battery Display" onIonChange={(ev) => setBattDispSel(ev.detail.value)}>
-                    <IonSelectOption value="volt">Voltage</IonSelectOption>
-                    <IonSelectOption value="proz">Percent</IonSelectOption>
-                  </IonSelect>
-                </IonItem>
-              </div>}
-          </div>}
 
 
           <div className='mc-fold'>
