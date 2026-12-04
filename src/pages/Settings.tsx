@@ -39,6 +39,7 @@ import { TZ_PRESETS, MAX_TZ_CHARS, checkTzRule, findTzPreset } from '../utils/Ti
 import WxDataStore from '../store/WxData';
 import SensorSettingsS1Store from '../store/SensorSettingsS1';
 import WifiSettingsStore2 from '../store/WiFiSettings2';
+import { hasWifi, wifiTxPowerCmd, wifiTxPowerOption, WIFI_TXPOWER_OPTIONS } from '../utils/WifiTxPower';
 import NodeSettingsStoreS1 from '../store/NodeSettingsStoreS1';
 import GpsDataStore from '../store/GpsData';
 
@@ -73,6 +74,12 @@ const Tab2: React.FC = () => {
   // own NTP server is set on the node (empty or "none" = not set)
   const ownNtpSet = !!wifiSettings2_s.OWNNTP && wifiSettings2_s.OWNNTP.trim() !== "" && wifiSettings2_s.OWNNTP.trim().toLowerCase() !== "none";
   const nodeSettingsS1_s:NodeSettingsS1 = NodeSettingsStoreS1.useState(s => s.nodeSettingsS1);
+
+  // WiFi TX power, absent with older firmware
+  const [wifiTxPowSel, setWifiTxPowSel] = useState<number | undefined>(undefined);
+  useEffect(() => {
+    setWifiTxPowSel(wifiTxPowerOption(wifiSettings2_s.TXPOW));
+  }, [wifiSettings2_s]);
 
   // node settings
   const nodeSettings:NodeSettings = useStoreState(NodeSettingsStore, s => s.nodeSettings);
@@ -729,6 +736,17 @@ const Tab2: React.FC = () => {
   }
 
 
+  // send the WiFi TX power to the node
+  const setWifiTxPower = () => {
+    if (wifiTxPowSel === undefined) return;
+    sendTxtCmd("wifiTxPower");
+    setAlHeader("WiFi TX Power set!");
+    // T-Deck and T-Deck+ do not reboot on their own
+    setAlMsg(nodeInfo_s.HWID === 8 || nodeInfo_s.HWID === 46 ? "Setting saved to node! Reboot the node to apply it." : "Setting saved to node! Will reboot in 15s.");
+    setShAlertCard(true);
+  }
+
+
   // set APRS Symbol Config
   const setAprsSymbols = () => {
 
@@ -1265,6 +1283,12 @@ const Tab2: React.FC = () => {
       case "setwifi": {
         cmd_ = "--setssid " + ssidWifi_str.current + " --setpwd " + pwdWifi_str.current;
         console.log("Wifi CMD to node: " + cmd_);
+        break;
+      }
+
+      // WiFi TX power in dBm
+      case "wifiTxPower": {
+        cmd_ = wifiTxPowerCmd(wifiTxPowSel!);
         break;
       }
 
@@ -2725,6 +2749,21 @@ const Tab2: React.FC = () => {
               <IonInput ref={wifipwdInputRef} label='Set WiFi Password' labelPlacement="floating" placeholder='PWD' type={shWifiPwd ? 'text' : 'password'} maxlength={MAX_PWD_CHARS}></IonInput>
               <IonIcon slot='end' icon={shWifiPwd ? eyeOffOutline : eyeOutline} onClick={() => setShWifiPwd(!shWifiPwd)}></IonIcon>
             </IonItem>
+            {hasWifi(nodeInfo_s.HWID) && wifiSettings2_s.TYP === "S2" && wifiSettings2_s.TXPOW !== undefined && <>
+              <div className="mc-card-head mc-split" style={{ marginTop: 16 }}>
+                <div className="mc-field-label">WiFi TX Power:</div>
+                <IonButton size="small" fill="outline" color='success' disabled={wifiTxPowSel === undefined} onClick={() => setWifiTxPower()}>
+                  <IonIcon icon={checkmarkCircle} ></IonIcon>
+                </IonButton>
+              </div>
+              <IonItem>
+                <IonSelect value={wifiTxPowSel} interface="action-sheet" interfaceOptions={customActionSheetOptions} aria-label="WiFi TX Power" placeholder="Node default" onIonChange={(ev) => setWifiTxPowSel(+ev.detail.value)}>
+                  {WIFI_TXPOWER_OPTIONS.map((o) => (
+                    <IonSelectOption key={o.dbm} value={o.dbm}>{o.label}</IonSelectOption>
+                  ))}
+                </IonSelect>
+              </IonItem>
+            </>}
           </div>
 
 
