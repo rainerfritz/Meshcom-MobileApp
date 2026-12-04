@@ -15,6 +15,7 @@ import {aprs_char_table, aprs_pri_symbols} from '../store/AprsSymbols';
 import AlertCard from '../components/AlertCard';
 import { useNavigate } from "react-router-dom";
 import ScanI2CStore from '../store/ScanI2CStore';
+import { formatI2cScan } from '../utils/I2cScan';
 import SensorSettingsStore from '../store/SensorSettings';
 import BLEconnStore from '../store/BLEconnected';
 import DataBaseService from '../DBservices/DataBaseService';
@@ -2381,15 +2382,6 @@ const Tab2: React.FC = () => {
 
 
 
-  // open an Alert Card if ScanI2C changed
-  useEffect(() => {
-      if (scanResult.length > 0) {
-        setAlHeader("Scan I2C Bus");
-        setAlMsg(scanResult);
-        setShAlertCard(true);
-      }
-  }, [scanResult]);
-
 
   // handle Frequency Preset Selection
   const freqPresetChanged = (event: string) => {
@@ -2519,6 +2511,15 @@ const Tab2: React.FC = () => {
           header={alHeader}
           message={alMsg}
           onDismiss={() => setShAlertCard(false)}
+        />
+
+        {/* I2C scan result: cleared on dismiss, so the same result opens the card again */}
+        <AlertCard
+          isOpen={scanResult.length > 0}
+          header="Scan I2C Bus"
+          message={formatI2cScan(scanResult)}
+          className="i2c-scan"
+          onDismiss={() => ScanI2CStore.update(s => { s.scanresult = "" })}
         />
 
         <IonAlert

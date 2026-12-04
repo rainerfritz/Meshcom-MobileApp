@@ -1,3 +1,10 @@
 .alert .alert-message {
     font-size: 1.12em;
 }
+
+.alert.i2c-scan .alert-message {
+    white-space: pre-wrap;
+    text-align: left;
+    font-family: monospace;
+    font-size: 0.95em;
+}

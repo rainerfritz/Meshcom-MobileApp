@@ -7,9 +7,10 @@ interface IonAlertProps {
     header: string;
     message: string;
     onDismiss: () => void;
+    className?: string;
   }
 
-export const AlertCard: React.FunctionComponent<IonAlertProps> = ({isOpen, header, message, onDismiss}) => {
+export const AlertCard: React.FunctionComponent<IonAlertProps> = ({isOpen, header, message, onDismiss, className}) => {
 
     return (
         <>
@@ -19,7 +20,7 @@ export const AlertCard: React.FunctionComponent<IonAlertProps> = ({isOpen, heade
                 header={header}
                 message={message}
                 buttons={['OK']}
-                className="alert"
+                className={className ? `alert ${className}` : "alert"}
             />
         </>
     );
