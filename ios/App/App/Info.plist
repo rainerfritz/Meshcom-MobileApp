@@ -52,8 +52,8 @@
             <string>bluetooth-central</string>
         </array>
         <key>NSLocationWhenInUseUsageDescription</key>
-        <string>Our app uses geolocation to set location on bluetooth connected microntrollers</string>
+        <string>Our app uses geolocation to set location on bluetooth connected microcontrollers</string>
         <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-        <string>Our app uses geolocation to set location on bluetooth connected microntrollers. The location is only read while the app is open.</string>
+        <string>Our app uses geolocation to set location on bluetooth connected microcontrollers. The location is only read while the app is open.</string>
 </dict>
 </plist>
