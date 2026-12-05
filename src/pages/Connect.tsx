@@ -31,6 +31,7 @@ import { App } from '@capacitor/app';
 import { Capacitor, PluginListenerHandle } from '@capacitor/core';
 import { ForegroundService } from '@capawesome-team/capacitor-android-foreground-service';
 import { FGS_BUTTON_EXIT } from '../utils/ForegroundServiceManager';
+import { bleNeedsLocationOnThisPhone } from '../utils/BleLocation';
 import ConfigSyncWatchdog, { SyncProgress } from '../utils/ConfigSyncWatchdog';
 import { ConfigSyncRetry } from '../components/ConfigSyncRetry';
 import BLEconnStore from '../store/BLEconnected';
@@ -252,15 +253,21 @@ const Tab1: React.FC = () => {
     }
   }
 
-  // check on android if location services are enabled
+  // Android 11 and older: the BLE scan needs the location services switched on, else it finds nothing without an error.
+  // Android 12 and newer scan without location (neverForLocation), there is nothing to check (see BleLocation.ts).
+  const locSettingsOpenedAt = useRef<number>(0);
   const checkLocSettingAndroid = async () => {
-    console.log("Checking Location Services on Android");
+    if (!(await bleNeedsLocationOnThisPhone())) return;
     const loc_enabled = await BleClient.isLocationEnabled();
-    if (!loc_enabled) {
-      console.log("Android Location Service disabled!");
-      // open Location settings in android
-      await BleClient.openLocationSettings();
-    }
+    if (loc_enabled) return;
+    LogS.log(1, "Android 11 or older and location services disabled, the BLE scan cannot find nodes");
+    // mount and the first scan both check: open the settings only once
+    if (Date.now() - locSettingsOpenedAt.current < 10_000) return;
+    locSettingsOpenedAt.current = Date.now();
+    setAlHeader("Location services needed");
+    setAlMsg("On Android 11 and older, Bluetooth can only find nodes while the location services are switched on.");
+    setShAlertCard(true);
+    await BleClient.openLocationSettings();
   }
 
 
@@ -496,15 +503,9 @@ const Tab1: React.FC = () => {
       }
     }
 
-    // on android we need to have location services enabled to work with BLE
+    // only Android 11 and older need the location services for the scan
     if (pltfrm.current === "android") {
-      const loc_enabled = await BleClient.isLocationEnabled();
-
-      if (!loc_enabled) {
-        LogS.log(1, "Android Location Service disabled!");
-        // open Location settings in android
-        await BleClient.openLocationSettings();
-      }
+      await checkLocSettingAndroid();
     }
   }
 
@@ -630,10 +631,13 @@ const Tab1: React.FC = () => {
       setAlHeader("Error on BLE Scan!");
       const err_msg = (error as Error).message;
       if(err_msg.includes("Permission")){
-        setAlMsg("Please enable Location Services and Bluetooth!");
-        if(pltfrm.current === "android"){
-          // check if location services are enabled
+        if (await bleNeedsLocationOnThisPhone()) {
+          setAlMsg("Please allow Location and enable Location Services and Bluetooth!");
           checkLocSettingAndroid();
+        } else {
+          setAlMsg(pltfrm.current === "android"
+            ? "Please allow Nearby devices for MeshCom and enable Bluetooth!"
+            : "Please allow Bluetooth for MeshCom and enable Bluetooth!");
         }
       } else {
         setAlMsg(err_msg);
@@ -995,8 +999,9 @@ const Tab1: React.FC = () => {
           }
         }
 
-        // make a disconnect before connecting when on android
-        await BleClient.initialize();
+        // make a disconnect before connecting when on android. Same options as for the scan: without
+        // androidNeverForLocation the plugin also asks for the location permission and fails the connect if denied
+        await BleClient.initialize({ androidNeverForLocation: true });
         // A failing disconnect (e.g. "Disconnection timeout." on a closed GATT object left over from a
         // connect timeout) must not block the connect. The plugin closes the old GATT object itself.
         const tDisco = Date.now();
