@@ -322,9 +322,11 @@ class DatabaseService {
             console.log('DB Writing text message:' + msg.msgTXT);
 
             try {
-                const id = Date.now();
-                const query_str = `INSERT INTO TextMessages (id,timestamp, msgNr, msgTime, fromCall, toCall, msgTXT, via, ack, isDM, isGrpMsg, grpNum, notify) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`;
-                const values = [id, msg.timestamp, msg.msgNr, msg.msgTime, msg.fromCall, msg.toCall, msg.msgTXT, msg.via, msg.ack, msg.isDM, msg.isGrpMsg, msg.grpNum, msg.notify];
+                // the id is assigned by SQLite (INTEGER PRIMARY KEY = rowid). It was Date.now() before: messages that
+                // arrive in a burst (config sync, data buffered while the app was in the background) got the same id
+                // within one millisecond and the second insert failed with a UNIQUE constraint, the message was lost.
+                const query_str = `INSERT INTO TextMessages (timestamp, msgNr, msgTime, fromCall, toCall, msgTXT, via, ack, isDM, isGrpMsg, grpNum, notify) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`;
+                const values = [msg.timestamp, msg.msgNr, msg.msgTime, msg.fromCall, msg.toCall, msg.msgTXT, msg.via, msg.ack, msg.isDM, msg.isGrpMsg, msg.grpNum, msg.notify];
                 const ret = await DatabaseService.db.run(query_str, values);
                 console.log('DB writeTxtMsg ret:' + ret.changes?.values);
                 // read back all messages
@@ -477,9 +479,9 @@ class DatabaseService {
         if (DatabaseService.db) {
             console.log('DB Writing position:', pos.callSign);
             try {
-                const id = Date.now();
-                const query_str = `INSERT INTO positions (id,timestamp, callSign, lat, lon, alt, bat, hw, pressure, temperature, humidity, qnh, comment, temp_2, co2, alt_press, gas_res, neighbour_count, groups, symbol_table, symbol, din, vbus, vcurrent, name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`;
-                const values = [id, pos.timestamp, pos.callSign, pos.lat, pos.lon, pos.alt, pos.bat, pos.hw, pos.pressure, pos.temperature, pos.humidity, pos.qnh, pos.comment, pos.temp_2, pos.co2, pos.alt_press, pos.gas_res, pos.neighbour_count, pos.groups, pos.symbol_table, pos.symbol, pos.din ?? null, pos.vbus ?? null, pos.vcurrent ?? null, pos.name ?? ""];
+                // the id is assigned by SQLite, see writeTxtMsg (Date.now() collided in a burst of new positions)
+                const query_str = `INSERT INTO positions (timestamp, callSign, lat, lon, alt, bat, hw, pressure, temperature, humidity, qnh, comment, temp_2, co2, alt_press, gas_res, neighbour_count, groups, symbol_table, symbol, din, vbus, vcurrent, name) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`;
+                const values = [pos.timestamp, pos.callSign, pos.lat, pos.lon, pos.alt, pos.bat, pos.hw, pos.pressure, pos.temperature, pos.humidity, pos.qnh, pos.comment, pos.temp_2, pos.co2, pos.alt_press, pos.gas_res, pos.neighbour_count, pos.groups, pos.symbol_table, pos.symbol, pos.din ?? null, pos.vbus ?? null, pos.vcurrent ?? null, pos.name ?? ""];
                 const ret = await DatabaseService.db.run(query_str, values);
                 console.log('DB writePos ret:', ret.changes?.values);
                 // update the store
