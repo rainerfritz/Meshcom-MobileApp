@@ -32,6 +32,7 @@ import { Capacitor, PluginListenerHandle } from '@capacitor/core';
 import { ForegroundService } from '@capawesome-team/capacitor-android-foreground-service';
 import { FGS_BUTTON_EXIT } from '../utils/ForegroundServiceManager';
 import { bleNeedsLocationOnThisPhone } from '../utils/BleLocation';
+import { PhonePosResult, phonePosText, nodeHasNoPosition } from '../utils/GeoError';
 import ConfigSyncWatchdog, { SyncProgress } from '../utils/ConfigSyncWatchdog';
 import { ConfigSyncRetry } from '../components/ConfigSyncRetry';
 import BLEconnStore from '../store/BLEconnected';
@@ -137,6 +138,11 @@ const Tab1: React.FC = () => {
 
   //show set config Alert state
   const setConfAl = ShouldConfStore.useState(s => s.shouldConf);
+  // popup "node has no position" after the config sync, and the result of taking the phone position from it
+  const [shNoPos, setShNoPosState] = useState<boolean>(false);
+  const shNoPosRef = useRef<boolean>(false);
+  const setShNoPos = (v: boolean) => { shNoPosRef.current = v; setShNoPosState(v); };
+  const [noPosResult, setNoPosResult] = useState<PhonePosResult | null>(null);
 
   //config from sate store
   const config_s:ConfType = ConfigStore.useState(s => s.config);
@@ -397,7 +403,7 @@ const Tab1: React.FC = () => {
     // the config finished while we were in the background, so the chat redirect was skipped
     if (isAppActive && confFinInBackground.current) {
       confFinInBackground.current = false;
-      if (nodeConfFin > 0 && !setConfAl) {
+      if (nodeConfFin > 0 && !setConfAl && !shNoPosRef.current) {
         LogS.log(0, "Connect - Config finished in background, redirect to chat");
         navigate("/chat");
       }
@@ -1486,14 +1492,18 @@ const Tab1: React.FC = () => {
       console.log("Connect - Node Config Finished!");
       setShLoadConf(false);
 
-      // set the current position from GPS and send the position to the node if unconfigured
-      if (config_s.callSign === "XX0XXX-00" || config_s.callSign === "" || (config_s.lat === 0 && config_s.lon === 0)) {
-        LogS.log(0, "Connect - Unconfigured Node or no Location set!");
-        // give the node a default location from phone
-        LogS.log(0, "Connect - Setting Initial Position from Phone");
-        setCurrPosGPS();
-        // delay to give the node time to save the position
-        setTimeout(() => { }, 2000);
+      // unconfigured node: give it a default location from the phone. Silent if the phone has none: the
+      // "Unconfigured Node" popup already sends the user to the settings, where "Set Location" explains why it fails
+      const unconfigured = config_s.callSign === "XX0XXX-00" || config_s.callSign === "";
+      if (unconfigured) {
+        LogS.log(0, "Connect - Unconfigured Node, setting initial position from phone");
+        setCurrPosGPS().then((r) => LogS.log(0, "Connect - initial position from phone: " + r));
+      }
+      // configured node without position (0/0): tell the user, on android and iOS
+      const noPos = nodeHasNoPosition(config_s.callSign, config_s.lat, config_s.lon);
+      if (noPos) {
+        LogS.log(0, "Connect - Node has no position (0/0)");
+        setShNoPos(true);
       }
 
       // start the TimeSync Manager
@@ -1514,7 +1524,8 @@ const Tab1: React.FC = () => {
       }
 
       // redirect to chat
-      if (isAppActive && !setConfAl) {
+      // not with an open popup: the chat tab would hide it, the popup navigates when it closes
+      if (isAppActive && !setConfAl && !noPos) {
         navigate("/chat");
       } else if (!isAppActive) {
         // do it when the app comes back
@@ -1634,6 +1645,43 @@ const Tab1: React.FC = () => {
                 },
               },
             ]}
+          />
+
+          <IonAlert
+            isOpen={shNoPos}
+            backdropDismiss={false}
+            header="Node has no position"
+            message="The node has no position set (0/0). Take the position of the phone, or set it by hand in the Settings."
+            buttons={[
+              { text: "Later", role: "cancel", handler: () => { setShNoPos(false); if (isAppActive) navigate("/chat"); } },
+              { text: "Settings", handler: () => { setShNoPos(false); navigate("/settings"); } },
+              {
+                text: "Phone GPS",
+                handler: () => {
+                  setShNoPos(false);
+                  setCurrPosGPS().then((r) => {
+                    LogS.log(0, "Connect - position from phone after no-position popup: " + r);
+                    setNoPosResult(r);
+                  });
+                },
+              },
+            ]}
+          />
+
+          {/* result of "Phone GPS" in the no-position popup, then on to the chat (or the settings to enter it by hand) */}
+          <IonAlert
+            isOpen={noPosResult !== null}
+            header={phonePosText(noPosResult).header}
+            message={phonePosText(noPosResult).message}
+            buttons={noPosResult === 'ok' ? ['OK'] : [
+              { text: "Later", role: "cancel" },
+              { text: "Settings", handler: () => { navigate("/settings"); } },
+            ]}
+            onDidDismiss={(ev) => {
+              const toSettings = ev.detail.role !== "cancel" && noPosResult !== 'ok' && ev.detail.role !== "backdrop";
+              setNoPosResult(null);
+              if (!toSettings && isAppActive) navigate("/chat");
+            }}
           />
 
           <AlertCard

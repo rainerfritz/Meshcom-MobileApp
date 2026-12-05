@@ -13,6 +13,9 @@ import { iosTransitionAnimation, RangeValue } from '@ionic/core';
 import { chevronDown, chevronForward, eyeOutline, eyeOffOutline, checkmarkCircle, idCardOutline, wifiOutline, mapOutline, chatboxOutline, pricetagOutline, bluetoothOutline, timeOutline, locationOutline, globeOutline, peopleOutline, toggleOutline, flashOutline, serverOutline, hardwareChipOutline, thermometerOutline, gitNetworkOutline, swapHorizontalOutline, gitBranchOutline, keyOutline, terminalOutline, constructOutline, listOutline, bulbOutline, desktopOutline, sunnyOutline } from 'ionicons/icons';
 import {aprs_char_table, aprs_pri_symbols} from '../store/AprsSymbols';
 import AlertCard from '../components/AlertCard';
+import { PhonePosResult, phonePosText } from '../utils/GeoError';
+import { BleClient } from '@capacitor-community/bluetooth-le';
+import { Capacitor } from '@capacitor/core';
 import { useNavigate } from "react-router-dom";
 import ScanI2CStore from '../store/ScanI2CStore';
 import { formatI2cScan } from '../utils/I2cScan';
@@ -147,6 +150,8 @@ const Tab2: React.FC = () => {
 
   // alertcard handling
   const [shAlertCard, setShAlertCard] = useState<boolean>(false);
+  // result of "Set Location - Phone GPS", null = no popup
+  const [locResult, setLocResult] = useState<PhonePosResult | null>(null);
   const [alHeader, setAlHeader] = useState<string>("");
   const [alMsg, setAlMsg] = useState<string>("");
 
@@ -694,8 +699,8 @@ const Tab2: React.FC = () => {
    */
   const setCurrentPosGPS = async () => {
     console.log("Setting Current Position GPS");
-
-    await setCurrPosGPS();
+    // the user asked for it: every result gets an answer (the automatic offer after a connect stays silent)
+    setLocResult(await setCurrPosGPS());
   };
 
 
@@ -2535,6 +2540,24 @@ const Tab2: React.FC = () => {
           header={alHeader}
           message={alMsg}
           onDismiss={() => setShAlertCard(false)}
+        />
+
+        {/* result of "Set Location - Phone GPS" */}
+        <IonAlert
+          isOpen={locResult !== null}
+          onDidDismiss={() => setLocResult(null)}
+          header={phonePosText(locResult).header}
+          message={phonePosText(locResult).message}
+          className="alert"
+          buttons={locResult === 'denied' || (locResult === 'disabled' && Capacitor.getPlatform() === 'android')
+            ? [
+                { text: 'Cancel', role: 'cancel' },
+                {
+                  text: locResult === 'denied' ? 'App Settings' : 'Location Settings',
+                  handler: () => { locResult === 'denied' ? BleClient.openAppSettings() : BleClient.openLocationSettings(); },
+                },
+              ]
+            : ['OK']}
         />
 
         {/* I2C scan result: cleared on dismiss, so the same result opens the card again */}

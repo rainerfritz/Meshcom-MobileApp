@@ -4,6 +4,7 @@ import {useBLE} from '../hooks/BleHandler';
 import ConfigObject from './ConfigObject';
 import GpsDataStore from '../store/GpsData';
 import LogS from './LogService';
+import { classifyGeoError, PhonePosResult } from './GeoError';
 
 
 
@@ -20,7 +21,8 @@ export function usePhoneGps() {
 
   const getGpsLocation = async (): Promise<{lat:number, lon:number, alt:number, timestamp:number}>  => {
 
-    const coordinates = await Geolocation.getCurrentPosition();
+    // an approximate position is enough for the node, the timeout keeps a phone without a fix from hanging
+    const coordinates = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 15000 });
     
     const timestamp_ = coordinates.timestamp;
     let lon_gps = coordinates.coords.longitude;
@@ -47,25 +49,36 @@ export function usePhoneGps() {
    * Position Settings from phone are: length 1B | Msg ID 1B | 4B lat/lon/alt | 1B save_settings_flag
    * Save_flag is 0x0A for save and 0x0B for don't save on node
    */
-  const setCurrPosGPS = async () => {
-
-      const posObjGPS = await getGpsLocation();
-      let cmd_str = "";
-
-      if(posObjGPS.alt !== undefined && posObjGPS.lat !== undefined && posObjGPS.lon !== undefined){
-
-        console.log("Phone GPS Latitude: " + posObjGPS.lat + ", Longitude: " + posObjGPS.lon + ", Altitude: " + posObjGPS.alt);
-        cmd_str = "--setlat " + posObjGPS.lat + " --setlon " + posObjGPS.lon + " --setalt " + posObjGPS.alt;
-
-        // send command to node
-        sendTxtCmdNode(cmd_str);
-        
-      } else {
-        LogS.log(1, "Phone GPS: Position data is incomplete. Cannot set position on node.");
-        return;
+  /**
+   * Take the phone position and send it to the node. Never throws: the result tells the caller why it failed, so the
+   * Settings button can explain it and the automatic offer after a connect stays silent.
+   */
+  const setCurrPosGPS = async (): Promise<PhonePosResult> => {
+    let posObjGPS;
+    try {
+      // a permission that is already refused is not asked again (Android would not show the dialog anyway)
+      const perm = await Geolocation.checkPermissions();
+      if (perm.location === 'denied' && perm.coarseLocation === 'denied') {
+        LogS.log(1, "Phone GPS: location permission denied, position not set");
+        return 'denied';
       }
-  
-    };
+      posObjGPS = await getGpsLocation();
+    } catch (error) {
+      const result = classifyGeoError(error);
+      LogS.log(1, "Phone GPS: no position (" + result + "): " + (error as Error)?.message);
+      return result;
+    }
+
+    if (posObjGPS.alt !== undefined && posObjGPS.lat !== undefined && posObjGPS.lon !== undefined) {
+      console.log("Phone GPS Latitude: " + posObjGPS.lat + ", Longitude: " + posObjGPS.lon + ", Altitude: " + posObjGPS.alt);
+      const cmd_str = "--setlat " + posObjGPS.lat + " --setlon " + posObjGPS.lon + " --setalt " + posObjGPS.alt;
+      // send command to node
+      sendTxtCmdNode(cmd_str);
+      return 'ok';
+    }
+    LogS.log(1, "Phone GPS: Position data is incomplete. Cannot set position on node.");
+    return 'error';
+  };
 
     return {getGpsLocation, setCurrPosGPS};
 }
