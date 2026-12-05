@@ -27,6 +27,10 @@ import { compareBleNodes, bleNodeCallsign } from '../utils/Callsign';
 import { advLocalName, meshcomManufacturerName } from '../utils/BleAdvertisement';
 import ScanDiagnostics from '../utils/ScanDiagnostics';
 import AppActiveState  from '../store/AppActive';
+import { App } from '@capacitor/app';
+import { Capacitor, PluginListenerHandle } from '@capacitor/core';
+import { ForegroundService } from '@capawesome-team/capacitor-android-foreground-service';
+import { FGS_BUTTON_EXIT } from '../utils/ForegroundServiceManager';
 import ConfigSyncWatchdog, { SyncProgress } from '../utils/ConfigSyncWatchdog';
 import { ConfigSyncRetry } from '../components/ConfigSyncRetry';
 import BLEconnStore from '../store/BLEconnected';
@@ -165,6 +169,7 @@ const Tab1: React.FC = () => {
   // the silent connect used by the reconnect cycle. Replaced on every render, so the callback registered
   // once at mount always calls the current one
   const reconnectConnectFn = useRef<(devID: string) => Promise<boolean>>(async () => false);
+  const fgsButtonFn = useRef<(buttonId: number) => Promise<void>>(async () => {});
   const recState = ReconnectStore.useState(s => s.state);
   const recEnabled = ReconnectStore.useState(s => s.enabled);
   const recColdStart = ReconnectStore.useState(s => s.coldStartPending);
@@ -318,12 +323,20 @@ const Tab1: React.FC = () => {
       connectFn: (devID) => reconnectConnectFn.current(devID),
     });
 
+    // buttons of the foreground service notification (android)
+    let fgsListener: PluginListenerHandle | null = null;
+    if (Capacitor.getPlatform() === 'android') {
+      ForegroundService.addListener('buttonClicked', (ev) => { fgsButtonFn.current(ev.buttonId); })
+        .then((h) => { fgsListener = h; });
+    }
+
     return () => {
       LogS.log(1, "[LIFECYCLE] Connect tab UNMOUNTED, connected: " + BLEconnStore.getRawState().ble_connected
         + ", reconnect: " + ReconnectStore.getRawState().state
         + ", scan running: " + scan_running.current
         + ", connect in progress: " + connInProgress.current);
       AutoReconnectManager.getInstance().unregister();
+      fgsListener?.remove();
     };
   }, []);
 
@@ -1447,6 +1460,17 @@ const Tab1: React.FC = () => {
       }
     }
   }
+
+  // buttons of the foreground service notification (android). Assigned on every render so it uses the current doDisco
+  fgsButtonFn.current = async (buttonId: number) => {
+    LogS.log(0, "[FGS] notification button: " + buttonId);
+    if (BLEconnStore.getRawState().ble_connected) {
+      await doDisco(ConfigObject.getBleDevId());
+    }
+    if (buttonId === FGS_BUTTON_EXIT) {
+      App.exitApp();
+    }
+  };
 
 
 

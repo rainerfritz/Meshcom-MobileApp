@@ -65,6 +65,7 @@ import ReconnectStore from './store/ReconnectStore';
 import { APP_SETTING_AUTO_RECONNECT, APP_SETTING_LAST_DEVICE, APP_SETTING_WAS_CONNECTED } from './utils/AppSettingKeys';
 import { coldStartDue } from './utils/AutoReconnectManager';
 import LogS from './utils/LogService';
+import { initForegroundService } from './utils/ForegroundServiceManager';
 
 
 
@@ -127,6 +128,8 @@ const Appl: React.FC = () => {
     };
     // call init DB
     initDB();
+    // android: foreground service with a notification while a node is connected
+    initForegroundService();
     
     // check wether app is in background or not
     App.addListener('appStateChange', ({ isActive }) => {
