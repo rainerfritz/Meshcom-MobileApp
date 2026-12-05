@@ -3,6 +3,7 @@ import {useMSG} from './MessageHandler';
 import { useEffect, useRef, useState } from "react";
 import ConfigObject from "../utils/ConfigObject";
 import LogS from '../utils/LogService';
+import { buildTxtFrame } from '../utils/BleTextFrame';
 
 
 const RAK_BLE_UART_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
@@ -78,22 +79,14 @@ export function useBLE() {
 
         if (cmd !== "") {
 
-            const txt_enc = new TextEncoder(); // always utf-8
-            const enc_txt_msg = txt_enc.encode(cmd);
-            //console.log("UTF-8 CMD Msg: " + enc_txt_msg);
-
-            const txt_len = enc_txt_msg.length;
-            const txt_buffer = new ArrayBuffer(txt_len + 2);
-
-            const view1 = new DataView(txt_buffer);
-            view1.setUint8(0, txt_len + 2);
-            view1.setUint8(1, 0xA0);
-
-            for (let i = 0; i < txt_len; i++)
-                view1.setUint8(i + 2, enc_txt_msg[i]);
+            const frame = buildTxtFrame(cmd);
+            if (frame === null) {
+                LogS.log(1, "BLEHANDLER: Command too long, not sent: " + cmd);
+                return;
+            }
 
             console.log("BLEHANDLER: DEVID: " + ble_devID);
-            sendDV(view1, ble_devID);
+            sendDV(frame, ble_devID);
 
             console.log("Message to Node: " + cmd);
 

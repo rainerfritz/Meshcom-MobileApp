@@ -1,8 +1,10 @@
 // Check of a command typed by hand before it is sent to the node. A node command starts with two
 // ASCII hyphens ("--info"). iOS autocorrect turns "--" into a long dash, which the node does not know.
 
-// the frame to the node has a one byte length: command bytes + 2 header bytes <= 255
-export const MAX_MANUAL_CMD_BYTES = 250;
+import { BLE_TXT_MAX_BYTES } from "./BleTextFrame";
+
+// longest command which fits into one frame to the node
+export const MAX_MANUAL_CMD_BYTES = BLE_TXT_MAX_BYTES;
 
 export interface ManualCommandCheck {
   ok: boolean,

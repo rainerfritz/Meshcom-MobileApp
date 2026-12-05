@@ -33,6 +33,7 @@ import { APP_SETTING_CHAT_FAV_CALLS } from '../utils/AppSettingKeys';
 import ChatUnseenStore from '../store/ChatUnseenStore';
 import ChatPreviewStore from '../store/ChatPreviewStore';
 import { buildTestMsgs } from '../utils/TestMsgsPosis';
+import { buildChatText, buildTxtFrame, chatDestination, chatTextLength, checkChatText } from '../utils/BleTextFrame';
 import UpdateFW from '../store/UpdtFW';
 import { RECOMMENDED_FW_VERSION } from '../utils/FwVersion';
 import { PN_CONFIRM_TIMEOUT_MS, displayAckState, isOwnPn } from '../utils/PnRetry';
@@ -321,6 +322,24 @@ const Tab3: React.FC = () => {
 
   
 
+  // destination the message in the input would be sent to, "" for all
+  const currentDestination = () => chatDestination(
+    shCallsign ? callsignInputRef.current?.value : null,
+    sendDMGrpFlag ? toCallsign_.current : null);
+
+  // byte counter below the message input, 0 = nothing typed
+  const [msgBytes, setMsgBytes] = useState<number>(0);
+  const [msgMaxBytes, setMsgMaxBytes] = useState<number>(0);
+  const updateMsgBytesRef = useRef<() => void>(() => {});
+  updateMsgBytesRef.current = () => {
+    const txt = (textAreaInputRef.current?.value ?? "").toString();
+    const { len, max } = chatTextLength(buildChatText(txt, currentDestination()));
+    setMsgBytes(txt ? len : 0);
+    setMsgMaxBytes(max);
+  };
+  // after every render: destination and text are also set by code (reply, resend, channel change)
+  useEffect(() => updateMsgBytesRef.current());
+
   // sending a textmessage
   const sendMsg = async () => {
 
@@ -333,47 +352,14 @@ const Tab3: React.FC = () => {
     console.log("Sending Message");
     console.log("shCallsign: " + shCallsign);
     console.log("sendDMGrpFlag: " + sendDMGrpFlag);
-    let isDM = false;
-    let toCallsign_str_u = "";
+    const dest = currentDestination();
+    console.log("Destination: " + dest);
 
-    // only active when we are in the DM segment
-    if (shCallsign) {
-      // check if we have a DM and remember callsign. we only send the DM when the DM button is active
-      if (callsignInputRef !== null) {
-
-        const toCallsign_ref = callsignInputRef.current!.value;
-
-        if (toCallsign_ref !== null) {
-
-          if (toCallsign_ref) {
-
-            let toCallsign_str = toCallsign_ref.toString();
-            toCallsign_str = toCallsign_str.trim();
-
-            console.log("ToCall: " + toCallsign_str);
-
-            if (toCallsign_str.length >= MIN_CHAR_CALLSIGN) {
-
-              toCallsign_str_u = toCallsign_str.toUpperCase();
-              toCallsign_.current = toCallsign_str_u;
-              lastDMcallsign.current = toCallsign_str_u;
-              isDM = true;
-
-              console.log("To Callsign: " + toCallsign_str_u);
-              console.log("isDM: " + isDM);
-            }
-          }
-        }
-      }
+    // remember the callsign of a DM (only possible when the DM segment is active)
+    if (dest && !sendDMGrpFlag) {
+      toCallsign_.current = dest;
+      lastDMcallsign.current = dest;
     }
-
-    // sending of group message when in group segment as DM
-    if(sendDMGrpFlag){
-      isDM = true;
-      toCallsign_str_u = toCallsign_.current;
-      console.log("Group Message to Group: " + toCallsign_str_u);
-    }
-    
 
     if(textAreaInputRef !== null){
       
@@ -385,35 +371,25 @@ const Tab3: React.FC = () => {
 
           const txMsg_str = txMsg.toString();
 
-          let final_msg_str = "";
-
           if(txMsg_str.length > 0){
 
-            //console.log("DM Message state: " + shCallsign);
-            if(isDM){
-              final_msg_str = "{" + toCallsign_str_u + "}" + txMsg_str;
-            } else {
-              final_msg_str = txMsg_str;
-            }
+            const final_msg_str = buildChatText(txMsg_str, dest);
 
             LogS.log(0,"CHAT SendMsg: " + final_msg_str);
 
-            const txt_enc = new TextEncoder(); // always utf-8
-            const enc_txt_msg = txt_enc.encode(final_msg_str);
-            console.log("UTF-8 Encoded Msg: " + enc_txt_msg);
-    
-            const txt_len = enc_txt_msg.length;
-            const txt_buffer = new ArrayBuffer(txt_len + 2);
-    
-            const view1 = new DataView(txt_buffer);
-            view1.setUint8(0, txt_len + 2);
-            view1.setUint8(1, 0xA0);
-    
-            for(let i=0; i<txt_len; i++)
-              view1.setUint8(i+2, enc_txt_msg[i]);
+            // limits count UTF-8 bytes, the input field only counts characters
+            const lengthError = checkChatText(final_msg_str);
+            const frame = lengthError ? null : buildTxtFrame(final_msg_str);
+            if (frame === null) {
+              LogS.log(1,"CHAT - Message too long, not sent");
+              setAlHeader("Message too long");
+              setAlMsg(lengthError);
+              setShAlertCard(true);
+              return; // the text stays in the input to be shortened
+            }
 
             try {
-              await sendDV(view1, ConfigObject.getBleDevId());
+              await sendDV(frame, ConfigObject.getBleDevId());
             } catch (error) {
               LogS.log(1,"CHAT - Error sending message to node: " + error);
               setAlHeader("Error sending message");
@@ -469,7 +445,10 @@ const Tab3: React.FC = () => {
   // lines the box grows, then the text scrolls inside.
   const MSG_INPUT_MAX_LINES = 4;
   const resizeMsgInputRef = useRef<() => void>(() => {});
-  const scheduleMsgInputResize = () => { window.setTimeout(() => resizeMsgInputRef.current(), 30); };
+  // called after the text was set by code, which fires no input event
+  const scheduleMsgInputResize = () => {
+    window.setTimeout(() => { resizeMsgInputRef.current(); updateMsgBytesRef.current(); }, 30);
+  };
 
   useEffect(() => {
     if (activeChatFilter === null) return;
@@ -1009,6 +988,7 @@ const Tab3: React.FC = () => {
 
     console.log("Input: " + inp);
     toCallsign_.current = inp;
+    updateMsgBytesRef.current();
   }
 
 
@@ -1751,9 +1731,14 @@ const Tab3: React.FC = () => {
                   maxlength={MAX_CHAR_TEXTINPUT} 
                   rows={1}
                   placeholder='Type Message'
+                  onIonInput={() => updateMsgBytesRef.current()}
                   disabled={!ble_connected}>
                 </IonTextarea>
               </IonItem>
+              {/* always rendered, so the footer does not change its height while typing */}
+              <div className={msgBytes > msgMaxBytes ? "byte-counter byte-counter-over" : "byte-counter"}>
+                {msgBytes > 0 ? `${msgBytes} / ${msgMaxBytes} bytes` : ""}
+              </div>
             </div>
           </div>
 
