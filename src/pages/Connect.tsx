@@ -28,6 +28,7 @@ import { advLocalName, meshcomManufacturerName } from '../utils/BleAdvertisement
 import ScanDiagnostics from '../utils/ScanDiagnostics';
 import AppActiveState  from '../store/AppActive';
 import { App } from '@capacitor/app';
+import { ConnectionStatus, Network } from '@capacitor/network';
 import { Capacitor, PluginListenerHandle } from '@capacitor/core';
 import { ForegroundService } from '@capawesome-team/capacitor-android-foreground-service';
 import { FGS_BUTTON_EXIT } from '../utils/ForegroundServiceManager';
@@ -449,7 +450,8 @@ const Tab1: React.FC = () => {
         }
       } else {
         // if the app comes back to foreground we start the timesync again
-        if (connFlag) {
+        // a LAN link paused in the background is not up yet: its TimeSync starts after the config sync
+        if (connFlag && lanLink.current?.state !== "paused") {
           LogS.log(0, "Connect - App active and connected, start TimeSync");
           TimeSyncManager.getInstance().startSync(devID_s, TIMESYNC_INTERVAL);
         }
@@ -720,10 +722,12 @@ const Tab1: React.FC = () => {
   // tab (the page stays mounted in the background of the tab bar).
   // The decision reads only refs and stores, which are always current,
   // because React can merge fast state changes (e.g. a connect that fails at once) into no change at all.
+  // A LAN link (also one that is reconnecting or paused in the background) needs no BLE scan.
   const wantScan = () => {
     if (!AppActiveState.getRawState().active
       || BLEconnStore.getRawState().ble_connected
-      || connInProgress.current) {
+      || connInProgress.current
+      || lanLink.current !== null) {
       return false;
     }
     const rec = ReconnectStore.getRawState().state;
@@ -738,7 +742,7 @@ const Tab1: React.FC = () => {
 
   useEffect(() => {
     syncScan();
-  }, [pageActive, isAppActive, connFlag, connecting, recState]);
+  }, [pageActive, isAppActive, connFlag, connecting, recState, lanState]);
 
   // stop the scan when the page goes away
   useEffect(() => {
@@ -1445,7 +1449,10 @@ const Tab1: React.FC = () => {
     lanPwd.current = pwd;
     lanCall.current = "";
     const link: LanLink = new LanLink(host, pwd, {
-      onState: setLanState,
+      onState: (st) => {
+        setLanState(st);
+        LanLinkStore.update(s => { s.paused = st === "paused"; });
+      },
       onNode: (i) => {
         setLanNode((p) => ({ ...p, ...i }));
         if (i.call) {
@@ -1522,8 +1529,11 @@ const Tab1: React.FC = () => {
     const wasReconnecting = LanLinkStore.getRawState().reconnecting;
     LanLinkStore.update(s => {
       s.reconnecting = false;
+      s.paused = false;
       s.end = end.action === "user" ? null : end;
     });
+    // the BLE scan was held back while the LAN link existed
+    syncScan();
     if (lanWasUp.current) {
       lanWasUp.current = false;
       stopLinkServices();
@@ -1626,6 +1636,35 @@ const Tab1: React.FC = () => {
     if (isAppActive) l.resumeLink();
     else l.pause();
   }, [isAppActive]);
+
+  // phone network: lost drops the LAN session at once (instead of after 45 s without heartbeat), back (or a new
+  // WiFi) starts a waiting reconnect now instead of at the end of its backoff
+  useEffect(() => {
+    let handle: PluginListenerHandle | null = null;
+    let removed = false;
+    let prev: ConnectionStatus | null = null;
+    Network.getStatus().then((st) => { prev = prev ?? st; }).catch(() => { /* plugin missing: no network events */ });
+    Network.addListener('networkStatusChange', (st) => {
+      const before = prev;
+      prev = st;
+      const l = lanLink.current;
+      if (!l) return;
+      if (!st.connected) {
+        LogS.log(0, "[APPLINK] phone network lost");
+        l.networkLost();
+      } else if (!before || !before.connected || (st.connectionType === "wifi" && before.connectionType !== "wifi")) {
+        LogS.log(0, "[APPLINK] phone network back (" + st.connectionType + ")");
+        l.networkBack();
+      }
+    }).then((h) => {
+      if (removed) h.remove();
+      else handle = h;
+    }).catch(() => { /* plugin missing */ });
+    return () => {
+      removed = true;
+      handle?.remove();
+    };
+  }, []);
 
   // BLE disconnect callback
   async function onDisconnect(deviceId: string) {
@@ -1749,7 +1788,10 @@ const Tab1: React.FC = () => {
   // buttons of the foreground service notification (android). Assigned on every render so it uses the current doDisco
   fgsButtonFn.current = async (buttonId: number) => {
     LogS.log(0, "[FGS] notification button: " + buttonId);
-    if (BLEconnStore.getRawState().ble_connected) {
+    if (lanLink.current) {
+      // also a LAN link that is reconnecting right now (ble_connected is false then)
+      lanLink.current.disconnect();
+    } else if (BLEconnStore.getRawState().ble_connected) {
       await doDisco(ConfigObject.getBleDevId());
     }
     if (buttonId === FGS_BUTTON_EXIT) {

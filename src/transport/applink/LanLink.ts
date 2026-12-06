@@ -82,6 +82,7 @@ export class LanLink implements NodeTransport {
   private loginTimer: ReturnType<typeof setTimeout> | null = null;
   private hbTimer: ReturnType<typeof setTimeout> | null = null;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private retryNotBefore = 0;      // a scheduled reconnect must not start before (lockout, the node's "back" hint)
   private openTimer: ReturnType<typeof setTimeout> | null = null;
   private autoReconnect = true;
   readonly resume = new ResumeCounter();
@@ -142,6 +143,34 @@ export class LanLink implements NodeTransport {
     // a fresh give-up window from now on (the time in the background does not count)
     this.downSince = this.sessions > 0 ? Date.now() : null;
     this.open();
+  }
+
+  // the phone lost its network: the session cannot survive that, drop it now instead of after 45 s without heartbeat
+  networkLost(): void {
+    if (!this.wantUp || this.paused || !this.ws) return;
+    this.log("network lost");
+    const wasUp = this.drop(1000, "network lost");
+    this.onClosed(1006, wasUp);
+  }
+
+  // the phone has a network again: a waiting reconnect starts now instead of at the end of its backoff
+  // (not before a lockout or the node's "back" hint is over)
+  networkBack(): void {
+    if (!this.wantUp || this.paused || this.state !== "waiting") return;
+    const now = Date.now();
+    const at = Math.max(now, this.retryNotBefore);
+    this.log("network back, next try " + (at > now ? "in " + Math.ceil((at - now) / 1000) + " s" : "now"));
+    this.clearRetry();
+    if (at <= now) {
+      this.ev.onRetry?.(null, this.retry);
+      this.open();
+      return;
+    }
+    this.ev.onRetry?.(at, this.retry);
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      if (this.wantUp && !this.paused) this.open();
+    }, at - now);
   }
 
   send(frame: DataView): Promise<void> {
@@ -366,6 +395,7 @@ export class LanLink implements NodeTransport {
   private scheduleReconnect(minS: number): void {
     const s = Math.max(LAN_BACKOFF_S[Math.min(this.retry, LAN_BACKOFF_S.length - 1)], minS);
     this.retry++;
+    this.retryNotBefore = Date.now() + minS * 1000;
     this.log("reconnect in " + s + " s");
     this.setState("waiting");
     this.clearRetry();

@@ -248,6 +248,46 @@ describe("LanLink", () => {
     expect(ev.onEnd.mock.calls[0][0].action).toBe("reconnect");
   });
 
+  it("network lost drops the session at once, network back tries at once", async () => {
+    const { link, ev, sockets, login } = setup();
+    link.connect();
+    await login();
+    link.networkLost();
+    expect(sockets[0].closed).toBe(1000);
+    expect(ev.onDown).toHaveBeenCalledTimes(1);
+    expect(link.state).toBe("waiting");
+    expect(sockets.length).toBe(1);
+    link.networkBack();
+    expect(sockets.length).toBe(2);
+    await login();
+    expect(ev.onUp).toHaveBeenLastCalledWith(false);
+  });
+
+  it("network back does not cut a lockout short", async () => {
+    const { link, sockets, last, login } = setup();
+    link.connect();
+    await login();
+    last().nodeClose(4429);
+    link.networkBack();
+    expect(sockets.length).toBe(1);
+    await vi.advanceTimersByTimeAsync(59000);
+    expect(sockets.length).toBe(1);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(sockets.length).toBe(2);
+  });
+
+  it("network back does nothing while up or paused", async () => {
+    const { link, sockets, login } = setup();
+    link.connect();
+    await login();
+    link.networkBack();
+    link.pause();
+    link.networkBack();
+    link.networkLost();
+    expect(sockets.length).toBe(1);
+    expect(link.state).toBe("paused");
+  });
+
   it("pause closes cleanly, resumeLink reconnects", async () => {
     const { link, ev, sockets, login } = setup();
     link.connect();
