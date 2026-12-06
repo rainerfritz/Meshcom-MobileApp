@@ -1,8 +1,9 @@
 // Connect tab: the node over the LAN (AppLink) instead of Bluetooth. Address and node password of the
 // nodes reached over the LAN are kept in the app DB (LanNodes). The link itself lives in Connect.tsx (LanLink).
+// LanNodesView is the LAN view of the Connect tab, LanOfferCard sits in the Bluetooth view under a connected node.
 
 import { IonButton, IonIcon, IonInput, IonSpinner, IonToggle } from '@ionic/react';
-import { createOutline, searchOutline, trashOutline, wifiOutline } from 'ionicons/icons';
+import { addCircle, checkmarkCircle, closeCircle, createOutline, searchOutline, wifiOutline } from 'ionicons/icons';
 import { useEffect, useRef, useState } from 'react';
 import DatabaseService from '../DBservices/DataBaseService';
 import { LanNode } from '../utils/AppInterfaces';
@@ -19,24 +20,8 @@ import LogS from '../utils/LogService';
 // a network search ends by itself after this time
 const SEARCH_MS = 15000;
 
-interface Props {
-  state: LanState,
-  node: LanNodeInfo,
-  end: LanEnd | null,
-  onConnect: (host: string, pwd: string) => void,
-  onDisconnect: () => void,
-  autoReconnect: boolean,
-  onAutoReconnect: (on: boolean) => void,
-  // a node is connected over BLE (and none over LAN): offer to use it over the LAN
-  bleUp: boolean,
-  // turns AppLink on on the BLE node and connects over the LAN; returns an error text or null
-  onSwitchToLan: (pwd: string) => Promise<string | null>,
-  // same preparation, but only stores the node in the LAN list (the BLE link stays); returns an error text or null
-  onAddToList: (pwd: string) => Promise<string | null>,
-}
-
 const ago = (ts: number): string => {
-  if (!ts) return "not connected yet";
+  if (!ts) return "new";
   const min = Math.round((Date.now() - ts) / 60000);
   if (min < 1) return "just now";
   if (min < 60) return min + " min ago";
@@ -44,14 +29,49 @@ const ago = (ts: number): string => {
   return h < 48 ? h + " h ago" : Math.round(h / 24) + " days ago";
 };
 
-export const AppLinkCard: React.FC<Props> = ({ state, node, end, onConnect, onDisconnect, autoReconnect, onAutoReconnect,
-  bleUp, onSwitchToLan, onAddToList }) => {
+// short state for the bar of the node in use
+const barState = (s: LanState): string => {
+  switch (s) {
+    case "up": return "Connected";
+    case "waiting": return "Reconnecting";
+    case "paused": return "Paused";
+    default: return "Connecting";
+  }
+};
+
+// the saved LAN nodes, reloaded after every save
+const useLanNodes = (): [LanNode[], (l: LanNode[]) => void] => {
+  const [nodes, setNodes] = useState<LanNode[]>([]);
+  const savedVersion = LanLinkStore.useState(s => s.savedVersion);
+  useEffect(() => {
+    (async () => setNodes(await DatabaseService.getLanNodes()))();
+  }, [savedVersion]);
+  return [nodes, setNodes];
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+
+interface ViewProps {
+  state: LanState,
+  node: LanNodeInfo,
+  // address of the node in use (while state is not idle)
+  host: string,
+  end: LanEnd | null,
+  onConnect: (host: string, pwd: string) => void,
+  onDisconnect: () => void,
+  autoReconnect: boolean,
+  onAutoReconnect: (on: boolean) => void,
+  // a node is connected over Bluetooth: a LAN connect ends that link first
+  bleUp: boolean,
+}
+
+export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, end, onConnect, onDisconnect,
+  autoReconnect, onAutoReconnect, bleUp }) => {
   const [host, setHost] = useState<string>("");
   const [pwd, setPwd] = useState<string>("");
   const [err, setErr] = useState<string>("");
-  const [nodes, setNodes] = useState<LanNode[]>([]);
-  const [useBusy, setUseBusy] = useState<"" | "use" | "add">("");
   const [info, setInfo] = useState<string>("");
+  const [nodes, setNodes] = useLanNodes();
   // the saved node being edited (its address before the edit), and the edit fields
   const [editHost, setEditHost] = useState<string | null>(null);
   const [eHost, setEHost] = useState<string>("");
@@ -62,28 +82,6 @@ export const AppLinkCard: React.FC<Props> = ({ state, node, end, onConnect, onDi
   const [found, setFound] = useState<FoundLanNode[]>([]);
   const stopSearchRef = useRef<(() => Promise<void>) | null>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const savedVersion = LanLinkStore.useState(s => s.savedVersion);
-  const sw = WifiSettingsStore.useState(s => s.wifiSettings);
-  const plan = overLanPlan(sw);
-
-  // saved nodes; the last used one fills the fields
-  useEffect(() => {
-    (async () => {
-      const list = await DatabaseService.getLanNodes();
-      setNodes(list);
-      if (list.length > 0) {
-        setHost((h) => h === "" ? list[0].host : h);
-        setPwd((p) => p === "" ? list[0].password : p);
-      }
-    })();
-  }, [savedVersion]);
-
-  // "use over LAN": a saved password for that address fills the field
-  useEffect(() => {
-    if (!bleUp || !plan.ip) return;
-    const saved = nodes.find((n) => n.host === plan.ip);
-    if (saved) setPwd(saved.password);
-  }, [bleUp, plan.ip, nodes]);
 
   const connectTo = (h: string, p: string) => {
     if (appLinkUrl(h) === null) {
@@ -98,12 +96,6 @@ export const AppLinkCard: React.FC<Props> = ({ state, node, end, onConnect, onDi
     setErr("");
     setInfo("");
     onConnect(h, check.pwd);
-  };
-
-  const pick = (n: LanNode) => {
-    setHost(n.host);
-    setPwd(n.password);
-    connectTo(n.host, n.password);
   };
 
   const stopSearch = async () => {
@@ -142,20 +134,15 @@ export const AppLinkCard: React.FC<Props> = ({ state, node, end, onConnect, onDi
     }
   };
 
-  // the search ends with the card (tab change, LAN link up)
+  // the search ends with the view (Bluetooth view, tab change) and when a LAN link starts
   useEffect(() => () => { void stopSearch(); }, []);
   useEffect(() => {
     if (state !== "idle") void stopSearch();
   }, [state]);
 
-  // a found node: a saved one connects with its password, a new one fills the address and asks for the password
+  // a new found node: its address goes into the fields, the password is asked for
   const pickFound = (f: FoundLanNode) => {
-    const saved = savedNodeFor(nodes, f);
     void stopSearch();
-    if (saved) {
-      pick(saved);
-      return;
-    }
     setHost(f.host);
     setPwd("");
     setErr("");
@@ -182,19 +169,186 @@ export const AppLinkCard: React.FC<Props> = ({ state, node, end, onConnect, onDi
       return;
     }
     await DatabaseService.updateLanNode(editHost, h, check.pwd);
-    // the fields above show the edited node
-    setHost(h);
-    setPwd(check.pwd);
     setEditHost(null);
     setNodes(await DatabaseService.getLanNodes());
   };
 
   const remove = async (n: LanNode) => {
     await DatabaseService.deleteLanNode(n.host);
+    setEditHost(null);
     setNodes(await DatabaseService.getLanNodes());
   };
 
-  // "Use over LAN" or "Add to LAN list" for the BLE node
+  const busy = state !== "idle";
+  const up = state === "up";
+  const endText = lanEndText(end);
+  const nodeText = [node.fw, node.hw].filter(Boolean).join(" / ");
+  // found nodes that are already saved are marked in the saved list, the new ones get their own bars
+  const foundFor = (n: LanNode) => found.find((f) => savedNodeFor([n], f) !== undefined);
+  const newFound = found.filter((f) => savedNodeFor(nodes, f) === undefined);
+  const hint = err || info || (!busy ? endText : null);
+
+  const headState = busy ? lanStateText(state) + (nodeText ? " - " + nodeText : "")
+    : searching ? <><span className="cn-pulse"></span>Searching the network...</>
+    : bleUp ? "Bluetooth is connected, a LAN connect ends it"
+    : nodes.length > 0 ? "Tap a node to connect" : "Not connected";
+
+  const tapProps = (label: string, action: () => void) => ({
+    role: "button", tabIndex: 0, "aria-label": label,
+    onClick: action,
+    onKeyDown: (e: React.KeyboardEvent) => { if (e.key === "Enter" || e.key === " ") action(); },
+  });
+
+  return (
+    <>
+      <div className="mc-card">
+        <div className="mc-card-head mc-split cn-status">
+          <div className="mc-title">
+            <span className="mc-icon"><IonIcon icon={wifiOutline} /></span>
+            <div>
+              <div className="mc-card-title">Nodes over LAN</div>
+              <div className="cn-state">{headState}</div>
+            </div>
+          </div>
+          <div className="cn-toggles">
+            <IonToggle onIonChange={(e) => onAutoReconnect(e.detail.checked)} checked={autoReconnect} color="primary"
+              aria-label="Auto reconnect over LAN">Auto reconnect</IonToggle>
+          </div>
+        </div>
+      </div>
+
+      {/* while a LAN link exists only its node is shown, a tap ends the link */}
+      {busy && (
+        <div className={"mc-card cn-card cn-tap " + (up ? "is-connected" : "")}
+          {...tapProps((up ? "Connected, tap to disconnect " : "Tap to stop ") + (node.call || lanHost), onDisconnect)}>
+          <div className="cn-row">
+            <span className={"cn-state-icon " + (up ? "is-on" : "is-busy")}>
+              {up ? <IonIcon icon={checkmarkCircle} /> : <IonSpinner name="crescent" />}
+            </span>
+            <div className="cn-namebox">
+              <div className="cn-line1">
+                <span className="mc-card-title cn-name">{node.call || lanHost}</span>
+                {node.call && <span className="cn-nodeid">{lanHost}</span>}
+              </div>
+            </div>
+            <div className={"cn-statetext " + (up ? "is-on" : "is-busy")}>{barState(state)}</div>
+          </div>
+        </div>
+      )}
+
+      {!busy && (
+        <div className="mc-card cn-form">
+          <IonInput fill="outline" className="cn-input" label="Node IP address or hostname" labelPlacement="stacked" value={host}
+            placeholder="192.168.1.20" inputmode="url" autocapitalize="off"
+            onIonInput={(e) => setHost(String(e.detail.value ?? ""))} />
+          <IonInput fill="outline" className="cn-input" label="Node password (--passwd)" labelPlacement="stacked" type="password" value={pwd}
+            onIonInput={(e) => setPwd(String(e.detail.value ?? ""))} />
+          {hint && <div className="cn-hint">{hint}</div>}
+          <div className="mc-card-actions">
+            {lanDiscoverySupported() &&
+              <IonButton size="small" fill="outline" onClick={() => { void (searching ? stopSearch() : startSearch()); }}>
+                {searching ? <IonSpinner name="crescent" /> : <IonIcon slot="start" icon={searchOutline} />}
+                {searching ? "Stop search" : "Search network"}
+              </IonButton>}
+            <IonButton size="small" disabled={host.trim() === "" || pwd === ""} onClick={() => connectTo(host.trim(), pwd)}>Connect</IonButton>
+          </div>
+        </div>
+      )}
+
+      {/* new nodes from the network search: a tap fills the address above */}
+      {!busy && newFound.map((f) => (
+        <div className="mc-card cn-card cn-tap" key={"found-" + f.name} {...tapProps("Use " + (f.call || f.host), () => pickFound(f))}>
+          <div className="cn-row">
+            <span className="cn-state-icon is-new"><IonIcon icon={addCircle} /></span>
+            <div className="cn-namebox">
+              <div className="cn-line1">
+                <span className="mc-card-title cn-name">{f.call || f.name}</span>
+                <span className="cn-nodeid">{f.host}</span>
+              </div>
+            </div>
+            <div className="cn-signal"><span className="cn-rssi">{f.hw || "new"}</span></div>
+          </div>
+        </div>
+      ))}
+
+      {/* the saved nodes; a tap connects (a Bluetooth link ends first) */}
+      {!busy && nodes.map((n) => n.host === editHost ? (
+        <div className="mc-card cn-form" key={n.host}>
+          <IonInput fill="outline" className="cn-input" label={"Address of " + (n.call || n.host)} labelPlacement="stacked" value={eHost}
+            inputmode="url" autocapitalize="off" onIonInput={(e) => setEHost(String(e.detail.value ?? ""))} />
+          <IonInput fill="outline" className="cn-input" label="Node password (--passwd)" labelPlacement="stacked" type="password" value={ePwd}
+            onIonInput={(e) => setEPwd(String(e.detail.value ?? ""))} />
+          {eErr && <div className="cn-hint">{eErr}</div>}
+          <div className="mc-card-actions">
+            <IonButton size="small" fill="outline" color="danger" onClick={() => { void remove(n); }}>Delete</IonButton>
+            <IonButton size="small" fill="outline" color="medium" onClick={() => setEditHost(null)}>Cancel</IonButton>
+            <IonButton size="small" disabled={eHost.trim() === "" || ePwd === ""} onClick={() => { void saveEdit(); }}>Save</IonButton>
+          </div>
+        </div>
+      ) : (
+        <div className="mc-card cn-card cn-tap" key={n.host}
+          {...tapProps("Disconnected, tap to connect " + (n.call || n.host) + " over LAN", () => connectTo(n.host, n.password))}>
+          <div className="cn-row">
+            <span className="cn-state-icon is-off"><IonIcon icon={closeCircle} /></span>
+            <div className="cn-namebox">
+              <div className="cn-line1">
+                <span className="mc-card-title cn-name">{n.call || n.host}</span>
+                {n.call && <span className="cn-nodeid">{n.host}</span>}
+              </div>
+            </div>
+            <div className="cn-signal">
+              {(() => {
+                const f = foundFor(n);
+                return f
+                  ? <span className="cn-rssi cn-found"><IonIcon icon={wifiOutline} />{f.hw}</span>
+                  : <span className="cn-rssi">{ago(n.lastSeen)}</span>;
+              })()}
+            </div>
+            <IonButton className="cn-key" fill="outline" color="medium" aria-label={"Edit " + (n.call || n.host)}
+              onClick={(e) => { e.stopPropagation(); startEdit(n); }}>
+              <IonIcon slot="icon-only" icon={createOutline} />
+            </IonButton>
+          </div>
+        </div>
+      ))}
+
+      {!busy && nodes.length === 0 && newFound.length === 0 && !searching &&
+        <div className="mc-empty">
+          <IonIcon icon={wifiOutline} />
+          <div>No nodes over LAN yet</div>
+          <div className="cn-hint">Search the network, or enter the address of a node with AppLink on.</div>
+        </div>
+      }
+    </>
+  );
+};
+
+// ---------------------------------------------------------------------------------------------------------------
+
+interface OfferProps {
+  // turns AppLink on on the Bluetooth node and connects over the LAN; returns an error text or null
+  onSwitchToLan: (pwd: string) => Promise<string | null>,
+  // same preparation, but only stores the node in the LAN list (the Bluetooth link stays); returns an error text or null
+  onAddToList: (pwd: string) => Promise<string | null>,
+}
+
+// Bluetooth view, under the connected node: use it over the LAN, or only add it to the LAN list
+export const LanOfferCard: React.FC<OfferProps> = ({ onSwitchToLan, onAddToList }) => {
+  const [pwd, setPwd] = useState<string>("");
+  const [err, setErr] = useState<string>("");
+  const [info, setInfo] = useState<string>("");
+  const [useBusy, setUseBusy] = useState<"" | "use" | "add">("");
+  const [nodes] = useLanNodes();
+  const sw = WifiSettingsStore.useState(s => s.wifiSettings);
+  const plan = overLanPlan(sw);
+
+  // a saved password for that address fills the field
+  useEffect(() => {
+    if (!plan.ip) return;
+    const saved = nodes.find((n) => n.host === plan.ip);
+    if (saved) setPwd(saved.password);
+  }, [plan.ip, nodes]);
+
   const prepare = async (what: "use" | "add") => {
     const check = checkNetPassword(pwd);
     if (!check.ok) {
@@ -210,135 +364,39 @@ export const AppLinkCard: React.FC<Props> = ({ state, node, end, onConnect, onDi
     else if (what === "add") setInfo("Added to the LAN list.");
   };
 
-  const busy = state !== "idle";
-  const endText = lanEndText(end);
-  const nodeText = [node.call, node.fw, node.hw].filter(Boolean).join(" / ");
-  const offerUse = bleUp && !busy && plan.supported;
-  // found nodes that are already saved show up in the saved list, the found list holds only new ones
-  const foundFor = (n: LanNode) => found.find((f) => savedNodeFor([n], f) !== undefined);
-  const newFound = found.filter((f) => savedNodeFor(nodes, f) === undefined);
-
-  // the saved LAN nodes; a tap connects (a BLE link ends first)
-  const nodeList = !busy && nodes.length > 0 ? (
-    <div className="mc-rows">
-      {nodes.map((n) => n.host === editHost ? (
-        <div key={n.host}>
-          <IonInput label={"Address of " + (n.call || n.host)} labelPlacement="stacked" value={eHost}
-            inputmode="url" autocapitalize="off" onIonInput={(e) => setEHost(String(e.detail.value ?? ""))} />
-          <IonInput label="Node password (--passwd)" labelPlacement="stacked" type="password" value={ePwd}
-            onIonInput={(e) => setEPwd(String(e.detail.value ?? ""))} />
-          {eErr && <div className="cn-hint">{eErr}</div>}
-          <div className="mc-card-actions">
-            <IonButton fill="outline" color="medium" onClick={() => setEditHost(null)}>Cancel</IonButton>
-            <IonButton disabled={eHost.trim() === "" || ePwd === ""} onClick={() => { void saveEdit(); }}>Save</IonButton>
-          </div>
-        </div>
-      ) : (
-        <div className="mc-row" key={n.host}>
-          <span className="mc-label cn-tap" role="button" tabIndex={0} onClick={() => pick(n)}
-            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") pick(n); }}
-            aria-label={"Connect to " + (n.call || n.host) + " over LAN"}>
-            <b>{n.call || n.host}</b>{n.call ? " " + n.host : ""}
-          </span>
-          <span className="mc-value">
-            {(() => { const f = foundFor(n); return f ? (f.hw ? f.hw + ", " : "") + "on the network" : ago(n.lastSeen); })()}
-            <IonButton fill="clear" color="medium" size="small" aria-label={"Edit " + (n.call || n.host)}
-              onClick={() => startEdit(n)}>
-              <IonIcon slot="icon-only" icon={createOutline} />
-            </IonButton>
-            <IonButton fill="clear" color="medium" size="small" aria-label={"Remove " + (n.call || n.host)}
-              onClick={() => { void remove(n); }}>
-              <IonIcon slot="icon-only" icon={trashOutline} />
-            </IonButton>
-          </span>
-        </div>
-      ))}
-    </div>
-  ) : null;
+  if (!plan.supported) return null;
 
   return (
-    <div className="mc-card">
-      <div className="mc-card-head mc-split cn-status">
-        <div className="mc-title">
-          <span className="mc-icon"><IonIcon icon={wifiOutline} /></span>
-          <div>
-            <div className="mc-card-title">Node over LAN</div>
-            <div className="cn-state">{lanStateText(state)}{busy && nodeText ? " - " + nodeText : ""}</div>
-          </div>
-        </div>
-        <div className="cn-toggles">
-          <IonToggle onIonChange={(e) => onAutoReconnect(e.detail.checked)} checked={autoReconnect} color="primary"
-            aria-label="Auto reconnect over LAN">Auto reconnect</IonToggle>
-        </div>
+    <div className="mc-card cn-form">
+      <div className="mc-title">
+        <span className="mc-icon"><IonIcon icon={wifiOutline} /></span>
+        <div className="mc-card-title">Use over LAN</div>
       </div>
-
-      {offerUse ? (
-        <>
-          {plan.ip ? (
-            <div className="cn-hint">
-              {"This node can be used over the LAN at " + plan.ip + ". "}
-              {plan.setPassword ? "It has no password yet: the password you enter is set on the node. "
-                : "Enter the node password (--passwd). "}
-              {plan.enable ? "AppLink is turned on on the node. " : ""}
-              Use over LAN ends the Bluetooth connection, Add to LAN list keeps it.
-            </div>
-          ) : (
-            <div className="cn-hint">The node has no LAN connection. Set up its WiFi in the settings first.</div>
-          )}
-          {plan.ip && <>
-            <IonInput label={plan.setPassword ? "New node password" : "Node password (--passwd)"} labelPlacement="stacked"
-              type="password" value={pwd} disabled={useBusy !== ""}
-              onIonInput={(e) => setPwd(String(e.detail.value ?? ""))} />
-            {(err || info) && <div className="cn-hint">{err || info}</div>}
-            <div className="mc-card-actions">
-              <IonButton fill="outline" disabled={pwd === "" || useBusy !== ""} onClick={() => { void prepare("add"); }}>
-                {useBusy === "add" ? "Adding..." : "Add to LAN list"}
-              </IonButton>
-              <IonButton disabled={pwd === "" || useBusy !== ""} onClick={() => { void prepare("use"); }}>
-                {useBusy === "use" ? "Switching..." : "Use over LAN"}
-              </IonButton>
-            </div>
-          </>}
-          {nodeList}
-        </>
+      {plan.ip ? (
+        <div className="cn-hint">
+          {"This node can be used over the LAN at " + plan.ip + ". "}
+          {plan.setPassword ? "It has no password yet: the password you enter is set on the node. "
+            : "Enter the node password (--passwd). "}
+          {plan.enable ? "AppLink is turned on on the node. " : ""}
+          Use over LAN ends the Bluetooth connection, Add to LAN list keeps it.
+        </div>
       ) : (
-        <>
-          <IonInput label="Node IP address or hostname" labelPlacement="stacked" value={host} disabled={busy}
-            placeholder="192.168.1.20" inputmode="url" autocapitalize="off"
-            onIonInput={(e) => setHost(String(e.detail.value ?? ""))} />
-          <IonInput label="Node password (--passwd)" labelPlacement="stacked" type="password" value={pwd} disabled={busy}
-            onIonInput={(e) => setPwd(String(e.detail.value ?? ""))} />
-          {(err || info || (!busy && endText)) && <div className="cn-hint">{err || info || endText}</div>}
-          <div className="mc-card-actions">
-            {!busy && lanDiscoverySupported() &&
-              <IonButton fill="outline" onClick={() => { void (searching ? stopSearch() : startSearch()); }}>
-                {searching ? <IonSpinner name="crescent" /> : <IonIcon slot="start" icon={searchOutline} />}
-                {searching ? "Stop search" : "Search network"}
-              </IonButton>}
-            {busy
-              ? <IonButton color="medium" onClick={onDisconnect}>Disconnect</IonButton>
-              : <IonButton disabled={host.trim() === "" || pwd === ""} onClick={() => connectTo(host.trim(), pwd)}>Connect</IonButton>}
-          </div>
-
-          {!busy && (searching || newFound.length > 0) && (
-            <div className="mc-rows">
-              {newFound.length === 0 && <div className="cn-hint">Searching for new nodes with AppLink on...</div>}
-              {newFound.map((f) => (
-                <div className="mc-row" key={f.name}>
-                  <span className="mc-label cn-tap" role="button" tabIndex={0} onClick={() => pickFound(f)}
-                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") pickFound(f); }}
-                    aria-label={"Use " + (f.call || f.host)}>
-                    <b>{f.call || f.name}</b>{" " + f.host}
-                  </span>
-                  <span className="mc-value">{f.hw || "new"}</span>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {nodeList}
-        </>
+        <div className="cn-hint">The node has no LAN connection. Set up its WiFi in the settings first.</div>
       )}
+      {plan.ip && <>
+        <IonInput fill="outline" className="cn-input" label={plan.setPassword ? "New node password" : "Node password (--passwd)"} labelPlacement="stacked"
+          type="password" value={pwd} disabled={useBusy !== ""}
+          onIonInput={(e) => setPwd(String(e.detail.value ?? ""))} />
+        {(err || info) && <div className="cn-hint">{err || info}</div>}
+        <div className="mc-card-actions">
+          <IonButton size="small" fill="outline" disabled={pwd === "" || useBusy !== ""} onClick={() => { void prepare("add"); }}>
+            {useBusy === "add" ? "Adding..." : "Add to LAN list"}
+          </IonButton>
+          <IonButton size="small" disabled={pwd === "" || useBusy !== ""} onClick={() => { void prepare("use"); }}>
+            {useBusy === "use" ? "Switching..." : "Use over LAN"}
+          </IonButton>
+        </div>
+      </>}
     </div>
   );
 };

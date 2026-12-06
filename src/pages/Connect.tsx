@@ -1,8 +1,8 @@
 import { IonButton, IonContent, IonHeader, IonPage, IonTitle, IonToolbar,
   IonAlert, useIonViewDidEnter, isPlatform, IonLoading, IonModal,
 IonButtons, IonList, IonItem, IonLabel, IonInput, IonIcon, IonText,
-IonToggle, IonSpinner} from '@ionic/react';
-import { keyOutline, trashOutline, checkmarkCircle, closeCircle, radioOutline, bluetoothOutline } from 'ionicons/icons';
+IonToggle, IonSpinner, IonSegment, IonSegmentButton} from '@ionic/react';
+import { keyOutline, trashOutline, checkmarkCircle, closeCircle, radioOutline, bluetoothOutline, wifiOutline } from 'ionicons/icons';
 
 import './Connect.css';
 
@@ -39,7 +39,7 @@ import { ConfigSyncRetry } from '../components/ConfigSyncRetry';
 import TransportStore from '../transport/TransportStore';
 import { BleTransport } from '../transport/BleTransport';
 import { LanLink, LanEnd, LanNodeInfo, LanState } from '../transport/applink/LanLink';
-import { AppLinkCard } from '../components/AppLinkCard';
+import { LanNodesView, LanOfferCard } from '../components/AppLinkCard';
 import LanLinkStore, { lanLinkControl } from '../store/LanLinkStore';
 import { APP_SETTING_APPLINK_AUTO_RECONNECT } from '../utils/AppSettingKeys';
 import WifiSettingsStore from '../store/WifiSettings';
@@ -155,6 +155,12 @@ const Tab1: React.FC = () => {
   const [lanState, setLanState] = useState<LanState>("idle");
   const [lanNode, setLanNode] = useState<LanNodeInfo>({});
   const [lanEnd, setLanEnd] = useState<LanEnd | null>(null);
+  // address of the node the LAN link is for
+  const [lanHost, setLanHost] = useState<string>("");
+  // the Connect tab shows the Bluetooth nodes or the nodes over LAN
+  const [connView, setConnView] = useState<"ble" | "lan">("ble");
+  const connViewRef = useRef<"ble" | "lan">("ble");
+  connViewRef.current = connView;
   // auto reconnect of the LAN link: on by default, stored in the DB
   const [lanAutoRec, setLanAutoRec] = useState<boolean>(true);
   const lanAutoRecRef = useRef<boolean>(true);
@@ -722,7 +728,8 @@ const Tab1: React.FC = () => {
   // tab (the page stays mounted in the background of the tab bar).
   // The decision reads only refs and stores, which are always current,
   // because React can merge fast state changes (e.g. a connect that fails at once) into no change at all.
-  // A LAN link (also one that is reconnecting or paused in the background) needs no BLE scan.
+  // A LAN link (also one that is reconnecting or paused in the background) needs no BLE scan, nor does the LAN view
+  // (a reconnect cycle that searches for a lost Bluetooth node still scans there).
   const wantScan = () => {
     if (!AppActiveState.getRawState().active
       || BLEconnStore.getRawState().ble_connected
@@ -731,7 +738,7 @@ const Tab1: React.FC = () => {
       return false;
     }
     const rec = ReconnectStore.getRawState().state;
-    return pageActive_ref.current || rec === 'searching' || rec === 'weak';
+    return (pageActive_ref.current && connViewRef.current === "ble") || rec === 'searching' || rec === 'weak';
   }
 
   const syncScan = () => enqueueScan(async () => {
@@ -742,7 +749,7 @@ const Tab1: React.FC = () => {
 
   useEffect(() => {
     syncScan();
-  }, [pageActive, isAppActive, connFlag, connecting, recState, lanState]);
+  }, [pageActive, isAppActive, connFlag, connecting, recState, lanState, connView]);
 
   // stop the scan when the page goes away
   useEffect(() => {
@@ -1424,6 +1431,14 @@ const Tab1: React.FC = () => {
     });
   };
 
+  // the view follows the link in use: a LAN link shows the LAN view, a Bluetooth connect the Bluetooth view
+  useEffect(() => {
+    if (lanState !== "idle") setConnView("lan");
+  }, [lanState]);
+  useEffect(() => {
+    if (connFlag && lanState === "idle") setConnView("ble");
+  }, [connFlag]);
+
   // ---- AppLink: the node over the LAN ----
 
   // connect to a node over the LAN. Ends a BLE link first: one phone session per node, one link per app
@@ -1445,6 +1460,7 @@ const Tab1: React.FC = () => {
     }
     setLanEnd(null);
     setLanNode({});
+    setLanHost(host);
     lanWasUp.current = false;
     lanPwd.current = pwd;
     lanCall.current = "";
@@ -2023,6 +2039,19 @@ const Tab1: React.FC = () => {
 
           <div className="mc-stack cn-stack">
 
+            <IonSegment className="cn-seg" value={connView}
+              onIonChange={(e) => setConnView(e.detail.value === "lan" ? "lan" : "ble")}>
+              <IonSegmentButton value="ble" layout="icon-start">
+                <IonIcon icon={bluetoothOutline} />
+                <IonLabel>Bluetooth</IonLabel>
+              </IonSegmentButton>
+              <IonSegmentButton value="lan" layout="icon-start">
+                <IonIcon icon={wifiOutline} />
+                <IonLabel>LAN</IonLabel>
+              </IonSegmentButton>
+            </IonSegment>
+
+            {connView === "ble" && <>
             <div className="mc-card">
               <div className="mc-card-head mc-split cn-status">
                 <div className="mc-title">
@@ -2102,11 +2131,17 @@ const Tab1: React.FC = () => {
               </div>
             }
 
-            <AppLinkCard state={lanState} node={lanNode} end={lanEnd}
-              autoReconnect={lanAutoRec} onAutoReconnect={(on) => { void handleLanAutoReconnect(on); }}
-              bleUp={connFlag && lanState === "idle"} onSwitchToLan={switchToLan} onAddToList={addToLanList}
-              onConnect={(h, p) => { void lanConnect(h, p); }}
-              onDisconnect={() => lanLink.current?.disconnect()} />
+            {/* the node connected over Bluetooth can be used over the LAN, or added to the LAN list */}
+            {connFlag && lanState === "idle" &&
+              <LanOfferCard onSwitchToLan={switchToLan} onAddToList={addToLanList} />}
+            </>}
+
+            {connView === "lan" &&
+              <LanNodesView state={lanState} node={lanNode} host={lanHost} end={lanEnd}
+                autoReconnect={lanAutoRec} onAutoReconnect={(on) => { void handleLanAutoReconnect(on); }}
+                bleUp={connFlag && lanState === "idle"}
+                onConnect={(h, p) => { void lanConnect(h, p); }}
+                onDisconnect={() => lanLink.current?.disconnect()} />}
 
           </div>
         </IonContent>

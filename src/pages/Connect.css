@@ -204,3 +204,73 @@
   flex-direction: column;
   gap: 10px;
 }
+
+/* Bluetooth / LAN switch at the top of the Connect tab */
+.cn-seg {
+  flex: 0 0 auto;
+}
+
+.cn-seg ion-segment-button {
+  min-height: 40px;
+  text-transform: none;
+  font-weight: 650;
+}
+
+/* a new node from the network search */
+.cn-state-icon.is-new {
+  color: var(--mc-accent);
+  background: color-mix(in srgb, var(--mc-accent) 14%, transparent);
+}
+
+/* a saved LAN node the network search found: wifi icon and board in green */
+.cn-rssi.cn-found {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mc-good);
+}
+
+/* LAN cards with input fields: framed fields with air between them and above the buttons */
+.cn-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cn-form .cn-hint {
+  margin-top: 0;
+}
+
+.cn-input {
+  --background: var(--mc-surface-2);
+  --border-color: var(--mc-border);
+  --border-radius: 12px;
+  --highlight-color-focused: var(--mc-accent);
+  min-height: 56px;
+}
+
+.cn-form .mc-card-actions {
+  margin-top: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.cn-form .mc-card-actions ion-button {
+  margin: 0;
+  --border-radius: 10px;
+}
+
+/* iOS has no outline fill for ion-input (Ionic draws it only in md mode): the frame is drawn here */
+.ios .cn-input {
+  border: 1px solid color-mix(in srgb, var(--mc-text) 28%, transparent);
+  border-radius: 12px;
+  background: var(--mc-surface-2);
+  --padding-start: 12px;
+  --padding-end: 12px;
+  --padding-top: 6px;
+  --padding-bottom: 6px;
+}
+
+.ios .cn-input.has-focus {
+  border-color: var(--mc-accent);
+}
