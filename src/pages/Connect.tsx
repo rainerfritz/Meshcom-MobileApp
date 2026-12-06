@@ -35,6 +35,8 @@ import { bleNeedsLocationOnThisPhone } from '../utils/BleLocation';
 import { PhonePosResult, phonePosText, nodeHasNoPosition } from '../utils/GeoError';
 import ConfigSyncWatchdog, { SyncProgress } from '../utils/ConfigSyncWatchdog';
 import { ConfigSyncRetry } from '../components/ConfigSyncRetry';
+import TransportStore from '../transport/TransportStore';
+import { BleTransport } from '../transport/BleTransport';
 import BLEconnStore from '../store/BLEconnected';
 import DatabaseService from '../DBservices/DataBaseService';
 import ConfigObject from '../utils/ConfigObject';
@@ -901,6 +903,43 @@ const Tab1: React.FC = () => {
   // connect to device
   // auto: the connect of a reconnect cycle. No alerts (the cycle tells the user), shorter timeout.
   // Returns true if the node is connected and the setup is done
+  // One frame from the node, whatever link it came over: parse it, store messages and positions, update MHeard
+  const onNodeFrame = (value: DataView) => {
+    parseMsg(value).then(async (res) => {
+      if (res !== undefined && 'msgTXT' in res) {
+        // escape all quotation marks
+        LogS.log(0,"Connect - Txt Msg: " + res.msgTXT);
+        const isNewMsg = await DatabaseService.writeTxtMsg(res, !canNotify.current);  // we need to send a flag if this is during init load on node connection or normal msg for marking segmentbuttons in chat
+        // do the notification if from another callsign - not for a duplicate (e.g. a PN retry copy) that was not stored
+        const curr_call = ConfigObject.getConf().CALL;
+        if (isNewMsg && res.fromCall !== curr_call && (!res.msgTXT.startsWith("--")) && canNotify.current) {
+          console.log("Connect: Notification from: " + res.fromCall);
+          NotifyMsgState.update(s => {
+            s.notifyMsg = res;
+          });
+        }
+      } 
+      if (res !== undefined && 'temperature' in res) {
+          console.log("Connect: Pos Msg from: " + res.callSign);
+          await DatabaseService.writePos(res);
+      }
+      if (res !== undefined && 'mh_nodecall' in res) {
+        console.log("Connect: Mheard Node Call: " + res.mh_nodecall);
+        res.mh_nodecall = ConfigObject.getConf().CALL;
+        MheardStaticStore.setMhArr(res);
+      }
+
+    });
+  };
+
+  // other links (AppLink over LAN) hand their frames to the same handler; the ref keeps it current
+  const onNodeFrameRef = useRef(onNodeFrame);
+  onNodeFrameRef.current = onNodeFrame;
+  useEffect(() => {
+    TransportStore.setFrameSink((f) => onNodeFrameRef.current(f));
+    return () => TransportStore.setFrameSink(null);
+  }, []);
+
   const connDev = async (devID: string, auto: boolean = false): Promise<boolean> => {
     try {
       return await connDevAttempt(devID, auto);
@@ -1087,32 +1126,7 @@ const Tab1: React.FC = () => {
         devID,
         RAK_BLE_UART_SERVICE,
         RAK_BLE_UART_RXCHAR,
-        (value) => {
-          parseMsg(value).then(async (res) => {
-            if (res !== undefined && 'msgTXT' in res) {
-              // escape all quotation marks
-              LogS.log(0,"Connect - Txt Msg: " + res.msgTXT);
-              const isNewMsg = await DatabaseService.writeTxtMsg(res, !canNotify.current);  // we need to send a flag if this is during init load on node connection or normal msg for marking segmentbuttons in chat
-              // do the notification if from another callsign - not for a duplicate (e.g. a PN retry copy) that was not stored
-              const curr_call = ConfigObject.getConf().CALL;
-              if (isNewMsg && res.fromCall !== curr_call && (!res.msgTXT.startsWith("--")) && canNotify.current) {
-                console.log("Connect: Notification from: " + res.fromCall);
-                NotifyMsgState.update(s => {
-                  s.notifyMsg = res;
-                });
-              }
-            } 
-            if (res !== undefined && 'temperature' in res) {
-                console.log("Connect: Pos Msg from: " + res.callSign);
-                await DatabaseService.writePos(res);
-            }
-            if (res !== undefined && 'mh_nodecall' in res) {
-              console.log("Connect: Mheard Node Call: " + res.mh_nodecall);
-              res.mh_nodecall = ConfigObject.getConf().CALL;
-              MheardStaticStore.setMhArr(res);
-            }
-
-          })}).then(async () => {
+        (value) => onNodeFrame(value)).then(async () => {
 
         phase = "hello";
         bleDiag("notifications started");
@@ -1127,6 +1141,9 @@ const Tab1: React.FC = () => {
 
         // update devID in BLE Hook
         updateDevID(devID);
+
+        // the node link in use: sends for this device go over it
+        TransportStore.setActive(new BleTransport(devID));
 
         // we are connected: the loss of this connection starts a reconnect cycle (if enabled).
         // Remember the node for it, in the store and in the DB (survives an app restart)
@@ -1279,6 +1296,7 @@ const Tab1: React.FC = () => {
   async function onDisconnect(deviceId: string) {
 
     LogS.log(0,"Device disconnected callback from DevID: " + deviceId);
+    TransportStore.clearIf("ble", deviceId);
     lastBleDiscoTs.current = Date.now();
     LogS.log(0, "[BLE] disconnect callback, devID: " + deviceId + ", connect in progress: " + connInProgress.current
       + (bleConnT0.current !== null ? ", since connect start: " + (Date.now() - bleConnT0.current) + " ms" : ""));
