@@ -51,6 +51,7 @@ import BleConfigFinish from '../store/BLEConfFin';
 import ConfigSyncWatchdog from '../utils/ConfigSyncWatchdog';
 import UpdateFW from '../store/UpdtFW';
 import WifiSettingsStore from '../store/WifiSettings';
+import { parseAlJson } from '../transport/applink/AppLinkStatus';
 import MheardStaticStore from '../utils/MheardStaticStore';
 import NodeSettingsStore from '../store/NodeSettingsStore';
 import LogS from '../utils/LogService';
@@ -1334,6 +1335,20 @@ export function useMSG() {
                                     });
                                 }
 
+                                break;
+                            }
+
+                            case "AL": {
+                                // answer to --applink [on|off]: {"TYP":"AL","ON":0|1,"IP":"..","PORT":8002,"PW":0|1,"SES":0|1}
+                                const al = parseAlJson(json_data);
+                                LogS.log(0, "AppLink status received: " + JSON.stringify(json_data));
+                                if (al) {
+                                    WifiSettingsStore.update(s => {
+                                        s.alStatus = al;
+                                        s.wifiSettings.AL = al.on ? 1 : 0;
+                                        s.wifiSettings.ALPW = al.pw ? 1 : 0;
+                                    });
+                                }
                                 break;
                             }
 

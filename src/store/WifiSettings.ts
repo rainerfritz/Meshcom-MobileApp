@@ -1,6 +1,7 @@
 import {Store} from "pullstate";
 
 import {WifiSettings} from "../utils/AppInterfaces";
+import { AlStatus } from "../transport/applink/AppLinkStatus";
 
 /**
     TYP: string,
@@ -22,8 +23,10 @@ const defaultWifiSettings:WifiSettings = {
     SUB: "255.255.255.0"
 }
 
-const WifiSettingsStore = new Store({
-    wifiSettings: defaultWifiSettings
+const WifiSettingsStore = new Store<{ wifiSettings: WifiSettings, alStatus: AlStatus | null }>({
+    wifiSettings: defaultWifiSettings,
+    // last answer to --applink (a new object per answer)
+    alStatus: null
 });
 
 export default WifiSettingsStore

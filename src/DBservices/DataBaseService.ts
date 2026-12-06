@@ -4,7 +4,7 @@ import {
     CapacitorSQLite,
   } from "@capacitor-community/sqlite";
 
-import { MsgType, PosType } from "../utils/AppInterfaces";
+import { MsgType, PosType, LanNode } from "../utils/AppInterfaces";
 import PosiStore from "../store/PosiStore";
 import MsgStore from "../store/MsgStore";
 import ChatPreviewStore from "../store/ChatPreviewStore";
@@ -241,6 +241,20 @@ class DatabaseService {
                     )
                 `).catch((err) => {
                     LogS.log(1, 'Error creating AppSettings table:' + err);
+                });
+            }
+
+            // nodes the app reached over the LAN (AppLink): address, callsign, node password, last login
+            if (DatabaseService.db) {
+                await DatabaseService.db.execute(`
+                    CREATE TABLE IF NOT EXISTS LanNodes (
+                        host TEXT PRIMARY KEY NOT NULL,
+                        call TEXT NOT NULL DEFAULT '',
+                        password TEXT NOT NULL,
+                        lastSeen INTEGER NOT NULL DEFAULT 0
+                    )
+                `).catch((err) => {
+                    LogS.log(1, 'Error creating LanNodes table:' + err);
                 });
             }
 
@@ -626,6 +640,65 @@ class DatabaseService {
             }
         } catch (error) {
             LogS.log(1, 'Error storing app setting ' + key + ': ' + error);
+        }
+    }
+
+    // LAN (AppLink) nodes, the last used first. Opens the DB itself, it is closed on every disconnect
+    static async getLanNodes(): Promise<LanNode[]> {
+        try {
+            await DatabaseService.checkDbConn();
+            if (DatabaseService.db) {
+                const res = await DatabaseService.db.query('SELECT host, call, password, lastSeen FROM LanNodes ORDER BY lastSeen DESC;');
+                return (res.values ?? []).map((v) => ({
+                    host: v.host as string, call: v.call as string, password: v.password as string, lastSeen: v.lastSeen as number,
+                }));
+            }
+        } catch (error) {
+            LogS.log(1, 'Error getting LAN nodes: ' + error);
+        }
+        return [];
+    }
+
+    // store a LAN node (upsert by address). lastSeen 0: added over BLE, never logged in; an older login time is kept
+    static async saveLanNode(n: LanNode): Promise<void> {
+        try {
+            await DatabaseService.checkDbConn();
+            if (DatabaseService.db) {
+                await DatabaseService.db.run(
+                    'INSERT INTO LanNodes (host, call, password, lastSeen) VALUES (?, ?, ?, ?) '
+                    + 'ON CONFLICT(host) DO UPDATE SET call = excluded.call, password = excluded.password, lastSeen = MAX(lastSeen, excluded.lastSeen);',
+                    [n.host, n.call, n.password, n.lastSeen]
+                );
+            }
+        } catch (error) {
+            LogS.log(1, 'Error storing LAN node ' + n.host + ': ' + error);
+        }
+    }
+
+    // edit a LAN node: new address and/or password. The callsign and the last login stay; an entry that
+    // already has the new address is replaced
+    static async updateLanNode(oldHost: string, host: string, password: string): Promise<void> {
+        try {
+            await DatabaseService.checkDbConn();
+            if (DatabaseService.db) {
+                if (host !== oldHost) {
+                    await DatabaseService.db.run('DELETE FROM LanNodes WHERE host = ?;', [host]);
+                }
+                await DatabaseService.db.run('UPDATE LanNodes SET host = ?, password = ? WHERE host = ?;', [host, password, oldHost]);
+            }
+        } catch (error) {
+            LogS.log(1, 'Error updating LAN node ' + oldHost + ': ' + error);
+        }
+    }
+
+    static async deleteLanNode(host: string): Promise<void> {
+        try {
+            await DatabaseService.checkDbConn();
+            if (DatabaseService.db) {
+                await DatabaseService.db.run('DELETE FROM LanNodes WHERE host = ?;', [host]);
+            }
+        } catch (error) {
+            LogS.log(1, 'Error deleting LAN node ' + host + ': ' + error);
         }
     }
 

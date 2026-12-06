@@ -62,6 +62,7 @@ import ChatViewStore from './store/ChatViewStore';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import NodeInfoStore from './store/NodeInfoStore';
 import ReconnectStore from './store/ReconnectStore';
+import LanLinkStore from './store/LanLinkStore';
 import { APP_SETTING_AUTO_RECONNECT, APP_SETTING_LAST_DEVICE, APP_SETTING_WAS_CONNECTED } from './utils/AppSettingKeys';
 import { coldStartDue } from './utils/AutoReconnectManager';
 import LogS from './utils/LogService';
@@ -105,6 +106,8 @@ const Appl: React.FC = () => {
     const initDB = async () => {
       console.log('Initializing Database');
       await DataBaseService.initializeDatabase();
+      // the LAN card may have read its saved nodes before the DB (and the LanNodes table) was ready: reload them
+      LanLinkStore.update(s => { s.savedVersion++; });
 
       // auto reconnect setting and the last node. Off, unless the user switched it on
       try {

@@ -321,7 +321,10 @@ export interface WifiSettings {
     GW: string,
     AP: boolean,
     DNS: string,
-    SUB: string
+    SUB: string,
+    // AppLink (fw 4.40a+, boards with AppLink): AppLink on, node password set. Missing on older firmware
+    AL?: number,
+    ALPW?: number
 }
 
 // wifi settings 2nd interface
@@ -478,4 +481,11 @@ export interface ChatFilterSettingsType {
     chat_filter_grp_num2: number,
     chat_filter_grp_num3: number,
     chat_filter_call_sign: string
+}
+// a node the app reached over the LAN (AppLink), stored in the LanNodes table
+export interface LanNode {
+    host: string,       // address (IP)
+    call: string,       // callsign from the login challenge, "" if not known
+    password: string,   // node password (--passwd)
+    lastSeen: number    // last successful login, ms epoch
 }

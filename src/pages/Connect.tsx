@@ -41,6 +41,8 @@ import { LanLink, LanEnd, LanNodeInfo, LanState } from '../transport/applink/Lan
 import { AppLinkCard } from '../components/AppLinkCard';
 import LanLinkStore, { lanLinkControl } from '../store/LanLinkStore';
 import { APP_SETTING_APPLINK_AUTO_RECONNECT } from '../utils/AppSettingKeys';
+import WifiSettingsStore from '../store/WifiSettings';
+import { AlStatus, overLanPlan } from '../transport/applink/AppLinkStatus';
 import BLEconnStore from '../store/BLEconnected';
 import DatabaseService from '../DBservices/DataBaseService';
 import ConfigObject from '../utils/ConfigObject';
@@ -49,6 +51,7 @@ import BleConfigFinish from '../store/BLEConfFin';
 import NodeSettingsStoreS1, { defaultNodeSettingsS1 } from '../store/NodeSettingsStoreS1';
 import NodeSettingsStore from '../store/NodeSettingsStore';
 import SensorSettingsS1Store from '../store/SensorSettingsS1';
+import NodeInfoStore from '../store/NodeInfoStore';
 import NodeInfoStoreS1, { defaultInfoDataS1 } from '../store/NodeInfoStoreS1';
 import NodeInfoStoreS2, { defaultInfoDataS2 } from '../store/NodeInfoStoreS2';
 import UpdateFW from '../store/UpdtFW';
@@ -146,6 +149,8 @@ const Tab1: React.FC = () => {
   const lanLink = useRef<LanLink | null>(null);
   const lanWasUp = useRef<boolean>(false);     // the current LAN link got its first login (markLinkUp was done)
   const lanResumed = useRef<boolean>(false);   // the LAN link came back after a drop: no popups, no redirect
+  const lanPwd = useRef<string>("");           // password of the current LAN link, stored with the node after the login
+  const lanCall = useRef<string>("");          // callsign from the login challenge
   const [lanState, setLanState] = useState<LanState>("idle");
   const [lanNode, setLanNode] = useState<LanNodeInfo>({});
   const [lanEnd, setLanEnd] = useState<LanEnd | null>(null);
@@ -1437,11 +1442,16 @@ const Tab1: React.FC = () => {
     setLanEnd(null);
     setLanNode({});
     lanWasUp.current = false;
+    lanPwd.current = pwd;
+    lanCall.current = "";
     const link: LanLink = new LanLink(host, pwd, {
       onState: setLanState,
       onNode: (i) => {
         setLanNode((p) => ({ ...p, ...i }));
-        if (i.call) LanLinkStore.update(s => { s.label = i.call!; });
+        if (i.call) {
+          lanCall.current = i.call;
+          LanLinkStore.update(s => { s.label = i.call!; });
+        }
       },
       onLog: (l) => LogS.log(0, "[APPLINK] " + l),
       onRetry: (at, attempt) => LanLinkStore.update(s => { s.nextTryAt = at; s.attempt = attempt; }),
@@ -1462,6 +1472,9 @@ const Tab1: React.FC = () => {
     TransportStore.setActive(link);
     if (first) {
       lanWasUp.current = true;
+      // the login worked: keep the node for the list of the LAN card
+      DatabaseService.saveLanNode({ host: link.id, call: lanCall.current, password: lanPwd.current, lastSeen: Date.now() })
+        .then(() => LanLinkStore.update(s => { s.savedVersion++; }));
       setDevIDs(link.id);
       ConfigObject.setBleDevId(link.id);
       markLinkUp(link.id);
@@ -1522,6 +1535,70 @@ const Tab1: React.FC = () => {
       }
     }
   };
+
+  // makes the node connected over BLE ready for the LAN: sets the password if it has none and turns AppLink on.
+  // Returns the node address, or an error text in `error`.
+  const prepareLan = async (pwd: string): Promise<{ ip: string, error: null } | { ip: null, error: string }> => {
+    const plan = overLanPlan(WifiSettingsStore.getRawState().wifiSettings);
+    if (!plan.supported) return { ip: null, error: "This node firmware has no AppLink." };
+    if (!plan.ip) return { ip: null, error: "The node has no LAN address." };
+    let ip = plan.ip;
+    if (plan.setPassword) {
+      LogS.log(0, "[APPLINK] setting the node password");
+      sendTxtCmdNode("--passwd " + pwd);
+      await sleep(800);
+    }
+    if (plan.enable || plan.setPassword) {
+      LogS.log(0, "[APPLINK] --applink on");
+      const answer = waitForAlStatus(6000);
+      sendTxtCmdNode("--applink on");
+      const al = await answer;
+      if (!al) return { ip: null, error: "The node did not answer to --applink on. Please try again." };
+      if (!al.pw) return { ip: null, error: "The node password could not be set." };
+      if (!al.on) return { ip: null, error: "The node did not turn AppLink on. On a RAK4631 ext-UDP has to be off (--extudp off)." };
+      if (al.ip && al.ip !== "0.0.0.0") ip = al.ip;
+    }
+    return { ip, error: null };
+  };
+
+  // "Use over LAN" for the node connected over BLE: prepare it, then connect over the LAN (that ends the BLE link).
+  // Returns an error text, null when the LAN connect started.
+  const switchToLan = async (pwd: string): Promise<string | null> => {
+    const r = await prepareLan(pwd);
+    if (r.error !== null) return r.error;
+    await lanConnect(r.ip, pwd);
+    return null;
+  };
+
+  // "Add to LAN list" for the node connected over BLE: prepare it and store it, the BLE link stays.
+  // A password the node already has cannot be checked over BLE: a wrong one shows at the first LAN connect.
+  const addToLanList = async (pwd: string): Promise<string | null> => {
+    const r = await prepareLan(pwd);
+    if (r.error !== null) return r.error;
+    const call = NodeInfoStore.getRawState().infoData.CALL;
+    LogS.log(0, "[APPLINK] node " + call + " added to the LAN list: " + r.ip);
+    await DatabaseService.saveLanNode({ host: r.ip, call: call === "XX" ? "" : call, password: pwd, lastSeen: 0 });
+    LanLinkStore.update(s => { s.savedVersion++; });
+    return null;
+  };
+
+  // the next AL answer of the node ({"TYP":"AL",...}), null after `ms`
+  const waitForAlStatus = (ms: number): Promise<AlStatus | null> => new Promise((resolve) => {
+    let done = false;
+    const unsub = WifiSettingsStore.subscribe(s => s.alStatus, (al) => {
+      if (done || !al) return;
+      done = true;
+      clearTimeout(t);
+      unsub();
+      resolve(al);
+    });
+    const t = setTimeout(() => {
+      if (done) return;
+      done = true;
+      unsub();
+      resolve(null);
+    }, ms);
+  });
 
   // the LAN auto reconnect switch: read once, stored on every change
   useEffect(() => {
@@ -1985,6 +2062,7 @@ const Tab1: React.FC = () => {
 
             <AppLinkCard state={lanState} node={lanNode} end={lanEnd}
               autoReconnect={lanAutoRec} onAutoReconnect={(on) => { void handleLanAutoReconnect(on); }}
+              bleUp={connFlag && lanState === "idle"} onSwitchToLan={switchToLan} onAddToList={addToLanList}
               onConnect={(h, p) => { void lanConnect(h, p); }}
               onDisconnect={() => lanLink.current?.disconnect()} />
 
