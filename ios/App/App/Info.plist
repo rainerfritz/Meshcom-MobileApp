@@ -55,5 +55,12 @@
         <string>Our app uses geolocation to set location on bluetooth connected microcontrollers</string>
         <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
         <string>Our app uses geolocation to set location on bluetooth connected microcontrollers. The location is only read while the app is open.</string>
+        <key>NSLocalNetworkUsageDescription</key>
+        <string>The app connects to your MeshCom node over the local network (WiFi or Ethernet) as an alternative to Bluetooth.</string>
+        <key>NSAppTransportSecurity</key>
+        <dict>
+            <key>NSAllowsLocalNetworking</key>
+            <true/>
+        </dict>
 </dict>
 </plist>

@@ -7,6 +7,8 @@ import { getBLEconnStore, getDiscoAlertRequestCount } from '../store/Selectors';
 import AppActiveState from '../store/AppActive';
 import ReconnectStore from '../store/ReconnectStore';
 import { reconnectResultText } from '../utils/ReconnectText';
+import LanLinkStore from '../store/LanLinkStore';
+import { lanEndText } from '../transport/applink/LanText';
 
 // Single, app-wide BLE-disconnect alert. Mounted once at the app root (see App.tsx) so it
 // shows regardless of which tab is currently visible, instead of being duplicated per page.
@@ -25,12 +27,16 @@ const BleDiscoAlert: React.FC = () => {
   const recResult = ReconnectStore.useState(s => s.lastResult);
   const recRssi = ReconnectStore.useState(s => s.rssi);
 
+  // AppLink (LAN): reconnecting right now, or why the LAN link ended
+  const lanReconnecting = LanLinkStore.useState(s => s.reconnecting);
+  const lanEnd = LanLinkStore.useState(s => s.end);
+
   // automatic: an unexpected (non-manual) BLE disconnect
   useEffect(() => {
     if (!ble_connected) {
       // no alert while a reconnect cycle searches for the node. It shows up when the cycle ends without connection
       if (wasConnected.current && !BLEconnStore.getRawState().manual_disconnect
-        && ReconnectStore.getRawState().state === 'idle') {
+        && ReconnectStore.getRawState().state === 'idle' && !LanLinkStore.getRawState().reconnecting) {
         setShDiscoCard(true);
       }
     } else {
@@ -65,8 +71,9 @@ const BleDiscoAlert: React.FC = () => {
     <IonAlert
       isOpen={shDiscoCard}
       onDidDismiss={() => redirectConnect()}
-      header="BLE Disconnect"
-      message={reconnectResultText(recResult, recRssi) ?? "Node disconnected! Check the BLE Pin and reconnect to Node!"}
+      header={lanReconnecting ? "LAN connection lost" : lanEnd ? "Node disconnected" : "BLE Disconnect"}
+      message={lanReconnecting ? "The app connects to the node again. Please wait a moment and send again."
+        : lanEndText(lanEnd) ?? reconnectResultText(recResult, recRssi) ?? "Node disconnected! Check the BLE Pin and reconnect to Node!"}
       buttons={[
         {
           text: "OK"

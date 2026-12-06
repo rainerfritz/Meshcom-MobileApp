@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AppLink: the app talks to the MeshCom node over ws://<LAN IP>:8002 without TLS (the node has
+     none). A domain-config cannot name IP ranges, so cleartext is allowed in the base config. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

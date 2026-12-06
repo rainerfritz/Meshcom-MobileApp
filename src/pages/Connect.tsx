@@ -37,6 +37,10 @@ import ConfigSyncWatchdog, { SyncProgress } from '../utils/ConfigSyncWatchdog';
 import { ConfigSyncRetry } from '../components/ConfigSyncRetry';
 import TransportStore from '../transport/TransportStore';
 import { BleTransport } from '../transport/BleTransport';
+import { LanLink, LanEnd, LanNodeInfo, LanState } from '../transport/applink/LanLink';
+import { AppLinkCard } from '../components/AppLinkCard';
+import LanLinkStore, { lanLinkControl } from '../store/LanLinkStore';
+import { APP_SETTING_APPLINK_AUTO_RECONNECT } from '../utils/AppSettingKeys';
 import BLEconnStore from '../store/BLEconnected';
 import DatabaseService from '../DBservices/DataBaseService';
 import ConfigObject from '../utils/ConfigObject';
@@ -137,6 +141,17 @@ const Tab1: React.FC = () => {
   // store device id
   //const devID_s = useStoreState(DevIDStore, getDevID);
   const [devID_s, setDevIDs] = useState<string>("");
+
+  // AppLink (LAN): the link in use, its state for the LAN card
+  const lanLink = useRef<LanLink | null>(null);
+  const lanWasUp = useRef<boolean>(false);     // the current LAN link got its first login (markLinkUp was done)
+  const lanResumed = useRef<boolean>(false);   // the LAN link came back after a drop: no popups, no redirect
+  const [lanState, setLanState] = useState<LanState>("idle");
+  const [lanNode, setLanNode] = useState<LanNodeInfo>({});
+  const [lanEnd, setLanEnd] = useState<LanEnd | null>(null);
+  // auto reconnect of the LAN link: on by default, stored in the DB
+  const [lanAutoRec, setLanAutoRec] = useState<boolean>(true);
+  const lanAutoRecRef = useRef<boolean>(true);
 
   //show set config Alert state
   const setConfAl = ShouldConfStore.useState(s => s.shouldConf);
@@ -447,6 +462,9 @@ const Tab1: React.FC = () => {
     LogS.log(0, "[LIFECYCLE] app active, connected: " + BLEconnStore.getRawState().ble_connected
       + ", Connect tab mounted, reconnect: " + rs.state + ", enabled: " + rs.enabled
       + ", pending: " + pendingReconnect.current + ", last node: " + rs.lastDeviceId);
+
+    // a LAN link reconnects by itself (LanLink.resumeLink), the BLE checks below do not apply to it
+    if (lanLink.current) return;
 
     if (!rs.enabled || rs.lastDeviceId === "") {
       pendingReconnect.current = false;
@@ -1164,26 +1182,8 @@ const Tab1: React.FC = () => {
         // a connection is up that the user did not disconnect: if the app is ended in the background, the cold start reconnects
         await markConnected(true);
 
-        const newConnState = true;
-        setConnFlag(newConnState);
+        markLinkUp(devID);
 
-        // update BLE connected state in store
-        BLEconnStore.update(s => {
-          s.ble_connected = newConnState;
-        });
-
-        // set state in store
-        DevIDStore.update(s => {
-          s.devID = devID;
-        });
-
-        // clear the MHeards - we get them new from the node
-        MheardStaticStore.mhArr_s = [];
-
-        // show the conf loading progess
-        if(isAppActive)
-          setShLoadConf(true);
-        
         // finally we send a hello message to the client. It then starts sending data if any
         LogS.log(0, "Sending Hello Msg to Node!");
 
@@ -1292,15 +1292,36 @@ const Tab1: React.FC = () => {
 
 
 
-  // BLE disconnect callback
-  async function onDisconnect(deviceId: string) {
+  // ---- node link up / down, shared by BLE and AppLink (LAN) ----
 
-    LogS.log(0,"Device disconnected callback from DevID: " + deviceId);
-    TransportStore.clearIf("ble", deviceId);
-    lastBleDiscoTs.current = Date.now();
-    LogS.log(0, "[BLE] disconnect callback, devID: " + deviceId + ", connect in progress: " + connInProgress.current
-      + (bleConnT0.current !== null ? ", since connect start: " + (Date.now() - bleConnT0.current) + " ms" : ""));
+  // the link to the node is up: connection flags and stores, MHeard is sent anew, show the config loading
+  const markLinkUp = (id: string) => {
+    // a node is connected: the reason of an earlier LAN end is old news
+    LanLinkStore.update(s => { s.end = null; s.reconnecting = false; });
 
+    const newConnState = true;
+    setConnFlag(newConnState);
+
+    // update BLE connected state in store
+    BLEconnStore.update(s => {
+      s.ble_connected = newConnState;
+    });
+
+    // set state in store
+    DevIDStore.update(s => {
+      s.devID = id;
+    });
+
+    // clear the MHeards - we get them new from the node
+    MheardStaticStore.mhArr_s = [];
+
+    // show the conf loading progess
+    if(isAppActive)
+      setShLoadConf(true);
+  };
+
+  // the link is gone: stop what talks to the node and forget its callsign
+  const stopLinkServices = () => {
     // stop Timesync Service
     TimeSyncManager.getInstance().stopSync();
 
@@ -1310,38 +1331,10 @@ const Tab1: React.FC = () => {
     // forget the callsign of this node, so nothing of the next connection is stored under it
     resetNodeCall();
     ConfigObject.resetConf();
+  };
 
-    // Auto reconnect: a connection we had fully set up was lost without user action. The cycle is started BEFORE
-    // ble_connected flips below, so BleDiscoAlert sees it running and stays quiet while it searches for the node.
-    // Failed connects (wasConnected false) and manual disconnects never start one.
-    // A disconnect the app asked for (node sent to Deep Sleep or OTA mode) is no loss either: nothing to reconnect, the
-    // normal disconnect alert tells it.
-    const wasUp = wasConnected.current;
-    const disconnectExpected = wasUp && AutoReconnectManager.getInstance().takeExpectedDisconnect();
-    if (disconnectExpected) {
-      LogS.log(0, "[RECONNECT] the disconnect was expected, no reconnect");
-    }
-    const connectionLost = wasUp && manual_ble_disco.current === false && !disconnectExpected;
-    wasConnected.current = false;
-    if (connectionLost) {
-      const rec = ReconnectStore.getRawState();
-      if (!AppActiveState.getRawState().active) {
-        // JS and scan are not reliable in the background: the cycle starts when the app comes back
-        if (rec.enabled) {
-          LogS.log(0, "[RECONNECT] link lost in the background, cycle starts when the app is active");
-          pendingReconnect.current = true;
-        }
-      } else if (rec.enabled) {
-        LogS.log(0, "[RECONNECT] link lost, starting the cycle for " + deviceId);
-        AutoReconnectManager.getInstance().start(deviceId);
-      } else {
-        await markConnected(false);
-      }
-    } else if (wasUp) {
-      // the app saw this disconnect and starts nothing (user or expected disconnect): nothing to reconnect after a cold start
-      await markConnected(false);
-    }
-
+  // the link is gone: flags, stores and DB as after a BLE disconnect. manual: the user ended it (no alert)
+  const markLinkDown = async (manual: boolean) => {
     const newConnState = false;
     setConnFlag(newConnState);
 
@@ -1351,13 +1344,13 @@ const Tab1: React.FC = () => {
     setShLoadConf(false);
 
     // update BLE connected state in store. manual_disconnect is captured in the SAME update as
-    // ble_connected (both derived from manual_ble_disco.current here, not written separately
+    // ble_connected (both derived from manual here, not written separately
     // later) so BleDiscoAlert's effect - which only re-runs when ble_connected actually changes -
     // always sees a consistent snapshot, instead of racing against a later, independently-timed
     // reset of manual_disconnect further down in this function.
     BLEconnStore.update(s => {
       s.ble_connected = false;
-      s.manual_disconnect = manual_ble_disco.current;
+      s.manual_disconnect = manual;
     });
 
     // reset notification flag
@@ -1366,8 +1359,8 @@ const Tab1: React.FC = () => {
     setConnecting(false);
 
     // BLE disconnect was not manually triggered - Reconnect
-    console.log("Manual disco state: " + manual_ble_disco.current);
-    if(manual_ble_disco.current === false) {
+    console.log("Manual disco state: " + manual);
+    if(manual === false) {
       LogS.log(0,"BLE client disconnected without Useraction!");
       // BleDiscoAlert (app root) shows the disconnect alert automatically once
       // BLEconnStore.ble_connected flips false without manual_disconnect being set.
@@ -1420,6 +1413,186 @@ const Tab1: React.FC = () => {
     NodeInfoStoreS2.update(s => {
       s.infoDataS2 = { ...defaultInfoDataS2 };
     });
+  };
+
+  // ---- AppLink: the node over the LAN ----
+
+  // connect to a node over the LAN. Ends a BLE link first: one phone session per node, one link per app
+  const lanConnect = async (host: string, pwd: string) => {
+    if (lanLink.current) return;
+    AutoReconnectManager.getInstance().stop();
+    pendingReconnect.current = false;
+    if (BLEconnStore.getRawState().ble_connected) {
+      LogS.log(0, "[APPLINK] ending the BLE link first");
+      await doDisco(ConfigObject.getBleDevId());
+      // the disconnect callback closes the DB: let it run before the DB is opened for the LAN link
+      await sleep(500);
+    }
+    try {
+      await DatabaseService.checkDbConn();
+      if (!DataBaseService.isInit) await DatabaseService.initializeDatabase();
+    } catch (error) {
+      LogS.log(1, "[APPLINK] DB not ready: " + error);
+    }
+    setLanEnd(null);
+    setLanNode({});
+    lanWasUp.current = false;
+    const link: LanLink = new LanLink(host, pwd, {
+      onState: setLanState,
+      onNode: (i) => {
+        setLanNode((p) => ({ ...p, ...i }));
+        if (i.call) LanLinkStore.update(s => { s.label = i.call!; });
+      },
+      onLog: (l) => LogS.log(0, "[APPLINK] " + l),
+      onRetry: (at, attempt) => LanLinkStore.update(s => { s.nextTryAt = at; s.attempt = attempt; }),
+      onFrame: (f) => onNodeFrameRef.current(f),
+      onUp: (first) => { void lanLinkUp(link, first); },
+      onDown: () => lanLinkSoftDown(),
+      onEnd: (end) => { void lanLinkEnd(link, end); },
+    });
+    link.setAutoReconnect(lanAutoRecRef.current);
+    lanLink.current = link;
+    lanLinkControl.cancel = () => link.disconnect();
+    LanLinkStore.update(s => { s.label = host; s.end = null; s.reconnecting = false; });
+    link.connect();
+  };
+
+  // logged in (first time or again after a drop): sends go over the link, then the hello as over BLE
+  const lanLinkUp = async (link: LanLink, first: boolean) => {
+    TransportStore.setActive(link);
+    if (first) {
+      lanWasUp.current = true;
+      setDevIDs(link.id);
+      ConfigObject.setBleDevId(link.id);
+      markLinkUp(link.id);
+    } else {
+      // the node state stayed, the config burst after the hello refreshes it
+      lanResumed.current = true;
+      MheardStaticStore.mhArr_s = [];
+      LanLinkStore.update(s => { s.reconnecting = false; });
+      BLEconnStore.update(s => { s.ble_connected = true; });
+    }
+    LogS.log(0, "Sending Hello Msg to Node!");
+    startConfigSyncWatch(link.id);
+    try {
+      await sendDV(await buildHello(link.id), link.id);
+    } catch (error) {
+      LogS.log(1, "[APPLINK] sending hello failed: " + error);
+    }
+    if (first) updateBLEConnected(true);
+  };
+
+  // the link is gone for now, the LanLink gets it back: keep the node state, stop what talks to the node
+  // The pages see "not connected" meanwhile (chat send button, Info and Map stop sending), the banner tells why
+  const lanLinkSoftDown = () => {
+    TimeSyncManager.getInstance().stopSync();
+    ConfigSyncWatchdog.getInstance().stop();
+    setShLoadConf(false);
+    canNotify.current = false;
+    // reconnecting is set BEFORE ble_connected flips, so the disconnect alert stays quiet (as with the BLE reconnect cycle)
+    LanLinkStore.update(s => { s.reconnecting = true; });
+    BLEconnStore.update(s => {
+      s.ble_connected = false;
+      s.manual_disconnect = false;
+    });
+  };
+
+  // the link ended for good: tear the node state down as after a BLE disconnect
+  const lanLinkEnd = async (link: LanLink, end: LanEnd) => {
+    if (lanLink.current === link) {
+      lanLink.current = null;
+      lanLinkControl.cancel = null;
+    }
+    TransportStore.clearIf("lan", link.id);
+    setLanEnd(end);
+    lanResumed.current = false;
+    const wasReconnecting = LanLinkStore.getRawState().reconnecting;
+    LanLinkStore.update(s => {
+      s.reconnecting = false;
+      s.end = end.action === "user" ? null : end;
+    });
+    if (lanWasUp.current) {
+      lanWasUp.current = false;
+      stopLinkServices();
+      const manual = end.action === "user";
+      await markLinkDown(manual);
+      // ble_connected was false already while reconnecting, so the alert does not see a change: ask for it
+      if (wasReconnecting && !manual) {
+        BLEconnStore.update(s => { s.discoAlertRequestCount++; });
+      }
+    }
+  };
+
+  // the LAN auto reconnect switch: read once, stored on every change
+  useEffect(() => {
+    DatabaseService.getAppSetting(APP_SETTING_APPLINK_AUTO_RECONNECT).then((v) => {
+      const on = v !== "0";
+      lanAutoRecRef.current = on;
+      setLanAutoRec(on);
+      lanLink.current?.setAutoReconnect(on);
+    });
+  }, []);
+
+  const handleLanAutoReconnect = async (on: boolean) => {
+    if (on === lanAutoRecRef.current) return;
+    LogS.log(0, "[APPLINK] auto reconnect " + (on ? "on" : "off"));
+    lanAutoRecRef.current = on;
+    setLanAutoRec(on);
+    lanLink.current?.setAutoReconnect(on);
+    await DatabaseService.setAppSetting(APP_SETTING_APPLINK_AUTO_RECONNECT, on ? "1" : "0");
+  };
+
+  // background: the LAN link is closed cleanly, back in the foreground it reconnects and resumes
+  useEffect(() => {
+    const l = lanLink.current;
+    if (!l) return;
+    if (isAppActive) l.resumeLink();
+    else l.pause();
+  }, [isAppActive]);
+
+  // BLE disconnect callback
+  async function onDisconnect(deviceId: string) {
+
+    LogS.log(0,"Device disconnected callback from DevID: " + deviceId);
+    TransportStore.clearIf("ble", deviceId);
+    lastBleDiscoTs.current = Date.now();
+    LogS.log(0, "[BLE] disconnect callback, devID: " + deviceId + ", connect in progress: " + connInProgress.current
+      + (bleConnT0.current !== null ? ", since connect start: " + (Date.now() - bleConnT0.current) + " ms" : ""));
+
+    stopLinkServices();
+
+    // Auto reconnect: a connection we had fully set up was lost without user action. The cycle is started BEFORE
+    // ble_connected flips below, so BleDiscoAlert sees it running and stays quiet while it searches for the node.
+    // Failed connects (wasConnected false) and manual disconnects never start one.
+    // A disconnect the app asked for (node sent to Deep Sleep or OTA mode) is no loss either: nothing to reconnect, the
+    // normal disconnect alert tells it.
+    const wasUp = wasConnected.current;
+    const disconnectExpected = wasUp && AutoReconnectManager.getInstance().takeExpectedDisconnect();
+    if (disconnectExpected) {
+      LogS.log(0, "[RECONNECT] the disconnect was expected, no reconnect");
+    }
+    const connectionLost = wasUp && manual_ble_disco.current === false && !disconnectExpected;
+    wasConnected.current = false;
+    if (connectionLost) {
+      const rec = ReconnectStore.getRawState();
+      if (!AppActiveState.getRawState().active) {
+        // JS and scan are not reliable in the background: the cycle starts when the app comes back
+        if (rec.enabled) {
+          LogS.log(0, "[RECONNECT] link lost in the background, cycle starts when the app is active");
+          pendingReconnect.current = true;
+        }
+      } else if (rec.enabled) {
+        LogS.log(0, "[RECONNECT] link lost, starting the cycle for " + deviceId);
+        AutoReconnectManager.getInstance().start(deviceId);
+      } else {
+        await markConnected(false);
+      }
+    } else if (wasUp) {
+      // the app saw this disconnect and starts nothing (user or expected disconnect): nothing to reconnect after a cold start
+      await markConnected(false);
+    }
+
+    await markLinkDown(manual_ble_disco.current);
 
     // reset manual disco flag (BLEconnStore.manual_disconnect was already captured atomically
     // with ble_connected above; the next onDisconnect() overwrites it fresh, so no reset needed here)
@@ -1435,6 +1608,12 @@ const Tab1: React.FC = () => {
 
   // disconnect function
   const doDisco = async (devID: string) => {
+
+    // the node is connected over LAN: end that link (its onEnd does the rest)
+    if (lanLink.current) {
+      lanLink.current.disconnect();
+      return;
+    }
 
     ConfigSyncWatchdog.getInstance().stop();
     manual_ble_disco.current = true;
@@ -1510,15 +1689,19 @@ const Tab1: React.FC = () => {
       console.log("Connect - Node Config Finished!");
       setShLoadConf(false);
 
+      // a LAN link that came back after a drop or the background: the user is where they were, no popups, no redirect
+      const resumed = lanResumed.current;
+      lanResumed.current = false;
+
       // unconfigured node: give it a default location from the phone. Silent if the phone has none: the
       // "Unconfigured Node" popup already sends the user to the settings, where "Set Location" explains why it fails
-      const unconfigured = config_s.callSign === "XX0XXX-00" || config_s.callSign === "";
+      const unconfigured = !resumed && (config_s.callSign === "XX0XXX-00" || config_s.callSign === "");
       if (unconfigured) {
         LogS.log(0, "Connect - Unconfigured Node, setting initial position from phone");
         setCurrPosGPS().then((r) => LogS.log(0, "Connect - initial position from phone: " + r));
       }
       // configured node without position (0/0): tell the user, on android and iOS
-      const noPos = nodeHasNoPosition(config_s.callSign, config_s.lat, config_s.lon);
+      const noPos = !resumed && nodeHasNoPosition(config_s.callSign, config_s.lat, config_s.lon);
       if (noPos) {
         LogS.log(0, "Connect - Node has no position (0/0)");
         setShNoPos(true);
@@ -1543,7 +1726,9 @@ const Tab1: React.FC = () => {
 
       // redirect to chat
       // not with an open popup: the chat tab would hide it, the popup navigates when it closes
-      if (isAppActive && !setConfAl && !noPos) {
+      if (resumed) {
+        LogS.log(0, "Connect - LAN link back, config refreshed");
+      } else if (isAppActive && !setConfAl && !noPos) {
         navigate("/chat");
       } else if (!isAppActive) {
         // do it when the app comes back
@@ -1726,7 +1911,8 @@ const Tab1: React.FC = () => {
                   <div>
                     <div className="mc-card-title">Nearby Nodes</div>
                     <div className="cn-state">
-                      {connFlag ? "Tap the node to disconnect"
+                      {connFlag && lanState !== "idle" ? "Connected over LAN"
+                        : connFlag ? "Tap the node to disconnect"
                         : connecting ? "Connecting..."
                         : recState === 'searching' ? <><span className="cn-pulse"></span>Searching for the lost node...</>
                         : recState === 'weak' ? "Signal too weak, move closer to the node"
@@ -1796,6 +1982,11 @@ const Tab1: React.FC = () => {
                 <div className="cn-hint">Make sure the node is switched on and Bluetooth is enabled.</div>
               </div>
             }
+
+            <AppLinkCard state={lanState} node={lanNode} end={lanEnd}
+              autoReconnect={lanAutoRec} onAutoReconnect={(on) => { void handleLanAutoReconnect(on); }}
+              onConnect={(h, p) => { void lanConnect(h, p); }}
+              onDisconnect={() => lanLink.current?.disconnect()} />
 
           </div>
         </IonContent>
