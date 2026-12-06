@@ -27,6 +27,8 @@ PODS:
     - Capacitor
   - CapacitorStatusBar (8.0.3):
     - Capacitor
+  - CapacitorZeroconf (4.0.0):
+    - Capacitor
   - IONGeolocationLib (2.1.0)
   - SQLCipher (4.5.6):
     - SQLCipher/standard (= 4.5.6)
@@ -49,6 +51,7 @@ DEPENDENCIES:
   - "CapacitorLocalNotifications (from `../../node_modules/@capacitor/local-notifications`)"
   - "CapacitorNetwork (from `../../node_modules/@capacitor/network`)"
   - "CapacitorStatusBar (from `../../node_modules/@capacitor/status-bar`)"
+  - CapacitorZeroconf (from `../../node_modules/capacitor-zeroconf`)
 
 SPEC REPOS:
   trunk:
@@ -83,6 +86,8 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/@capacitor/network"
   CapacitorStatusBar:
     :path: "../../node_modules/@capacitor/status-bar"
+  CapacitorZeroconf:
+    :path: "../../node_modules/capacitor-zeroconf"
 
 SPEC CHECKSUMS:
   Capacitor: 25815a259c80262559f9948d4e0f9513e242cea2
@@ -98,10 +103,11 @@ SPEC CHECKSUMS:
   CapacitorLocalNotifications: e0747a329ddde3074d52dc74a003688af90e42be
   CapacitorNetwork: 8812ce60d11fb63d8f2e4ba51a49b2e59892ebe2
   CapacitorStatusBar: eca7bc2b58d9f886f1ef9edb66e57a9b29c121af
+  CapacitorZeroconf: 32e19c259908ca1b97af27aeff25c26b8e948021
   IONGeolocationLib: 6a7b6f76063fb1b01cfb14fae7d0f526e3c9b271
   SQLCipher: 838309284f29953a28ad2e81d87d55ea6b7c74fd
   ZIPFoundation: d170fa8e270b2a32bef9dcdcabff5b8f1a5deced
 
-PODFILE CHECKSUM: eead4c345e854686c28da3441b76c417aef9e0dc
+PODFILE CHECKSUM: d704a000375c3a78de88d692ad3ccf958b4f63c0
 
 COCOAPODS: 1.16.2

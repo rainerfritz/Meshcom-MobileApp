@@ -1,9 +1,9 @@
 // Connect tab: the node over the LAN (AppLink) instead of Bluetooth. Address and node password of the
 // nodes reached over the LAN are kept in the app DB (LanNodes). The link itself lives in Connect.tsx (LanLink).
 
-import { IonButton, IonIcon, IonInput, IonToggle } from '@ionic/react';
-import { createOutline, trashOutline, wifiOutline } from 'ionicons/icons';
-import { useEffect, useState } from 'react';
+import { IonButton, IonIcon, IonInput, IonSpinner, IonToggle } from '@ionic/react';
+import { createOutline, searchOutline, trashOutline, wifiOutline } from 'ionicons/icons';
+import { useEffect, useRef, useState } from 'react';
 import DatabaseService from '../DBservices/DataBaseService';
 import { LanNode } from '../utils/AppInterfaces';
 import { checkNetPassword } from '../utils/NetPassword';
@@ -13,6 +13,11 @@ import { lanEndText, lanStateText } from '../transport/applink/LanText';
 import { overLanPlan } from '../transport/applink/AppLinkStatus';
 import LanLinkStore from '../store/LanLinkStore';
 import WifiSettingsStore from '../store/WifiSettings';
+import { FoundLanNode, lanDiscoverySupported, savedNodeFor, startLanDiscovery } from '../transport/applink/LanDiscovery';
+import LogS from '../utils/LogService';
+
+// a network search ends by itself after this time
+const SEARCH_MS = 15000;
 
 interface Props {
   state: LanState,
@@ -52,6 +57,11 @@ export const AppLinkCard: React.FC<Props> = ({ state, node, end, onConnect, onDi
   const [eHost, setEHost] = useState<string>("");
   const [ePwd, setEPwd] = useState<string>("");
   const [eErr, setEErr] = useState<string>("");
+  // mDNS search for nodes on the LAN
+  const [searching, setSearching] = useState<boolean>(false);
+  const [found, setFound] = useState<FoundLanNode[]>([]);
+  const stopSearchRef = useRef<(() => Promise<void>) | null>(null);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savedVersion = LanLinkStore.useState(s => s.savedVersion);
   const sw = WifiSettingsStore.useState(s => s.wifiSettings);
   const plan = overLanPlan(sw);
@@ -86,6 +96,7 @@ export const AppLinkCard: React.FC<Props> = ({ state, node, end, onConnect, onDi
       return;
     }
     setErr("");
+    setInfo("");
     onConnect(h, check.pwd);
   };
 
@@ -93,6 +104,62 @@ export const AppLinkCard: React.FC<Props> = ({ state, node, end, onConnect, onDi
     setHost(n.host);
     setPwd(n.password);
     connectTo(n.host, n.password);
+  };
+
+  const stopSearch = async () => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = null;
+    const stop = stopSearchRef.current;
+    stopSearchRef.current = null;
+    setSearching(false);
+    if (stop) {
+      await stop();
+      LogS.log(0, "[APPLINK] mDNS search stopped");
+    }
+  };
+
+  const startSearch = async () => {
+    await stopSearch();
+    setErr("");
+    setInfo("");
+    setFound([]);
+    setSearching(true);
+    LogS.log(0, "[APPLINK] mDNS search for _meshcom._tcp");
+    try {
+      stopSearchRef.current = await startLanDiscovery(
+        (n) => {
+          LogS.log(0, "[APPLINK] mDNS found " + n.name + " " + n.host + " " + n.hw + " " + n.fw);
+          setFound((list) => [...list.filter((x) => x.name !== n.name), n]);
+        },
+        (name) => setFound((list) => list.filter((x) => x.name !== name)),
+        (msg) => LogS.log(0, "[APPLINK] " + msg),
+      );
+      searchTimer.current = setTimeout(() => { void stopSearch(); }, SEARCH_MS);
+    } catch (e) {
+      LogS.log(1, "[APPLINK] mDNS search failed: " + e);
+      setSearching(false);
+      setErr("The network search did not start: " + e);
+    }
+  };
+
+  // the search ends with the card (tab change, LAN link up)
+  useEffect(() => () => { void stopSearch(); }, []);
+  useEffect(() => {
+    if (state !== "idle") void stopSearch();
+  }, [state]);
+
+  // a found node: a saved one connects with its password, a new one fills the address and asks for the password
+  const pickFound = (f: FoundLanNode) => {
+    const saved = savedNodeFor(nodes, f);
+    void stopSearch();
+    if (saved) {
+      pick(saved);
+      return;
+    }
+    setHost(f.host);
+    setPwd("");
+    setErr("");
+    setInfo("Enter the node password (--passwd) for " + (f.call || f.host) + " and tap Connect.");
   };
 
   const startEdit = (n: LanNode) => {
@@ -147,6 +214,9 @@ export const AppLinkCard: React.FC<Props> = ({ state, node, end, onConnect, onDi
   const endText = lanEndText(end);
   const nodeText = [node.call, node.fw, node.hw].filter(Boolean).join(" / ");
   const offerUse = bleUp && !busy && plan.supported;
+  // found nodes that are already saved show up in the saved list, the found list holds only new ones
+  const foundFor = (n: LanNode) => found.find((f) => savedNodeFor([n], f) !== undefined);
+  const newFound = found.filter((f) => savedNodeFor(nodes, f) === undefined);
 
   // the saved LAN nodes; a tap connects (a BLE link ends first)
   const nodeList = !busy && nodes.length > 0 ? (
@@ -171,7 +241,7 @@ export const AppLinkCard: React.FC<Props> = ({ state, node, end, onConnect, onDi
             <b>{n.call || n.host}</b>{n.call ? " " + n.host : ""}
           </span>
           <span className="mc-value">
-            {ago(n.lastSeen)}
+            {(() => { const f = foundFor(n); return f ? (f.hw ? f.hw + ", " : "") + "on the network" : ago(n.lastSeen); })()}
             <IonButton fill="clear" color="medium" size="small" aria-label={"Edit " + (n.call || n.host)}
               onClick={() => startEdit(n)}>
               <IonIcon slot="icon-only" icon={createOutline} />
@@ -238,12 +308,33 @@ export const AppLinkCard: React.FC<Props> = ({ state, node, end, onConnect, onDi
             onIonInput={(e) => setHost(String(e.detail.value ?? ""))} />
           <IonInput label="Node password (--passwd)" labelPlacement="stacked" type="password" value={pwd} disabled={busy}
             onIonInput={(e) => setPwd(String(e.detail.value ?? ""))} />
-          {(err || (!busy && endText)) && <div className="cn-hint">{err || endText}</div>}
+          {(err || info || (!busy && endText)) && <div className="cn-hint">{err || info || endText}</div>}
           <div className="mc-card-actions">
+            {!busy && lanDiscoverySupported() &&
+              <IonButton fill="outline" onClick={() => { void (searching ? stopSearch() : startSearch()); }}>
+                {searching ? <IonSpinner name="crescent" /> : <IonIcon slot="start" icon={searchOutline} />}
+                {searching ? "Stop search" : "Search network"}
+              </IonButton>}
             {busy
               ? <IonButton color="medium" onClick={onDisconnect}>Disconnect</IonButton>
               : <IonButton disabled={host.trim() === "" || pwd === ""} onClick={() => connectTo(host.trim(), pwd)}>Connect</IonButton>}
           </div>
+
+          {!busy && (searching || newFound.length > 0) && (
+            <div className="mc-rows">
+              {newFound.length === 0 && <div className="cn-hint">Searching for new nodes with AppLink on...</div>}
+              {newFound.map((f) => (
+                <div className="mc-row" key={f.name}>
+                  <span className="mc-label cn-tap" role="button" tabIndex={0} onClick={() => pickFound(f)}
+                    onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") pickFound(f); }}
+                    aria-label={"Use " + (f.call || f.host)}>
+                    <b>{f.call || f.name}</b>{" " + f.host}
+                  </span>
+                  <span className="mc-value">{f.hw || "new"}</span>
+                </div>
+              ))}
+            </div>
+          )}
 
           {nodeList}
         </>
