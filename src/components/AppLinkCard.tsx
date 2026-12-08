@@ -3,7 +3,7 @@
 // LanNodesView is the LAN view of the Connect tab, LanOfferCard sits in the Bluetooth view under a connected node.
 
 import { IonButton, IonIcon, IonInput, IonSpinner, IonToggle } from '@ionic/react';
-import { addCircle, checkmarkCircle, closeCircle, createOutline, searchOutline, wifiOutline } from 'ionicons/icons';
+import { addCircle, checkmarkCircle, chevronDown, chevronForward, closeCircle, createOutline, searchOutline, wifiOutline } from 'ionicons/icons';
 import { useEffect, useRef, useState } from 'react';
 import DatabaseService from '../DBservices/DataBaseService';
 import { LanNode } from '../utils/AppInterfaces';
@@ -73,6 +73,8 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
   const [err, setErr] = useState<string>("");
   const [info, setInfo] = useState<string>("");
   const [nodes] = useLanNodes();
+  // the fields to connect by address are folded away
+  const [manualOpen, setManualOpen] = useState<boolean>(false);
   // the saved node being edited (its address before the edit), and the edit fields
   const [editHost, setEditHost] = useState<string | null>(null);
   const [eHost, setEHost] = useState<string>("");
@@ -147,6 +149,7 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
     setHost(f.host);
     setPwd("");
     setErr("");
+    setManualOpen(true);
     setInfo("Enter the node password (--passwd) for " + (f.call || f.host) + " and tap Connect.");
   };
 
@@ -203,7 +206,7 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
 
   return (
     <>
-      <div className="mc-card">
+      <div className="mc-card cn-form">
         <div className="mc-card-head mc-split cn-status">
           <div className="mc-title">
             <span className="mc-icon"><IonIcon icon={wifiOutline} /></span>
@@ -217,6 +220,34 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
               checked={autoReconnect} color="primary" aria-label="Auto reconnect over LAN">Auto reconnect</IonToggle>
           </div>
         </div>
+
+        {/* connect by address: folded away, the network search stays visible */}
+        {!busy && <>
+          <div className="cn-manual-head" role="button" tabIndex={0} aria-expanded={manualOpen}
+            onClick={() => setManualOpen(!manualOpen)}
+            onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") setManualOpen(!manualOpen); }}>
+            <span>Add / connect manually</span>
+            <IonIcon icon={manualOpen ? chevronDown : chevronForward} />
+          </div>
+          {manualOpen && <>
+            <IonInput fill="outline" className="cn-input" label="Node IP address or hostname" labelPlacement="stacked" value={host}
+              placeholder="192.168.1.20" inputmode="url" autocapitalize="off"
+              onIonInput={(e) => setHost(String(e.detail.value ?? ""))} />
+            <IonInput fill="outline" className="cn-input" label="Node password (--passwd)" labelPlacement="stacked" type="password" value={pwd}
+              onIonInput={(e) => setPwd(String(e.detail.value ?? ""))} />
+            <div className="mc-card-actions">
+              <IonButton size="small" disabled={host.trim() === "" || pwd === ""} onClick={() => connectTo(host.trim(), pwd)}>Connect</IonButton>
+            </div>
+          </>}
+          {hint && <div className="cn-hint">{hint}</div>}
+          {lanDiscoverySupported() &&
+            <div className="mc-card-actions">
+              <IonButton size="small" fill="outline" onClick={() => { void (searching ? stopSearch() : startSearch()); }}>
+                {searching ? <IonSpinner name="crescent" /> : <IonIcon slot="start" icon={searchOutline} />}
+                {searching ? "Stop search" : "Search network"}
+              </IonButton>
+            </div>}
+        </>}
       </div>
 
       {/* while a LAN link exists only its node is shown, a tap ends the link */}
@@ -238,26 +269,7 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
         </div>
       )}
 
-      {!busy && (
-        <div className="mc-card cn-form">
-          <IonInput fill="outline" className="cn-input" label="Node IP address or hostname" labelPlacement="stacked" value={host}
-            placeholder="192.168.1.20" inputmode="url" autocapitalize="off"
-            onIonInput={(e) => setHost(String(e.detail.value ?? ""))} />
-          <IonInput fill="outline" className="cn-input" label="Node password (--passwd)" labelPlacement="stacked" type="password" value={pwd}
-            onIonInput={(e) => setPwd(String(e.detail.value ?? ""))} />
-          {hint && <div className="cn-hint">{hint}</div>}
-          <div className="mc-card-actions">
-            {lanDiscoverySupported() &&
-              <IonButton size="small" fill="outline" onClick={() => { void (searching ? stopSearch() : startSearch()); }}>
-                {searching ? <IonSpinner name="crescent" /> : <IonIcon slot="start" icon={searchOutline} />}
-                {searching ? "Stop search" : "Search network"}
-              </IonButton>}
-            <IonButton size="small" disabled={host.trim() === "" || pwd === ""} onClick={() => connectTo(host.trim(), pwd)}>Connect</IonButton>
-          </div>
-        </div>
-      )}
-
-      {/* new nodes from the network search: a tap fills the address above */}
+      {/* new nodes from the network search: a tap opens the fields above with its address */}
       {!busy && newFound.map((f) => (
         <div className="mc-card cn-card cn-tap" key={"found-" + f.name} {...tapProps("Use " + (f.call || f.host), () => pickFound(f))}>
           <div className="cn-row">

@@ -280,3 +280,21 @@
   width: auto;
   font-size: 0.82rem;
 }
+
+/* LAN view: "Add / connect manually" folds the address fields in and out */
+.cn-manual-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 2px 4px;
+  border-top: 1px solid var(--mc-separator);
+  font-size: 0.92rem;
+  font-weight: 650;
+  color: var(--mc-accent);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cn-manual-head ion-icon {
+  color: var(--mc-text-2);
+}
