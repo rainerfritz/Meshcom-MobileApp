@@ -274,3 +274,9 @@
 .ios .cn-input.has-focus {
   border-color: var(--mc-accent);
 }
+
+/* LAN view: the label stands above its switch, so the title keeps its room */
+.cn-toggles ion-toggle.cn-toggle-stacked {
+  width: auto;
+  font-size: 0.82rem;
+}

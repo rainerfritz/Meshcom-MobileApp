@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseAlJson, overLanPlan } from "./AppLinkStatus";
+import { parseAlJson, overLanPlan, usedOverLan } from "./AppLinkStatus";
 
 describe("parseAlJson", () => {
   it("reads the AL answer", () => {
@@ -28,5 +28,21 @@ describe("overLanPlan", () => {
   it("no usable address without a LAN connection", () => {
     expect(overLanPlan({ IP: "0.0.0.0", AL: 0, ALPW: 1 }).ip).toBe("");
     expect(overLanPlan({ IP: "", AL: 0, ALPW: 1 }).ip).toBe("");
+  });
+});
+
+describe("usedOverLan", () => {
+  const used = { host: "10.0.0.32", call: "OE1KFR-7", lastSeen: 1000 };
+  it("a saved node that was connected over the LAN", () => {
+    expect(usedOverLan([used], "10.0.0.32", "")).toBe(true);
+    expect(usedOverLan([{ ...used, host: "oe1kfr-7.local" }], "10.0.0.32", "oe1kfr-7")).toBe(true);
+  });
+  it("saved but never connected, or not saved", () => {
+    expect(usedOverLan([{ ...used, lastSeen: 0 }], "10.0.0.32", "OE1KFR-7")).toBe(false);
+    expect(usedOverLan([], "10.0.0.32", "OE1KFR-7")).toBe(false);
+    expect(usedOverLan([used], "10.0.0.33", "OE1KFR-1")).toBe(false);
+  });
+  it("an unset callsign matches nothing", () => {
+    expect(usedOverLan([{ ...used, host: "x", call: "XX" }], "", "XX")).toBe(false);
   });
 });

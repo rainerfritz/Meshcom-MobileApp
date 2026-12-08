@@ -11,7 +11,8 @@ import { checkNetPassword } from '../utils/NetPassword';
 import { appLinkUrl } from '../transport/applink/AppLinkProtocol';
 import { LanEnd, LanNodeInfo, LanState } from '../transport/applink/LanLink';
 import { lanEndText, lanStateText } from '../transport/applink/LanText';
-import { overLanPlan } from '../transport/applink/AppLinkStatus';
+import { overLanPlan, usedOverLan } from '../transport/applink/AppLinkStatus';
+import NodeInfoStore from '../store/NodeInfoStore';
 import LanLinkStore from '../store/LanLinkStore';
 import WifiSettingsStore from '../store/WifiSettings';
 import { FoundLanNode, lanDiscoverySupported, savedNodeFor, startLanDiscovery } from '../transport/applink/LanDiscovery';
@@ -71,7 +72,7 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
   const [pwd, setPwd] = useState<string>("");
   const [err, setErr] = useState<string>("");
   const [info, setInfo] = useState<string>("");
-  const [nodes, setNodes] = useLanNodes();
+  const [nodes] = useLanNodes();
   // the saved node being edited (its address before the edit), and the edit fields
   const [editHost, setEditHost] = useState<string | null>(null);
   const [eHost, setEHost] = useState<string>("");
@@ -170,13 +171,14 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
     }
     await DatabaseService.updateLanNode(editHost, h, check.pwd);
     setEditHost(null);
-    setNodes(await DatabaseService.getLanNodes());
+    LanLinkStore.update(s => { s.savedVersion++; });
   };
 
   const remove = async (n: LanNode) => {
     await DatabaseService.deleteLanNode(n.host);
     setEditHost(null);
-    setNodes(await DatabaseService.getLanNodes());
+    // all lists reload (the "Use over LAN" card comes back for a deleted node)
+    LanLinkStore.update(s => { s.savedVersion++; });
   };
 
   const busy = state !== "idle";
@@ -211,8 +213,8 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
             </div>
           </div>
           <div className="cn-toggles">
-            <IonToggle onIonChange={(e) => onAutoReconnect(e.detail.checked)} checked={autoReconnect} color="primary"
-              aria-label="Auto reconnect over LAN">Auto reconnect</IonToggle>
+            <IonToggle className="cn-toggle-stacked" labelPlacement="stacked" onIonChange={(e) => onAutoReconnect(e.detail.checked)}
+              checked={autoReconnect} color="primary" aria-label="Auto reconnect over LAN">Auto reconnect</IonToggle>
           </div>
         </div>
       </div>
@@ -341,6 +343,7 @@ export const LanOfferCard: React.FC<OfferProps> = ({ onSwitchToLan, onAddToList 
   const [nodes] = useLanNodes();
   const sw = WifiSettingsStore.useState(s => s.wifiSettings);
   const plan = overLanPlan(sw);
+  const call = NodeInfoStore.useState(s => s.infoData.CALL) ?? "";
 
   // a saved password for that address fills the field
   useEffect(() => {
@@ -364,7 +367,8 @@ export const LanOfferCard: React.FC<OfferProps> = ({ onSwitchToLan, onAddToList 
     else if (what === "add") setInfo("Added to the LAN list.");
   };
 
-  if (!plan.supported) return null;
+  // a node already used over the LAN is in the LAN view; deleting it there brings this card back
+  if (!plan.supported || usedOverLan(nodes, plan.ip ?? "", String(call))) return null;
 
   return (
     <div className="mc-card cn-form">

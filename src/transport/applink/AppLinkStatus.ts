@@ -52,3 +52,11 @@ export const overLanPlan = (sw: { IP?: string, AL?: number, ALPW?: number } | nu
     enable: supported && sw!.AL !== 1,
   };
 };
+
+// The node connected over Bluetooth was already used over the LAN: it is in the LAN list (same address, or same
+// callsign) and a LAN link to it came up once (lastSeen set). Then "Use over LAN" is not offered again.
+export const usedOverLan = (saved: { host: string, call: string, lastSeen: number }[], ip: string, call: string): boolean => {
+  const c = call.trim().toUpperCase();
+  return saved.some((n) => n.lastSeen > 0
+    && ((ip !== "" && n.host === ip) || (c !== "" && c !== "XX" && n.call.toUpperCase() === c)));
+};
