@@ -25,6 +25,7 @@ import DataBaseService from '../DBservices/DataBaseService';
 import NodeInfoStore from '../store/NodeInfoStore';
 import WifiSettingsStore from '../store/WifiSettings';
 import LanLinkStore from '../store/LanLinkStore';
+import TransportStore from '../transport/TransportStore';
 import NodeSettingsStore from '../store/NodeSettingsStore';
 import LogS from '../utils/LogService';
 import AutoReconnectManager from '../utils/AutoReconnectManager';
@@ -172,6 +173,12 @@ const Tab2: React.FC = () => {
 
   // OTA Update Card Yes/No
   const [shOTAUpdateCard, setShOTAUpdateCard] = useState<boolean>(false);
+
+  // AppLink off while the app is connected over the LAN: ask first, the link ends at once
+  const [shAppLinkOffCard, setShAppLinkOffCard] = useState<boolean>(false);
+  // "--applink on" was sent: the AL answer tells whether the node took it
+  const appLinkOnPending = useRef<boolean>(false);
+  const alStatus_s = WifiSettingsStore.useState(s => s.alStatus);
 
   // Send POS in TRACK mode without GPS fix: choose LoRa-APRS or MeshCom position
   const [shSendPosChoice, setShSendPosChoice] = useState<boolean>(false);
@@ -1165,6 +1172,16 @@ const Tab2: React.FC = () => {
         break;
       }
 
+      // AppLink (LAN connection of the app), checked and confirmed by appLinkPressed
+      case "applinkOn": {
+        cmd_ = "--applink on";
+        break;
+      }
+      case "applinkOff": {
+        cmd_ = "--applink off";
+        break;
+      }
+
       // set Wifi-AP Mode
       case "wifi_ap": {
         if (!nodeSettings.GW) {
@@ -2078,6 +2095,37 @@ const Tab2: React.FC = () => {
     setShAlertCard(true);
   }
 
+  // AppLink user button. On: the node needs a password first. Off over the LAN: this very link ends, so ask first.
+  const appLinkPressed = () => {
+    if (wifiSettings_s.AL === 1) {
+      if (TransportStore.getActive()?.kind === "lan") {
+        setShAppLinkOffCard(true);
+        return;
+      }
+      sendTxtCmd("applinkOff");
+      return;
+    }
+    if (wifiSettings_s.ALPW !== 1) {
+      setAlHeader("Node password needed");
+      setAlMsg("AppLink needs a node password. Set it under Node Password first, then turn AppLink on.");
+      setShAlertCard(true);
+      return;
+    }
+    appLinkOnPending.current = true;
+    sendTxtCmd("applinkOn");
+  };
+
+  // the node answers --applink on with its AL state: still off means it refused
+  useEffect(() => {
+    if (!alStatus_s || !appLinkOnPending.current) return;
+    appLinkOnPending.current = false;
+    if (!alStatus_s.on) {
+      setAlHeader("AppLink not turned on");
+      setAlMsg("The node refused AppLink. It needs a node password, and on a RAK4631 Ext. UDP has to be off.");
+      setShAlertCard(true);
+    }
+  }, [alStatus_s]);
+
   // the KISS auth uses the node password, tell the user and switch as usual
   const kissAuthPressed = (currentlyOn: boolean) => {
     setAlHeader("KISS Auth");
@@ -2658,6 +2706,24 @@ const Tab2: React.FC = () => {
         />
 
         <IonAlert
+          isOpen={shAppLinkOffCard}
+          header="Turn AppLink off?"
+          message="You are connected over the LAN. Turning AppLink off ends this connection at once. After that the app reaches the node only over Bluetooth, until AppLink is turned on again."
+          onDidDismiss={() => setShAppLinkOffCard(false)}
+          buttons={[
+            { text: 'Cancel', role: 'cancel' },
+            {
+              text: 'Turn off',
+              role: 'destructive',
+              handler: () => {
+                LogS.log(0, "AppLink off over the LAN confirmed");
+                sendTxtCmd("applinkOff");
+              },
+            },
+          ]}
+        />
+
+        <IonAlert
           isOpen={shSendPosChoice}
           header="No GPS fix"
           message="TRACK mode is on but the node has no GPS fix. Which position should be sent?"
@@ -3082,6 +3148,11 @@ const Tab2: React.FC = () => {
                   <div>
                     <IonButton expand="block" fill={nodeSettings.WS ? 'solid' : 'outline'} onClick={() => sendTxtCmd("websrv")}>Webserver</IonButton>
                   </div>
+                  {/* AppLink: only on boards whose firmware reports it (SW carries AL) */}
+                  {wifiSettings_s.AL !== undefined &&
+                  <div>
+                    <IonButton expand="block" fill={wifiSettings_s.AL === 1 ? 'solid' : 'outline'} slot='start' onClick={appLinkPressed}>AppLink</IonButton>
+                  </div>}
                 </div>
                 <div className='settings_btns_r'>
                   {/*<div>
