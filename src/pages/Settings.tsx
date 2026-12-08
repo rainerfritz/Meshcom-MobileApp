@@ -10,7 +10,7 @@ import { getDevID, getBLEconnStore, getConfigStore, getScanResult } from '../sto
 import ConfigStore from '../store/ConfStore';
 import { ConfType, InfoData, SensorSettings,WifiSettings, NodeSettings, SensorSettingsS1, WifiSettings2, NodeSettingsS1 } from '../utils/AppInterfaces';
 import { iosTransitionAnimation, RangeValue } from '@ionic/core';
-import { chevronDown, chevronForward, eyeOutline, eyeOffOutline, checkmarkCircle, idCardOutline, wifiOutline, mapOutline, chatboxOutline, pricetagOutline, bluetoothOutline, timeOutline, locationOutline, globeOutline, peopleOutline, toggleOutline, flashOutline, serverOutline, hardwareChipOutline, thermometerOutline, gitNetworkOutline, swapHorizontalOutline, gitBranchOutline, keyOutline, terminalOutline, constructOutline, listOutline, bulbOutline, desktopOutline, sunnyOutline } from 'ionicons/icons';
+import { chevronDown, chevronForward, eyeOutline, eyeOffOutline, checkmarkCircle, idCardOutline, wifiOutline, mapOutline, chatboxOutline, pricetagOutline, bluetoothOutline, timeOutline, locationOutline, globeOutline, peopleOutline, toggleOutline, flashOutline, serverOutline, hardwareChipOutline, thermometerOutline, gitNetworkOutline, swapHorizontalOutline, gitBranchOutline, keyOutline, terminalOutline, constructOutline, listOutline, bulbOutline, desktopOutline, sunnyOutline, lockClosedOutline } from 'ionicons/icons';
 import {aprs_char_table, aprs_pri_symbols} from '../store/AprsSymbols';
 import AlertCard from '../components/AlertCard';
 import { PhonePosResult, phonePosText } from '../utils/GeoError';
@@ -24,6 +24,7 @@ import BLEconnStore from '../store/BLEconnected';
 import DataBaseService from '../DBservices/DataBaseService';
 import NodeInfoStore from '../store/NodeInfoStore';
 import WifiSettingsStore from '../store/WifiSettings';
+import LanLinkStore from '../store/LanLinkStore';
 import NodeSettingsStore from '../store/NodeSettingsStore';
 import LogS from '../utils/LogService';
 import AutoReconnectManager from '../utils/AutoReconnectManager';
@@ -368,8 +369,10 @@ const Tab2: React.FC = () => {
   const [shMtu, setShMtu] = useState<boolean>(false);
   const [mtuSel, setMtuSel] = useState<number>(1280);
   const net_cmd_str = useRef<string>("");
-  // Remote Netconsole: on/off and the password, which KISS auth uses as well
+  // Remote Netconsole: on/off
   const [shNetcon, setShNetcon] = useState<boolean>(false);
+  // Node password (--passwd): remote netconsole, KISS auth and the AppLink LAN connection of the app
+  const [shNodePwdSect, setShNodePwdSect] = useState<boolean>(false);
   const [netPwdText, setNetPwdText] = useState<string>("");
   const [shNetPwd, setShNetPwd] = useState<boolean>(false);
   // hop values of the firmware web page, plus the current one if it was set outside of them with --maxhop
@@ -1390,7 +1393,7 @@ const Tab2: React.FC = () => {
         break;
       }
 
-      // password of the net console and the KISS auth, only ever set or cleared, the node never sends it back
+      // node password (netconsole, KISS auth, AppLink), only ever set or cleared, the node never sends it back
       case "netPwd": {
         cmd_ = "--passwd " + net_pwd_cmd_val.current;
         break;
@@ -2045,9 +2048,25 @@ const Tab2: React.FC = () => {
     net_pwd_cmd_val.current = check.pwd;
     sendTxtCmd("netPwd");
     setNetPwdText("");
+    void updateSavedLanPassword(check.pwd);
     setAlHeader("Password set!");
-    setAlMsg("Setting saved to node! It is used by the remote netconsole and the KISS auth.");
+    setAlMsg("Setting saved to node! It is used by the remote netconsole, the KISS auth and the LAN connection of the app.");
     setShAlertCard(true);
+  }
+
+  // the node is in the LAN list of the app (same address or callsign): it keeps the new password there as well
+  const updateSavedLanPassword = async (pwd: string) => {
+    try {
+      const ip = wifiSettings_s.IP;
+      const call = (nodeInfo_s.CALL ?? "").toUpperCase();
+      const saved = (await DataBaseService.getLanNodes()).find((n) => (ip !== "" && n.host === ip)
+        || (call !== "" && call !== "XX" && n.call.toUpperCase() === call));
+      if (!saved) return;
+      await DataBaseService.updateLanNode(saved.host, saved.host, pwd);
+      LanLinkStore.update(s => { s.savedVersion++; });
+    } catch (e) {
+      console.log("Settings - LAN list password not updated: " + e);
+    }
   }
 
   const resetNetPassword = () => {
@@ -2055,14 +2074,14 @@ const Tab2: React.FC = () => {
     sendTxtCmd("netPwd");
     setNetPwdText("");
     setAlHeader("Password reset!");
-    setAlMsg("The password is cleared, remote netconsole and KISS auth are open to everyone then.");
+    setAlMsg("The password is cleared: remote netconsole and KISS auth are open to everyone, the app can no longer connect over the LAN until a new password is set.");
     setShAlertCard(true);
   }
 
-  // the KISS auth uses the password of the remote netconsole, tell the user and switch as usual
+  // the KISS auth uses the node password, tell the user and switch as usual
   const kissAuthPressed = (currentlyOn: boolean) => {
     setAlHeader("KISS Auth");
-    setAlMsg("The KISS auth uses the password of the Remote Netconsole setting. Set it there.");
+    setAlMsg("The KISS auth uses the node password. Set it under Node Password.");
     setShAlertCard(true);
     sendNetToggle("kiss auth", currentlyOn);
   }
@@ -3624,20 +3643,7 @@ const Tab2: React.FC = () => {
                 <IonItem>
                   <IonToggle enableOnOffLabels={true} checked={!!nodeSettingsS1_s.NCON} onIonChange={(ev) => { if (ev.detail.checked !== !!nodeSettingsS1_s.NCON) sendNetToggle("netconsole", !ev.detail.checked); }}>Enable</IonToggle>
                 </IonItem>
-                <div className="mc-card-head mc-split" style={{ marginTop: 20 }}>
-                  <div className="mc-title"><span className="mc-card-title">Password</span></div>
-                  <div className='rst-set-btns'>
-                    <IonButton size="small" fill="outline" color='success' onClick={() => resetNetPassword()}>RST</IonButton>
-                    <IonButton size="small" fill="outline" color='success' onClick={() => setNetPassword()}>
-                      <IonIcon icon={checkmarkCircle} ></IonIcon>
-                    </IonButton>
-                  </div>
-                </div>
-                <IonItem>
-                  <IonInput value={netPwdText} onIonInput={(ev) => setNetPwdText((ev.detail.value ?? "").toString())} label='Set Password' labelPlacement="floating" placeholder='PWD' type={shNetPwd ? 'text' : 'password'} maxlength={MAX_NET_PWD_CHARS}></IonInput>
-                  <IonIcon slot='end' icon={shNetPwd ? eyeOffOutline : eyeOutline} onClick={() => setShNetPwd(!shNetPwd)}></IonIcon>
-                </IonItem>
-                <div className="mc-field-label">The password is also used for the KISS auth. The node does not show it, you can only set or reset it.</div>
+                <div className="mc-field-label">The netconsole asks for the node password, see Node Password.</div>
               </div>}
           </div>}
 
@@ -3678,6 +3684,34 @@ const Tab2: React.FC = () => {
             </>}
           </div>
 
+
+          {/*Node Password (--passwd): only set or reset, the node never reports it (SW tells only if one is set)*/}
+          <div className='mc-fold'>
+            <div className='mc-fold-head' onClick={() => setShNodePwdSect(!shNodePwdSect)}>
+              <div className="mc-icon"><IonIcon icon={lockClosedOutline} /></div>
+              <div className="mc-card-title">Node Password</div>
+              <IonIcon className="mc-fold-chev" icon={shNodePwdSect ? chevronDown : chevronForward} />
+            </div>
+            {shNodePwdSect &&
+              <div className='mc-card'>
+                <div className="mc-card-head mc-split">
+                  <div className="mc-title"><span className="mc-card-title">Password</span></div>
+                  <div className='rst-set-btns'>
+                    <IonButton size="small" fill="outline" color='success' onClick={() => resetNetPassword()}>RST</IonButton>
+                    <IonButton size="small" fill="outline" color='success' onClick={() => setNetPassword()}>
+                      <IonIcon icon={checkmarkCircle} ></IonIcon>
+                    </IonButton>
+                  </div>
+                </div>
+                <IonItem>
+                  <IonInput value={netPwdText} onIonInput={(ev) => setNetPwdText((ev.detail.value ?? "").toString())} label='Set Password' labelPlacement="floating" placeholder='PWD' type={shNetPwd ? 'text' : 'password'} maxlength={MAX_NET_PWD_CHARS}></IonInput>
+                  <IonIcon slot='end' icon={shNetPwd ? eyeOffOutline : eyeOutline} onClick={() => setShNetPwd(!shNetPwd)}></IonIcon>
+                </IonItem>
+                {wifiSettings_s.ALPW !== undefined &&
+                  <div className="mc-field-label">{wifiSettings_s.ALPW ? "A password is set on the node." : "No password is set on the node."}</div>}
+                <div className="mc-field-label">Used by the remote netconsole (port 2323), the KISS auth and the LAN connection of the app (AppLink). The node does not show the password, you can only set or reset it.</div>
+              </div>}
+          </div>
 
           {/*Web UI Password dropdown: set or reset, current value comes from SN1 (empty with older firmware)*/}
           <div className='mc-fold'>
