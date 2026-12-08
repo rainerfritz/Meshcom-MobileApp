@@ -12,6 +12,7 @@ import { format, sub } from "date-fns";
 import LogS from "../utils/LogService";
 import ConfigObject from "../utils/ConfigObject";
 import { PN_CORE_MASK, PN_DEDUP_WINDOW_MS, pnCore } from "../utils/PnRetry";
+import SecretStore, { migrateSecrets } from "./SecretStore";
 
 // a single text filter entry: matches a message's text either exactly or as a substring
 export interface TextFilter {
@@ -256,6 +257,11 @@ class DatabaseService {
                 `).catch((err) => {
                     LogS.log(1, 'Error creating LanNodes table:' + err);
                 });
+            }
+
+            // LAN passwords and BLE PINs still in plaintext go into the encrypted secrets database
+            if (DatabaseService.db) {
+                await DatabaseService.migrateSecretsToStore();
             }
 
 
@@ -544,6 +550,8 @@ class DatabaseService {
             const sqlite = new SQLiteConnection(CapacitorSQLite);
             DatabaseService.connection = sqlite as SQLiteConnection; // Cast to SQLiteConnection
         }
+        // the secrets database is set up first: making its key closes all connections of the plugin
+        await SecretStore.setup(DatabaseService.connection);
         // check if we have connection
         const retCC = (await DatabaseService.connection.checkConnectionsConsistency()).result;
         const conn = (await DatabaseService.connection.isConnection(DatabaseService.dbName, false)).result;
@@ -557,8 +565,14 @@ class DatabaseService {
                 LogS.log(0, 'DB - Creating new connection');
                 DatabaseService.db = await DatabaseService.connection.createConnection(DatabaseService.dbName, false, 'no-encryption', 1, false);
             } catch (error) {
-                LogS.log(1, 'Error creating new connection:' + error);
-                DatabaseService.isInit = false;
+                // two callers at startup can race here: the other one made the connection, reuse it
+                if ((await DatabaseService.connection.isConnection(DatabaseService.dbName, false)).result) {
+                    LogS.log(0, 'DB - connection made by a parallel call, reusing it');
+                    DatabaseService.db = await DatabaseService.connection.retrieveConnection(DatabaseService.dbName, false);
+                } else {
+                    LogS.log(1, 'Error creating new connection:' + error);
+                    DatabaseService.isInit = false;
+                }
             }
         }
         // check if db is open
@@ -649,9 +663,14 @@ class DatabaseService {
             await DatabaseService.checkDbConn();
             if (DatabaseService.db) {
                 const res = await DatabaseService.db.query('SELECT host, call, password, lastSeen FROM LanNodes ORDER BY lastSeen DESC;');
-                return (res.values ?? []).map((v) => ({
-                    host: v.host as string, call: v.call as string, password: v.password as string, lastSeen: v.lastSeen as number,
-                }));
+                const list: LanNode[] = [];
+                for (const v of res.values ?? []) {
+                    const host = v.host as string;
+                    // the encrypted store first, the plaintext column only when the store has nothing
+                    const password = (await SecretStore.get("lan", host)) ?? (v.password as string);
+                    list.push({ host, call: v.call as string, password, lastSeen: v.lastSeen as number });
+                }
+                return list;
             }
         } catch (error) {
             LogS.log(1, 'Error getting LAN nodes: ' + error);
@@ -664,10 +683,12 @@ class DatabaseService {
         try {
             await DatabaseService.checkDbConn();
             if (DatabaseService.db) {
+                // the plaintext column stays empty when the encrypted store holds the password
+                const plain = (await SecretStore.put("lan", n.host, n.password)) ? "" : n.password;
                 await DatabaseService.db.run(
                     'INSERT INTO LanNodes (host, call, password, lastSeen) VALUES (?, ?, ?, ?) '
                     + 'ON CONFLICT(host) DO UPDATE SET call = excluded.call, password = excluded.password, lastSeen = MAX(lastSeen, excluded.lastSeen);',
-                    [n.host, n.call, n.password, n.lastSeen]
+                    [n.host, n.call, plain, n.lastSeen]
                 );
             }
         } catch (error) {
@@ -684,7 +705,9 @@ class DatabaseService {
                 if (host !== oldHost) {
                     await DatabaseService.db.run('DELETE FROM LanNodes WHERE host = ?;', [host]);
                 }
-                await DatabaseService.db.run('UPDATE LanNodes SET host = ?, password = ? WHERE host = ?;', [host, password, oldHost]);
+                const plain = (await SecretStore.put("lan", host, password)) ? "" : password;
+                await DatabaseService.db.run('UPDATE LanNodes SET host = ?, password = ? WHERE host = ?;', [host, plain, oldHost]);
+                if (host !== oldHost) await SecretStore.remove("lan", oldHost);
             }
         } catch (error) {
             LogS.log(1, 'Error updating LAN node ' + oldHost + ': ' + error);
@@ -696,9 +719,38 @@ class DatabaseService {
             await DatabaseService.checkDbConn();
             if (DatabaseService.db) {
                 await DatabaseService.db.run('DELETE FROM LanNodes WHERE host = ?;', [host]);
+                await SecretStore.remove("lan", host);
             }
         } catch (error) {
             LogS.log(1, 'Error deleting LAN node ' + host + ': ' + error);
+        }
+    }
+
+    // moves LAN passwords and BLE PINs from the plaintext columns into the encrypted secrets database. A plaintext
+    // value is cleared only once the store reads it back unchanged; no row is deleted here
+    static async migrateSecretsToStore(): Promise<void> {
+        if (!DatabaseService.db || !(await SecretStore.available())) return;
+        const db = DatabaseService.db;
+        try {
+            const lan = await db.query("SELECT host, password FROM LanNodes WHERE password != '';");
+            const movedLan = await migrateSecrets(
+                (lan.values ?? []).map((v) => ({ id: v.host as string, value: v.password as string })),
+                (id, value) => SecretStore.put("lan", id, value),
+                (id) => SecretStore.get("lan", id),
+                async (id) => { await db.run("UPDATE LanNodes SET password = '' WHERE host = ?;", [id]); },
+            );
+            const pins = await db.query("SELECT device_name, pin FROM ble_pins WHERE pin != '';");
+            const movedPins = await migrateSecrets(
+                (pins.values ?? []).map((v) => ({ id: v.device_name as string, value: v.pin as string })),
+                (id, value) => SecretStore.put("pin", id, value),
+                (id) => SecretStore.get("pin", id),
+                async (id) => { await db.run("UPDATE ble_pins SET pin = '' WHERE device_name = ?;", [id]); },
+            );
+            if (movedLan + movedPins > 0) {
+                LogS.log(0, "[SECRETS] moved " + movedLan + " LAN password(s) and " + movedPins + " BLE PIN(s) out of plaintext");
+            }
+        } catch (error) {
+            LogS.log(1, "[SECRETS] moving plaintext secrets failed, they stay as they are: " + error);
         }
     }
 
@@ -707,10 +759,13 @@ class DatabaseService {
         console.log("Getting BLE PIN for device:", deviceName);
         if (DatabaseService.db) {
             try {
+                const secret = await SecretStore.get("pin", deviceName);
+                if (secret !== null) return secret;
                 const res = await DatabaseService.db.query(
                     `SELECT pin FROM ble_pins WHERE device_name = '${deviceName}';`
                 );
-                if (res.values && res.values.length > 0) {
+                // an empty plaintext PIN: it is in the encrypted store (or none)
+                if (res.values && res.values.length > 0 && res.values[0].pin !== "") {
                     return res.values[0].pin as string;
                 }
                 return null;
@@ -729,9 +784,11 @@ class DatabaseService {
         console.log("Storing BLE PIN for device:", deviceName);
         if (DatabaseService.db) {
             try {
-                await DatabaseService.db.execute(
-                    `INSERT INTO ble_pins (device_name, pin) VALUES ('${deviceName}', '${pin}')
-                     ON CONFLICT(device_name) DO UPDATE SET pin = '${pin}';`
+                // the plaintext column stays empty when the encrypted store holds the PIN
+                const plain = (await SecretStore.put("pin", deviceName, pin)) ? "" : pin;
+                await DatabaseService.db.run(
+                    'INSERT INTO ble_pins (device_name, pin) VALUES (?, ?) ON CONFLICT(device_name) DO UPDATE SET pin = excluded.pin;',
+                    [deviceName, plain]
                 );
                 console.log('BLE PIN stored for:', deviceName);
             } catch (error) {
@@ -750,6 +807,7 @@ class DatabaseService {
                 await DatabaseService.db.execute(
                     `DELETE FROM ble_pins WHERE device_name = '${deviceName}';`
                 );
+                await SecretStore.remove("pin", deviceName);
                 console.log('BLE PIN cleared for:', deviceName);
             } catch (error) {
                 console.error('Error clearing BLE PIN:', error);
@@ -764,6 +822,7 @@ class DatabaseService {
         if (DatabaseService.db) {
             try {
                 await DatabaseService.db.execute(`DELETE FROM ble_pins;`);
+                await SecretStore.removeAll("pin");
                 console.log('All BLE PINs cleared');
             } catch (error) {
                 console.error('Error clearing all BLE PINs:', error);

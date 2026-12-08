@@ -24,13 +24,14 @@ const config: CapacitorConfig = {
       },
       CapacitorSQLite: {
         iosDatabaseLocation: 'Library/CapacitorDatabase',
-        iosIsEncryption: false,
+        // SQLCipher on: only the secrets database (LAN passwords, BLE PINs) is encrypted, meshcom stays plain
+        iosIsEncryption: true,
         iosKeychainPrefix: 'ionic7-react-sqlite-app',
         iosBiometric: {
             biometricAuth: false,
             biometricTitle : "Biometric login for capacitor sqlite"
         },
-        androidIsEncryption: false,
+        androidIsEncryption: true,
         androidBiometric: {
             biometricAuth : false,
             biometricTitle : "Biometric login for capacitor sqlite",
