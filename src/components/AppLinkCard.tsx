@@ -23,7 +23,8 @@ const SEARCH_MS = 15000;
 // shown when a search ends by itself without any node: the firmware announces _meshcom._tcp only while the
 // AppLink listener runs, which needs AppLink on and a node password (applink_esp32.cpp wanted()); RAK4631 never
 export const NOTHING_FOUND_HINT = "No node found. A node shows up only with AppLink on (--applink on) and a node "
-  + "password set (--passwd). RAK4631 nodes do not show up: add them by address.";
+  + "password set (--passwd). Easiest: connect the node over Bluetooth and tap \"Use over LAN\" on the Connect "
+  + "page: it turns AppLink on and sets a password if the node has none. RAK4631 nodes do not show up: add them by address.";
 
 const ago = (ts: number): string => {
   if (!ts) return "new";
