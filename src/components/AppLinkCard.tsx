@@ -20,6 +20,10 @@ import LogS from '../utils/LogService';
 
 // a network search ends by itself after this time
 const SEARCH_MS = 15000;
+// shown when a search ends by itself without any node: the firmware announces _meshcom._tcp only while the
+// AppLink listener runs, which needs AppLink on and a node password (applink_esp32.cpp wanted()); RAK4631 never
+export const NOTHING_FOUND_HINT = "No node found. A node shows up only with AppLink on (--applink on) and a node "
+  + "password set (--passwd). RAK4631 nodes do not show up: add them by address.";
 
 const ago = (ts: number): string => {
   if (!ts) return "new";
@@ -85,6 +89,8 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
   const [found, setFound] = useState<FoundLanNode[]>([]);
   const stopSearchRef = useRef<(() => Promise<void>) | null>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // the running search found at least one node (also one that left again)
+  const anyFound = useRef<boolean>(false);
 
   const connectTo = (h: string, p: string) => {
     if (appLinkUrl(h) === null) {
@@ -118,6 +124,7 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
     setErr("");
     setInfo("");
     setFound([]);
+    anyFound.current = false;
     setSearching(true);
     LogS.log(0, "[APPLINK] mDNS search for _meshcom._tcp");
     // an error can come before startLanDiscovery returns: then the search ends right after it
@@ -126,6 +133,7 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
       const stop = await startLanDiscovery(
         (n) => {
           LogS.log(0, "[APPLINK] mDNS found " + n.name + " " + n.host + " " + n.hw + " " + n.fw);
+          anyFound.current = true;
           setFound((list) => [...list.filter((x) => x.name !== n.name), n]);
         },
         (name) => setFound((list) => list.filter((x) => x.name !== name)),
@@ -142,7 +150,10 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
         void stopSearch();
         return;
       }
-      searchTimer.current = setTimeout(() => { void stopSearch(); }, SEARCH_MS);
+      searchTimer.current = setTimeout(() => {
+        if (!anyFound.current) setInfo(NOTHING_FOUND_HINT);
+        void stopSearch();
+      }, SEARCH_MS);
     } catch (e) {
       LogS.log(1, "[APPLINK] mDNS search failed: " + e);
       setSearching(false);
