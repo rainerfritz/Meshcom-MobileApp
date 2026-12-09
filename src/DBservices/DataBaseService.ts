@@ -32,9 +32,26 @@ class DatabaseService {
     static MAX_AGE_POS = 3; // 3 days
     static cached_positions: PosType[] = [];
     private static chatFilterSetting: string = 'ALL';
-    
+    // runs shared by parallel callers: at startup App, Connect and the LAN card reach the DB at the same moment
+    private static connInFlight: Promise<void> | null = null;
+    private static initInFlight: Promise<void> | null = null;
 
-    static async initializeDatabase() {
+    // true while initializeDatabase runs: tables, migration, housekeeping and loading the stores are not done yet
+    static isInitializing(): boolean {
+        return DatabaseService.initInFlight !== null;
+    }
+
+    // parallel calls share one run, a call during a run waits for it
+    static initializeDatabase(): Promise<void> {
+        if (DatabaseService.initInFlight === null) {
+            DatabaseService.initInFlight = DatabaseService.doInitializeDatabase().finally(() => {
+                DatabaseService.initInFlight = null;
+            });
+        }
+        return DatabaseService.initInFlight;
+    }
+
+    private static async doInitializeDatabase() {
         LogS.log(0, 'Initializing Database');
         try {
             // check the db connection or build one
@@ -43,8 +60,11 @@ class DatabaseService {
             if (DatabaseService.db) {
                 try {
                     LogS.log(0, 'DB Name: ' + DatabaseService.db?.getConnectionDBName());
-                    LogS.log(0, 'Opening Database: ' + DatabaseService.dbName);
-                    await DatabaseService.db.open();
+                    // checkDbConn opened it already; a second open leaves a native handle behind
+                    if (!(await DatabaseService.db.isDBOpen()).result) {
+                        LogS.log(0, 'Opening Database: ' + DatabaseService.dbName);
+                        await DatabaseService.db.open();
+                    }
                     const res = await DatabaseService.db.isDBOpen();
                     if (res.result) {
                         LogS.log(0, 'Database is open');
@@ -543,7 +563,17 @@ class DatabaseService {
 
 
     // check if we have db connection and db is open
-    static async checkDbConn() {
+    // parallel calls share one run: two runs at once both find the DB closed and open it twice
+    static checkDbConn(): Promise<void> {
+        if (DatabaseService.connInFlight === null) {
+            DatabaseService.connInFlight = DatabaseService.doCheckDbConn().finally(() => {
+                DatabaseService.connInFlight = null;
+            });
+        }
+        return DatabaseService.connInFlight;
+    }
+
+    private static async doCheckDbConn() {
         // do we have a sqlite connection object?
         if(DatabaseService.connection === null) {
             LogS.log(0, 'DB - No connection object. Crating a new one');

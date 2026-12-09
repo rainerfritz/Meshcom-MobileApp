@@ -1046,9 +1046,10 @@ const Tab1: React.FC = () => {
       showAlert("Error on DB Connection!", (error as Error).message);
     }
 
-    // check if DB state is initialized
-    if(!DataBaseService.isInit){
-      LogS.log(0, "BLE Connect - DB is not initialized!");
+    // check if DB state is initialized. A connect right after the app start finds the startup init still running:
+    // initializeDatabase then waits for it, so the tables and the stores are ready before the node data comes in
+    if(!DataBaseService.isInit || DataBaseService.isInitializing()){
+      LogS.log(0, DataBaseService.isInitializing() ? "BLE Connect - DB init still running, waiting for it" : "BLE Connect - DB is not initialized!");
       // try to init DB again
       try {
         await DatabaseService.initializeDatabase();
@@ -1454,7 +1455,7 @@ const Tab1: React.FC = () => {
     }
     try {
       await DatabaseService.checkDbConn();
-      if (!DataBaseService.isInit) await DatabaseService.initializeDatabase();
+      if (!DataBaseService.isInit || DataBaseService.isInitializing()) await DatabaseService.initializeDatabase();
     } catch (error) {
       LogS.log(1, "[APPLINK] DB not ready: " + error);
     }
