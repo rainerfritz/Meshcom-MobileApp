@@ -2875,6 +2875,21 @@ const Tab2: React.FC = () => {
           </div>
 
 
+          <div className='mc-card'>
+            <div className="mc-card-head mc-split">
+              <div className="mc-title"><span className="mc-icon"><IonIcon icon={bluetoothOutline} /></span><span className="mc-card-title">Custom BLE PIN 6 Digits</span></div>
+              <div className='rst-set-btns'>
+                <IonButton size="small" fill="outline" color='success' onClick={() => resetBLEPin()}>RST</IonButton>
+                <IonButton size="small" fill="outline" color='success' onClick={() => setBLEParingPin()}>
+                  <IonIcon icon={checkmarkCircle} ></IonIcon>
+                </IonButton>
+              </div>
+            </div>
+            <IonItem>
+              <IonInput value={ble_pairing_pin_display} ref={ble_pairing_pin_ref} label='Set BLE Pin' labelPlacement="floating" type='text' maxlength={6} inputmode="numeric" onIonInput={(ev) => handleBLEParingPinInput(ev.detail.value!)}></IonInput>
+            </IonItem>
+          </div>
+
           {/*APRS Settings: symbol, comment and name*/}
           <div className='mc-fold'>
             <div className='mc-fold-head' onClick={() => setShAprsSet(!shAprsSet)}>
@@ -2966,23 +2981,40 @@ const Tab2: React.FC = () => {
           </div>
 
 
-          <div className='mc-card'>
-            <div className="mc-card-head mc-split">
-              <div className="mc-title"><span className="mc-icon"><IonIcon icon={bluetoothOutline} /></span><span className="mc-card-title">Custom BLE PIN 6 Digits</span></div>
-              <div className='rst-set-btns'>
-                <IonButton size="small" fill="outline" color='success' onClick={() => resetBLEPin()}>RST</IonButton>
-                <IonButton size="small" fill="outline" color='success' onClick={() => setBLEParingPin()}>
-                  <IonIcon icon={checkmarkCircle} ></IonIcon>
-                </IonButton>
-              </div>
-            </div>
-            <IonItem>
-              <IonInput value={ble_pairing_pin_display} ref={ble_pairing_pin_ref} label='Set BLE Pin' labelPlacement="floating" type='text' maxlength={6} inputmode="numeric" onIonInput={(ev) => handleBLEParingPinInput(ev.detail.value!)}></IonInput>
-            </IonItem>
-          </div>
-
           <div>
             <IonButton className="mc-action" expand="block" fill='outline' slot='start' onClick={() => setCurrentPosGPS()}>Set Location - Phone GPS</IonButton>
+          </div>
+
+            {/*Manual Position Settings*/}
+          <div className='mc-fold'>
+            <div className='mc-fold-head' onClick={() => setShManualPos(!shManualPos)}>
+              <div className="mc-icon"><IonIcon icon={locationOutline} /></div>
+              <div className="mc-card-title">Manual Location</div>
+              <IonIcon className="mc-fold-chev" icon={shManualPos ? chevronDown : chevronForward} />
+            </div>
+            {shManualPos &&
+              <div className='mc-card'>
+                <div className="mc-card-head mc-split">
+                  <div className="mc-title"><span className="mc-card-title">Latitude</span></div>
+                  <div>
+                    <IonButton size="small" fill="outline" color='success' onClick={() => setManualPos()}>
+                      <IonIcon icon={checkmarkCircle} ></IonIcon>
+                    </IonButton>
+                  </div>
+                </div>
+                <IonItem>
+                  <IonInput value={ownPosData.LAT} ref={manual_lat_ref} label='Set Latitude' labelPlacement="floating" type='text' maxlength={10} inputmode="text"></IonInput>
+                </IonItem>
+                <div className="mc-field-label">Longitude</div>
+                    <IonItem>
+                      <IonInput value={ownPosData.LON} ref={manual_lon_ref} label='Set Longitude' labelPlacement="floating" type='text' maxlength={11} inputmode="text"></IonInput>
+                    </IonItem>
+                <div className="mc-field-label">Altitude (m)</div>
+                    <IonItem>
+                      <IonInput value={ownPosData.ALT} ref={manual_alt_ref} label='Set Altitude' labelPlacement="floating" type='text' maxlength={6} inputmode="text"></IonInput>
+                    </IonItem>
+              </div>
+            }
           </div>
 
           <div className='mc-fold'>
@@ -3030,38 +3062,6 @@ const Tab2: React.FC = () => {
                   Fixed offset, no automatic time change.
                 </div>}
               </div>}
-          </div>
-
-            {/*Manual Position Settings*/}
-          <div className='mc-fold'>
-            <div className='mc-fold-head' onClick={() => setShManualPos(!shManualPos)}>
-              <div className="mc-icon"><IonIcon icon={locationOutline} /></div>
-              <div className="mc-card-title">Manual Location</div>
-              <IonIcon className="mc-fold-chev" icon={shManualPos ? chevronDown : chevronForward} />
-            </div>
-            {shManualPos &&
-              <div className='mc-card'>
-                <div className="mc-card-head mc-split">
-                  <div className="mc-title"><span className="mc-card-title">Latitude</span></div>
-                  <div>
-                    <IonButton size="small" fill="outline" color='success' onClick={() => setManualPos()}>
-                      <IonIcon icon={checkmarkCircle} ></IonIcon>
-                    </IonButton>
-                  </div>
-                </div>
-                <IonItem>
-                  <IonInput value={ownPosData.LAT} ref={manual_lat_ref} label='Set Latitude' labelPlacement="floating" type='text' maxlength={10} inputmode="text"></IonInput>
-                </IonItem>
-                <div className="mc-field-label">Longitude</div>
-                    <IonItem>
-                      <IonInput value={ownPosData.LON} ref={manual_lon_ref} label='Set Longitude' labelPlacement="floating" type='text' maxlength={11} inputmode="text"></IonInput>
-                    </IonItem>
-                <div className="mc-field-label">Altitude (m)</div>
-                    <IonItem>
-                      <IonInput value={ownPosData.ALT} ref={manual_alt_ref} label='Set Altitude' labelPlacement="floating" type='text' maxlength={6} inputmode="text"></IonInput>
-                    </IonItem>
-              </div>
-            }
           </div>
 
           <div className='mc-fold'>
@@ -3598,6 +3598,65 @@ const Tab2: React.FC = () => {
           </div>}
 
 
+          {/*Node Password (--passwd): only set or reset, the node never reports it (SW tells only if one is set)*/}
+          <div className='mc-fold'>
+            <div className='mc-fold-head' onClick={() => setShNodePwdSect(!shNodePwdSect)}>
+              <div className="mc-icon"><IonIcon icon={lockClosedOutline} /></div>
+              <div className="mc-card-title">Node Password</div>
+              <IonIcon className="mc-fold-chev" icon={shNodePwdSect ? chevronDown : chevronForward} />
+            </div>
+            {shNodePwdSect &&
+              <div className='mc-card'>
+                <div className="mc-card-head mc-split">
+                  <div className="mc-title"><span className="mc-card-title">Password</span></div>
+                  <div className='rst-set-btns'>
+                    <IonButton size="small" fill="outline" color='success' onClick={() => resetNetPassword()}>RST</IonButton>
+                    <IonButton size="small" fill="outline" color='success' onClick={() => setNetPassword()}>
+                      <IonIcon icon={checkmarkCircle} ></IonIcon>
+                    </IonButton>
+                  </div>
+                </div>
+                <IonItem>
+                  <IonInput value={netPwdText} onIonInput={(ev) => setNetPwdText((ev.detail.value ?? "").toString())} label='Set Password' labelPlacement="floating" placeholder='PWD' type={shNetPwd ? 'text' : 'password'} maxlength={MAX_NET_PWD_CHARS}></IonInput>
+                  <IonIcon slot='end' icon={shNetPwd ? eyeOffOutline : eyeOutline} onClick={() => setShNetPwd(!shNetPwd)}></IonIcon>
+                </IonItem>
+                {wifiSettings_s.ALPW !== undefined &&
+                  <div className="mc-field-label">{wifiSettings_s.ALPW ? "A password is set on the node." : "No password is set on the node."}</div>}
+                <div className="mc-field-label">Used by the remote netconsole (port 2323), the KISS auth and the LAN connection of the app (AppLink). The node does not show the password, you can only set or reset it.</div>
+              </div>}
+          </div>
+
+          {/*Web UI Password dropdown: set or reset, current value comes from SN1 (empty with older firmware)*/}
+          <div className='mc-fold'>
+            <div className='mc-fold-head' onClick={() => setShWebPwdSect(!shWebPwdSect)}>
+              <div className="mc-icon"><IonIcon icon={keyOutline} /></div>
+              <div className="mc-card-title">Web UI Password</div>
+              <IonIcon className="mc-fold-chev" icon={shWebPwdSect ? chevronDown : chevronForward} />
+            </div>
+            {shWebPwdSect && <>
+              <div className='mc-card'>
+                <div className="mc-card-head mc-split">
+                  <div className="mc-title"><span className="mc-card-title">Password</span></div>
+                  <div className='rst-set-btns'>
+                    <div>
+                      <IonButton size="small" fill="outline" color='success' onClick={() => sendTxtCmd("RST_WEBPWD")}>RST</IonButton>
+                    </div>
+                    <div>
+                      <IonButton size="small" fill="outline" color='success' onClick={() => setWebPwd()}>
+                        <IonIcon icon={checkmarkCircle} ></IonIcon>
+                      </IonButton>
+                    </div>
+                  </div>
+                </div>
+                <IonItem>
+                  <IonInput ref={webpwd_ref} value={nodeSettingsS1_s.WSPWD ?? ""} label='Set Web Password' labelPlacement="floating" placeholder='PWD' type={shWebPwd ? 'text' : 'password'} maxlength={MAX_WEBPWD_LEN}></IonInput>
+                  <IonIcon slot='end' icon={shWebPwd ? eyeOffOutline : eyeOutline} onClick={() => setShWebPwd(!shWebPwd)}></IonIcon>
+                </IonItem>
+              </div>
+            </>}
+          </div>
+
+
           <div className='mc-fold'>
             <div className='mc-fold-head' onClick={() => setShFixedIPSet(!shFixedIPSet)}>
               <div className="mc-icon"><IonIcon icon={gitNetworkOutline} /></div>
@@ -3750,65 +3809,6 @@ const Tab2: React.FC = () => {
                 </IonItem>
                 <IonItem>
                   <IonToggle enableOnOffLabels={true} checked={nodeSettingsS1_s.VIA} onIonChange={(ev) => enableVia(ev)}>Enable</IonToggle>
-                </IonItem>
-              </div>
-            </>}
-          </div>
-
-
-          {/*Node Password (--passwd): only set or reset, the node never reports it (SW tells only if one is set)*/}
-          <div className='mc-fold'>
-            <div className='mc-fold-head' onClick={() => setShNodePwdSect(!shNodePwdSect)}>
-              <div className="mc-icon"><IonIcon icon={lockClosedOutline} /></div>
-              <div className="mc-card-title">Node Password</div>
-              <IonIcon className="mc-fold-chev" icon={shNodePwdSect ? chevronDown : chevronForward} />
-            </div>
-            {shNodePwdSect &&
-              <div className='mc-card'>
-                <div className="mc-card-head mc-split">
-                  <div className="mc-title"><span className="mc-card-title">Password</span></div>
-                  <div className='rst-set-btns'>
-                    <IonButton size="small" fill="outline" color='success' onClick={() => resetNetPassword()}>RST</IonButton>
-                    <IonButton size="small" fill="outline" color='success' onClick={() => setNetPassword()}>
-                      <IonIcon icon={checkmarkCircle} ></IonIcon>
-                    </IonButton>
-                  </div>
-                </div>
-                <IonItem>
-                  <IonInput value={netPwdText} onIonInput={(ev) => setNetPwdText((ev.detail.value ?? "").toString())} label='Set Password' labelPlacement="floating" placeholder='PWD' type={shNetPwd ? 'text' : 'password'} maxlength={MAX_NET_PWD_CHARS}></IonInput>
-                  <IonIcon slot='end' icon={shNetPwd ? eyeOffOutline : eyeOutline} onClick={() => setShNetPwd(!shNetPwd)}></IonIcon>
-                </IonItem>
-                {wifiSettings_s.ALPW !== undefined &&
-                  <div className="mc-field-label">{wifiSettings_s.ALPW ? "A password is set on the node." : "No password is set on the node."}</div>}
-                <div className="mc-field-label">Used by the remote netconsole (port 2323), the KISS auth and the LAN connection of the app (AppLink). The node does not show the password, you can only set or reset it.</div>
-              </div>}
-          </div>
-
-          {/*Web UI Password dropdown: set or reset, current value comes from SN1 (empty with older firmware)*/}
-          <div className='mc-fold'>
-            <div className='mc-fold-head' onClick={() => setShWebPwdSect(!shWebPwdSect)}>
-              <div className="mc-icon"><IonIcon icon={keyOutline} /></div>
-              <div className="mc-card-title">Web UI Password</div>
-              <IonIcon className="mc-fold-chev" icon={shWebPwdSect ? chevronDown : chevronForward} />
-            </div>
-            {shWebPwdSect && <>
-              <div className='mc-card'>
-                <div className="mc-card-head mc-split">
-                  <div className="mc-title"><span className="mc-card-title">Password</span></div>
-                  <div className='rst-set-btns'>
-                    <div>
-                      <IonButton size="small" fill="outline" color='success' onClick={() => sendTxtCmd("RST_WEBPWD")}>RST</IonButton>
-                    </div>
-                    <div>
-                      <IonButton size="small" fill="outline" color='success' onClick={() => setWebPwd()}>
-                        <IonIcon icon={checkmarkCircle} ></IonIcon>
-                      </IonButton>
-                    </div>
-                  </div>
-                </div>
-                <IonItem>
-                  <IonInput ref={webpwd_ref} value={nodeSettingsS1_s.WSPWD ?? ""} label='Set Web Password' labelPlacement="floating" placeholder='PWD' type={shWebPwd ? 'text' : 'password'} maxlength={MAX_WEBPWD_LEN}></IonInput>
-                  <IonIcon slot='end' icon={shWebPwd ? eyeOffOutline : eyeOutline} onClick={() => setShWebPwd(!shWebPwd)}></IonIcon>
                 </IonItem>
               </div>
             </>}
