@@ -79,10 +79,23 @@ class SecretStore {
   private static async openDb(): Promise<SQLiteDBConnection> {
     const conn = SecretStore.conn!;
     const has = (await conn.isConnection(SECRETS_DB, false)).result;
-    const db = has ? await conn.retrieveConnection(SECRETS_DB, false)
-      : await conn.createConnection(SECRETS_DB, true, "secret", 1, false);
+    const db = has ? await conn.retrieveConnection(SECRETS_DB, false) : await SecretStore.createDb(conn);
     if (!(await db.isDBOpen()).result) await db.open();
     return db;
+  }
+
+  // isConnection only knows the JS side. After a reload of the WebView (iOS ends the web process in the background)
+  // the native plugin still holds the connection of the last run and createConnection fails with "already exists":
+  // that stale native connection is closed and the connection made again. The main database is not touched.
+  private static async createDb(conn: SQLiteConnection): Promise<SQLiteDBConnection> {
+    try {
+      return await conn.createConnection(SECRETS_DB, true, "secret", 1, false);
+    } catch (e) {
+      if (!String(e).includes("already exists")) throw e;
+      LogS.log(0, "[SECRETS] the plugin still holds the connection of the last run, it is made again");
+      await conn.closeConnection(SECRETS_DB, false);
+      return await conn.createConnection(SECRETS_DB, true, "secret", 1, false);
+    }
   }
 
   static async available(): Promise<boolean> {
