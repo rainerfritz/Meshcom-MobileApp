@@ -120,15 +120,28 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
     setFound([]);
     setSearching(true);
     LogS.log(0, "[APPLINK] mDNS search for _meshcom._tcp");
+    // an error can come before startLanDiscovery returns: then the search ends right after it
+    let failed = false;
     try {
-      stopSearchRef.current = await startLanDiscovery(
+      const stop = await startLanDiscovery(
         (n) => {
           LogS.log(0, "[APPLINK] mDNS found " + n.name + " " + n.host + " " + n.hw + " " + n.fw);
           setFound((list) => [...list.filter((x) => x.name !== n.name), n]);
         },
         (name) => setFound((list) => list.filter((x) => x.name !== name)),
         (msg) => LogS.log(0, "[APPLINK] " + msg),
+        (msg) => {
+          LogS.log(1, "[APPLINK] mDNS search failed: " + msg);
+          setErr("The network search failed: " + msg);
+          failed = true;
+          void stopSearch();
+        },
       );
+      stopSearchRef.current = stop;
+      if (failed) {
+        void stopSearch();
+        return;
+      }
       searchTimer.current = setTimeout(() => { void stopSearch(); }, SEARCH_MS);
     } catch (e) {
       LogS.log(1, "[APPLINK] mDNS search failed: " + e);

@@ -1,0 +1,201 @@
+diff --git a/node_modules/capacitor-zeroconf/android/src/main/java/io/trik/capacitor/zeroconf/ZeroConf.java b/node_modules/capacitor-zeroconf/android/src/main/java/io/trik/capacitor/zeroconf/ZeroConf.java
+index 00ada2a..9b56917 100644
+--- a/node_modules/capacitor-zeroconf/android/src/main/java/io/trik/capacitor/zeroconf/ZeroConf.java
++++ b/node_modules/capacitor-zeroconf/android/src/main/java/io/trik/capacitor/zeroconf/ZeroConf.java
+@@ -4,6 +4,12 @@ import static android.content.Context.WIFI_SERVICE;
+ 
+ import android.annotation.SuppressLint;
+ import android.app.Activity;
++import android.content.Context;
++import android.net.ConnectivityManager;
++import android.net.LinkAddress;
++import android.net.LinkProperties;
++import android.net.Network;
++import android.net.NetworkCapabilities;
+ import android.net.wifi.WifiManager;
+ import android.os.Build;
+ import android.provider.Settings;
+@@ -41,8 +47,12 @@ public class ZeroConf {
+     private String hostname;
+     private RegistrationManager registrationManager;
+     private BrowserManager browserManager;
++    // MeshCom patch: the addresses are read when a watch starts, not once at plugin load
++    private Context appContext;
++    private List<InetAddress> watchAddresses = new ArrayList<>();
+ 
+     public void initialize(Activity activity) {
++        appContext = activity.getApplicationContext();
+         WifiManager wifi = (WifiManager) activity.getApplicationContext().getSystemService(WIFI_SERVICE);
+         lock = wifi.createMulticastLock("ZeroConfPluginLock");
+         lock.setReferenceCounted(false);
+@@ -133,17 +143,65 @@ public class ZeroConf {
+         Log.d(TAG, "Watch " + type + domain);
+ 
+         if (browserManager == null) {
+-            List<InetAddress> selectedAddresses = addresses;
+-            if ("ipv6".equalsIgnoreCase(addressFamily)) {
+-                selectedAddresses = ipv6Addresses;
+-            } else if ("ipv4".equalsIgnoreCase(addressFamily)) {
+-                selectedAddresses = ipv4Addresses;
++            // MeshCom patch: browse on the current WiFi/Ethernet IPv4 address(es) only. One JmDNS instance per
++            // address of every interface (IPv6, mobile data, VPN) made close() take seconds, and addresses read at
++            // plugin load are stale after a network change.
++            List<InetAddress> selectedAddresses = lanIpv4Addresses();
++            if (selectedAddresses.isEmpty()) {
++                throw new IOException("no WiFi or Ethernet IPv4 address on the phone");
+             }
++            watchAddresses = selectedAddresses;
+             browserManager = new BrowserManager(selectedAddresses, hostname);
+             browserManager.watch(type, domain, callback);
+         }
+     }
+ 
++    public List<InetAddress> getWatchAddresses() {
++        return watchAddresses;
++    }
++
++    // MeshCom patch: IPv4 addresses of the WiFi and Ethernet networks; else of a hotspot/WiFi/Ethernet interface
++    private List<InetAddress> lanIpv4Addresses() {
++        List<InetAddress> result = new ArrayList<>();
++        try {
++            ConnectivityManager cm = (ConnectivityManager) appContext.getSystemService(Context.CONNECTIVITY_SERVICE);
++            if (cm != null) {
++                for (Network network : cm.getAllNetworks()) {
++                    NetworkCapabilities caps = cm.getNetworkCapabilities(network);
++                    if (caps == null || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue;
++                    if (!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) continue;
++                    LinkProperties lp = cm.getLinkProperties(network);
++                    if (lp == null) continue;
++                    for (LinkAddress la : lp.getLinkAddresses()) {
++                        InetAddress a = la.getAddress();
++                        if (usableIpv4(a) && !result.contains(a)) result.add(a);
++                    }
++                }
++            }
++        } catch (Exception e) {
++            Log.e(TAG, "ConnectivityManager: " + e.getMessage(), e);
++        }
++        if (!result.isEmpty()) return result;
++        // the phone's own hotspot is no Network in ConnectivityManager
++        try {
++            for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
++                String n = ni.getName() == null ? "" : ni.getName();
++                if (!ni.isUp() || ni.isLoopback() || !ni.supportsMulticast()) continue;
++                if (!(n.startsWith("wlan") || n.startsWith("swlan") || n.startsWith("ap") || n.startsWith("eth"))) continue;
++                for (InetAddress a : Collections.list(ni.getInetAddresses())) {
++                    if (usableIpv4(a) && !result.contains(a)) result.add(a);
++                }
++            }
++        } catch (Exception e) {
++            Log.e(TAG, "NetworkInterface: " + e.getMessage(), e);
++        }
++        return result;
++    }
++
++    private static boolean usableIpv4(InetAddress a) {
++        return a instanceof Inet4Address && !a.isLoopbackAddress() && !a.isLinkLocalAddress() && !a.isAnyLocalAddress();
++    }
++
+     public void unwatchService(String type, String domain) {
+         Log.d(TAG, "Unwatch " + type + domain);
+         if (browserManager != null) {
+@@ -224,12 +282,23 @@ public class ZeroConf {
+         public BrowserManager(List<InetAddress> addresses, String hostname) throws IOException {
+             lock.acquire();
+ 
+-            if (addresses == null || addresses.size() == 0) {
+-                browsers.add(JmDNS.create(null, hostname));
+-            } else {
+-                for (InetAddress address : addresses) {
+-                    browsers.add(JmDNS.create(address, hostname));
++            try {
++                if (addresses == null || addresses.size() == 0) {
++                    browsers.add(JmDNS.create(null, hostname));
++                } else {
++                    for (InetAddress address : addresses) {
++                        browsers.add(JmDNS.create(address, hostname));
++                    }
++                }
++            } catch (IOException | RuntimeException e) {
++                // MeshCom patch: do not keep the multicast lock and half-made browsers when a create fails
++                for (JmDNS browser : browsers) {
++                    try {
++                        browser.close();
++                    } catch (IOException ignored) {}
+                 }
++                lock.release();
++                throw e;
+             }
+         }
+ 
+diff --git a/node_modules/capacitor-zeroconf/android/src/main/java/io/trik/capacitor/zeroconf/ZeroConfPlugin.java b/node_modules/capacitor-zeroconf/android/src/main/java/io/trik/capacitor/zeroconf/ZeroConfPlugin.java
+index 5fe5cdb..46cc243 100644
+--- a/node_modules/capacitor-zeroconf/android/src/main/java/io/trik/capacitor/zeroconf/ZeroConfPlugin.java
++++ b/node_modules/capacitor-zeroconf/android/src/main/java/io/trik/capacitor/zeroconf/ZeroConfPlugin.java
+@@ -11,6 +11,8 @@ import com.getcapacitor.annotation.Permission;
+ import java.io.IOException;
+ import java.net.InetAddress;
+ import java.util.Enumeration;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
+ import javax.jmdns.ServiceInfo;
+ 
+ @CapacitorPlugin(
+@@ -29,6 +31,9 @@ public class ZeroConfPlugin extends Plugin {
+     private static final String TAG = "ZeroConf";
+ 
+     private final ZeroConf implementation = new ZeroConf();
++    // MeshCom patch: JmDNS create/close do network work and take up to seconds; they ran on the main thread and
++    // froze the app. One worker thread keeps watch, unwatch and close in order.
++    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+ 
+     @Override
+     public void load() {
+@@ -102,8 +107,8 @@ public class ZeroConfPlugin extends Plugin {
+         final String domain = call.getString("domain");
+         final String addressFamily = call.getString("addressFamily");
+ 
+-        getBridge()
+-            .executeOnMainThread(() -> {
++        worker
++            .execute(() -> {
+                 try {
+                     implementation.watchService(
+                         type,
+@@ -118,6 +123,14 @@ public class ZeroConfPlugin extends Plugin {
+                             call.resolve(status);
+                         }
+                     );
++                    // MeshCom patch: tell the app which addresses the search runs on
++                    JSArray used = new JSArray();
++                    for (InetAddress a : implementation.getWatchAddresses()) used.put(a.getHostAddress());
++                    JSObject started = new JSObject();
++                    started.put("action", "started");
++                    started.put("addresses", used);
++                    call.setKeepAlive(true);
++                    call.resolve(started);
+                 } catch (IOException | RuntimeException e) {
+                     call.reject("Error: " + e.getMessage());
+                 }
+@@ -132,8 +145,8 @@ public class ZeroConfPlugin extends Plugin {
+         final String type = call.getString("type");
+         final String domain = call.getString("domain");
+ 
+-        getBridge()
+-            .executeOnMainThread(() -> {
++        worker
++            .execute(() -> {
+                 implementation.unwatchService(type, domain);
+                 call.resolve();
+             });
+@@ -141,8 +154,8 @@ public class ZeroConfPlugin extends Plugin {
+ 
+     @PluginMethod
+     public void close(PluginCall call) {
+-        getBridge()
+-            .executeOnMainThread(() -> {
++        worker
++            .execute(() -> {
+                 try {
+                     implementation.close();
+                     call.resolve();

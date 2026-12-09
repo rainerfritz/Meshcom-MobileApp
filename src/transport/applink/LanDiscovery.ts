@@ -50,12 +50,25 @@ export const startLanDiscovery = async (
   onFound: (n: FoundLanNode) => void,
   onLost: (name: string) => void,
   onLog?: (s: string) => void,
+  // the search could not start or broke off (Android: e.g. the phone has no WiFi/Ethernet IPv4 address)
+  onError?: (s: string) => void,
 ): Promise<() => Promise<void>> => {
   const { ZeroConf } = await import("capacitor-zeroconf");
   const req = { type: MESHCOM_MDNS_TYPE, domain: MESHCOM_MDNS_DOMAIN };
-  await ZeroConf.watch(req, (ev: ZeroConfWatchResult) => {
+  // Capacitor calls a callback with (result, error); the plugin's type leaves the error out
+  const cb = (ev: ZeroConfWatchResult | null, err?: { message?: string }) => {
+    if (err) {
+      onError?.(err.message ?? String(err));
+      return;
+    }
     // Android sends an empty first answer when the watch starts
     if (!ev || !ev.action) return;
+    // Android (patched plugin): the addresses the search runs on, once the browser is up
+    const started = ev as unknown as { action: string; addresses?: string[] };
+    if (started.action === "started") {
+      onLog?.("mDNS search on " + (started.addresses ?? []).join(", "));
+      return;
+    }
     if (ev.action === "removed") {
       if (ev.service?.name) onLost(ev.service.name);
       return;
@@ -63,7 +76,8 @@ export const startLanDiscovery = async (
     const n = foundNodeFromService(ev.service);
     if (n) onFound(n);
     else onLog?.("mDNS " + ev.action + " " + (ev.service?.name ?? "?") + " without IPv4 address");
-  });
+  };
+  await ZeroConf.watch(req, cb as unknown as (ev: ZeroConfWatchResult) => void);
   return async () => {
     try {
       await ZeroConf.unwatch(req);
