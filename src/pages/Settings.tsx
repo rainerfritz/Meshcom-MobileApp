@@ -1869,6 +1869,15 @@ const Tab2: React.FC = () => {
   const enableExtUDP = (ev:any) => {
     console.log("Enable Ext UDP: " + ev.detail.checked);
     if (ev.detail.checked) {
+      // RAK4631 (Ethernet): the node runs either Ext. UDP or AppLink, never both
+      if (config_s.hw === "RAK4631" && wifiSettings_s.AL === 1) {
+        setAlHeader("AppLink is on");
+        setAlMsg("On a RAK4631 Ext. UDP and AppLink cannot run at the same time. Turn AppLink off first, then enable Ext. UDP.");
+        setShAlertCard(true);
+        // the store value is still false, so flip the toggle back by hand
+        ev.target.checked = false;
+        return;
+      }
       // check if the ext UDP IP is set correctly with regex
       if (ext_udp_ip_ref.current !== null && ext_udp_ip_ref.current !== undefined) {
         const ext_udp_ip = ext_udp_ip_ref.current.value!.toString();
