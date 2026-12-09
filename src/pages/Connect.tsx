@@ -247,6 +247,11 @@ const Tab1: React.FC = () => {
 
 
 
+  // The notification permission request of the mount. Android shows only one permission dialog at a time and
+  // denies a second request at once: on a fresh install BleClient.initialize (Nearby devices) failed with
+  // "Permission denied" while the notification dialog was open. The scan waits for this request first.
+  const notifyPermReq = useRef<Promise<void>>(Promise.resolve());
+
   // setup local notifications. we need to get permission from user/os first
   const getNotifyPermission = async () => {
     if((await LocalNotifications.requestPermissions()).display === 'granted'){
@@ -311,7 +316,9 @@ const Tab1: React.FC = () => {
   // on app mount we ask for local notification permission. Detect platform, DB init and clear old notifications
   useEffect(()=>{
 
-    getNotifyPermission();
+    notifyPermReq.current = getNotifyPermission().catch((e) => {
+      LogS.log(1, "Notification permission request failed: " + e);
+    });
 
     // clear old notifications when the app loads
     clearNotifies();
@@ -641,6 +648,8 @@ const Tab1: React.FC = () => {
     LogS.log(0, "Scanning BLE Devices");
 
     try {
+      // no BLE permission request while the notification dialog is still open (see notifyPermReq)
+      await notifyPermReq.current;
       await initBleForScan();
 
       scan_diag.current.start(Date.now());
