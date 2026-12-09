@@ -1,5 +1,5 @@
 diff --git a/node_modules/capacitor-zeroconf/android/src/main/java/io/trik/capacitor/zeroconf/ZeroConf.java b/node_modules/capacitor-zeroconf/android/src/main/java/io/trik/capacitor/zeroconf/ZeroConf.java
-index 00ada2a..9b56917 100644
+index 00ada2a..ab12f02 100644
 --- a/node_modules/capacitor-zeroconf/android/src/main/java/io/trik/capacitor/zeroconf/ZeroConf.java
 +++ b/node_modules/capacitor-zeroconf/android/src/main/java/io/trik/capacitor/zeroconf/ZeroConf.java
 @@ -4,6 +4,12 @@ import static android.content.Context.WIFI_SERVICE;
@@ -15,7 +15,23 @@ index 00ada2a..9b56917 100644
  import android.net.wifi.WifiManager;
  import android.os.Build;
  import android.provider.Settings;
-@@ -41,8 +47,12 @@ public class ZeroConf {
+@@ -25,10 +31,15 @@ import java.util.List;
+ import java.util.Map;
+ import java.util.Objects;
+ import java.util.concurrent.CopyOnWriteArrayList;
++import java.util.concurrent.Executors;
++import java.util.concurrent.ScheduledExecutorService;
++import java.util.concurrent.ScheduledFuture;
++import java.util.concurrent.TimeUnit;
+ import javax.jmdns.JmDNS;
+ import javax.jmdns.ServiceEvent;
+ import javax.jmdns.ServiceInfo;
+ import javax.jmdns.ServiceListener;
++import javax.jmdns.impl.JmDNSImpl;
+ 
+ public class ZeroConf {
+ 
+@@ -41,8 +52,12 @@ public class ZeroConf {
      private String hostname;
      private RegistrationManager registrationManager;
      private BrowserManager browserManager;
@@ -28,7 +44,7 @@ index 00ada2a..9b56917 100644
          WifiManager wifi = (WifiManager) activity.getApplicationContext().getSystemService(WIFI_SERVICE);
          lock = wifi.createMulticastLock("ZeroConfPluginLock");
          lock.setReferenceCounted(false);
-@@ -133,17 +143,65 @@ public class ZeroConf {
+@@ -133,17 +148,65 @@ public class ZeroConf {
          Log.d(TAG, "Watch " + type + domain);
  
          if (browserManager == null) {
@@ -99,7 +115,17 @@ index 00ada2a..9b56917 100644
      public void unwatchService(String type, String domain) {
          Log.d(TAG, "Unwatch " + type + domain);
          if (browserManager != null) {
-@@ -224,12 +282,23 @@ public class ZeroConf {
+@@ -221,15 +284,33 @@ public class ZeroConf {
+ 
+         private final Map<String, ZeroConfServiceWatchCallback> calls = new HashMap<>();
+ 
++        // MeshCom patch: JmDNS asks for a service type only 3 times when the listener is added (within about
++        // 1 s) and then only listens. A node whose answer is lost then (WiFi multicast, a sleeping ESP32) is
++        // never found during the search. Ask again every REQUERY_S seconds while the type is watched.
++        private static final int REQUERY_S = 4;
++        private final ScheduledExecutorService requery = Executors.newSingleThreadScheduledExecutor();
++        private final Map<String, ScheduledFuture<?>> requeries = new HashMap<>();
++
          public BrowserManager(List<InetAddress> addresses, String hostname) throws IOException {
              lock.acquire();
  
@@ -115,19 +141,89 @@ index 00ada2a..9b56917 100644
 +                    for (InetAddress address : addresses) {
 +                        browsers.add(JmDNS.create(address, hostname));
 +                    }
-+                }
+                 }
 +            } catch (IOException | RuntimeException e) {
 +                // MeshCom patch: do not keep the multicast lock and half-made browsers when a create fails
 +                for (JmDNS browser : browsers) {
 +                    try {
 +                        browser.close();
 +                    } catch (IOException ignored) {}
-                 }
++                }
 +                lock.release();
 +                throw e;
              }
          }
  
+@@ -239,10 +320,33 @@ public class ZeroConf {
+             for (JmDNS browser : browsers) {
+                 browser.addServiceListener(type + domain, this);
+             }
++
++            final String fullType = type + domain;
++            ScheduledFuture<?> old = requeries.remove(fullType);
++            if (old != null) old.cancel(false);
++            requeries.put(
++                fullType,
++                requery.scheduleWithFixedDelay(
++                    () -> {
++                        for (JmDNS browser : browsers) {
++                            try {
++                                if (browser instanceof JmDNSImpl) ((JmDNSImpl) browser).startServiceResolver(fullType);
++                            } catch (RuntimeException e) {
++                                Log.w(TAG, "requery " + fullType + ": " + e.getMessage());
++                            }
++                        }
++                    },
++                    REQUERY_S,
++                    REQUERY_S,
++                    TimeUnit.SECONDS
++                )
++            );
+         }
+ 
+         private void unwatch(String type, String domain) {
+             calls.remove(type + domain);
++            ScheduledFuture<?> rq = requeries.remove(type + domain);
++            if (rq != null) rq.cancel(false);
+ 
+             for (JmDNS browser : browsers) {
+                 browser.removeServiceListener(type + domain, this);
+@@ -253,6 +357,8 @@ public class ZeroConf {
+             lock.release();
+ 
+             calls.clear();
++            requery.shutdownNow();
++            requeries.clear();
+ 
+             for (JmDNS browser : browsers) {
+                 browser.close();
+@@ -278,6 +384,26 @@ public class ZeroConf {
+             Log.d(TAG, "Added");
+ 
+             sendCallback(ZeroConfServiceWatchCallback.ADDED, ev.getInfo());
++
++            // MeshCom patch: JmDNS resolves an added service only from the extra records that came with the
++            // answer. Ask for SRV/TXT/A explicitly; the answer arrives as serviceResolved. The 1 ms timeout only
++            // starts the query: requestServiceInfo would otherwise block for up to 6 s.
++            final JmDNS dns = ev.getDNS();
++            final String type = ev.getType();
++            final String name = ev.getName();
++            if (dns != null && name != null && !requery.isShutdown()) {
++                try {
++                    requery.execute(() -> {
++                        try {
++                            dns.requestServiceInfo(type, name, 1);
++                        } catch (RuntimeException e) {
++                            Log.w(TAG, "resolve " + name + ": " + e.getMessage());
++                        }
++                    });
++                } catch (RuntimeException ignored) {
++                    // executor shut down by close() meanwhile
++                }
++            }
+         }
+ 
+         public void sendCallback(String action, ServiceInfo service) {
 diff --git a/node_modules/capacitor-zeroconf/android/src/main/java/io/trik/capacitor/zeroconf/ZeroConfPlugin.java b/node_modules/capacitor-zeroconf/android/src/main/java/io/trik/capacitor/zeroconf/ZeroConfPlugin.java
 index 5fe5cdb..46cc243 100644
 --- a/node_modules/capacitor-zeroconf/android/src/main/java/io/trik/capacitor/zeroconf/ZeroConfPlugin.java
