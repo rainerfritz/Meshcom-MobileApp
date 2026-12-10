@@ -18,3 +18,8 @@ export const ledSettings = (sn: Pick<NodeSettings, "BLED" | "CHGLED">): LedSetti
 export type ChargeLedChoice = "on" | "off";
 export const chargeLedChoice = (chgled: boolean): ChargeLedChoice => (chgled ? "on" : "off");
 export const chargeLedCmd = (choice: ChargeLedChoice): string => "--charge led " + choice;
+
+// board LED command. The firmware has no "flash" word: "--board led on" switches the LED on in flash mode,
+// "--board led steady" switches it on steady. Switching on keeps the steady mode the node reported (BLEDS).
+export const boardLedCmd = (on: boolean, steady?: boolean): string =>
+  "--board led " + (!on ? "off" : steady ? "steady" : "on");

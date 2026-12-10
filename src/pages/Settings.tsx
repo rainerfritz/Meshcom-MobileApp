@@ -10,7 +10,7 @@ import { getDevID, getBLEconnStore, getConfigStore, getScanResult } from '../sto
 import ConfigStore from '../store/ConfStore';
 import { ConfType, InfoData, SensorSettings,WifiSettings, NodeSettings, SensorSettingsS1, WifiSettings2, NodeSettingsS1 } from '../utils/AppInterfaces';
 import { iosTransitionAnimation, RangeValue } from '@ionic/core';
-import { chevronDown, chevronForward, eyeOutline, eyeOffOutline, checkmarkCircle, idCardOutline, wifiOutline, mapOutline, chatboxOutline, pricetagOutline, bluetoothOutline, timeOutline, locationOutline, globeOutline, peopleOutline, toggleOutline, flashOutline, serverOutline, hardwareChipOutline, thermometerOutline, gitNetworkOutline, swapHorizontalOutline, gitBranchOutline, keyOutline, terminalOutline, constructOutline, listOutline, bulbOutline, desktopOutline, sunnyOutline, lockClosedOutline } from 'ionicons/icons';
+import { chevronDown, chevronForward, eyeOutline, eyeOffOutline, checkmarkCircle, idCardOutline, wifiOutline, mapOutline, chatboxOutline, pricetagOutline, bluetoothOutline, timeOutline, locationOutline, globeOutline, peopleOutline, toggleOutline, flashOutline, serverOutline, hardwareChipOutline, thermometerOutline, gitNetworkOutline, swapHorizontalOutline, gitBranchOutline, keyOutline, terminalOutline, constructOutline, listOutline, bulbOutline, desktopOutline, sunnyOutline, lockClosedOutline, volumeHighOutline } from 'ionicons/icons';
 import {aprs_char_table, aprs_pri_symbols} from '../store/AprsSymbols';
 import AlertCard from '../components/AlertCard';
 import { PhonePosResult, phonePosText } from '../utils/GeoError';
@@ -35,7 +35,7 @@ import AprsSettingsStore from '../store/AprSettingsStore';
 import { usePhoneGps } from '../utils/PhoneGps';
 import { normalizeCallsignSsid } from '../utils/Callsign';
 import { checkIna226, inaNumText, inaSampleLabel, INA_SAMPLES, INA_SHUNT_MIN, INA_SHUNT_MAX, INA_IMAX_MIN, inaImaxLimit } from '../utils/Ina226';
-import { ledSettings, chargeLedChoice, chargeLedCmd, ChargeLedChoice } from '../utils/NodeLeds';
+import { ledSettings, chargeLedChoice, chargeLedCmd, ChargeLedChoice, boardLedCmd } from '../utils/NodeLeds';
 import { parseWindPin, WIND_PIN_MAX } from '../utils/WindSensor';
 import { checkNetPassword, MAX_NET_PWD_CHARS } from '../utils/NetPassword';
 import { checkMaxVoltage, isSingleCellMaxV, MAXV_MIN, MAXV_MAX } from '../utils/MaxVoltage';
@@ -378,6 +378,7 @@ const Tab2: React.FC = () => {
   const net_cmd_str = useRef<string>("");
   // Remote Netconsole: on/off
   const [shNetcon, setShNetcon] = useState<boolean>(false);
+  const [shBeep, setShBeep] = useState<boolean>(false);
   // Node password (--passwd): remote netconsole, KISS auth and the AppLink LAN connection of the app
   const [shNodePwdSect, setShNodePwdSect] = useState<boolean>(false);
   const [netPwdText, setNetPwdText] = useState<string>("");
@@ -2014,6 +2015,12 @@ const Tab2: React.FC = () => {
     sendTxtCmd("netCmd");
   }
 
+  // send a complete command the same way, the node answers with its settings
+  const sendNetCmd = (cmd: string) => {
+    net_cmd_str.current = cmd;
+    sendTxtCmd("netCmd");
+  }
+
   // anemometer pin. The node answers with S1 if it takes the pin and stays silent if it refuses it, so the field
   // goes back to the value of the node and follows it from there
   const setWindPin = () => {
@@ -3584,8 +3591,23 @@ const Tab2: React.FC = () => {
                     <div className="mc-title"><span className="mc-card-title">Board LED</span></div>
                   </div>
                   <IonItem>
-                    <IonToggle enableOnOffLabels={true} checked={!!nodeSettings.BLED} onIonChange={(ev) => { if (ev.detail.checked !== !!nodeSettings.BLED) sendNetToggle("board led", !ev.detail.checked); }}>Enable</IonToggle>
+                    <IonToggle enableOnOffLabels={true} checked={!!nodeSettings.BLED} onIonChange={(ev) => { if (ev.detail.checked !== !!nodeSettings.BLED) sendNetCmd(boardLedCmd(ev.detail.checked, nodeSettingsS1_s.BLEDS)); }}>Enable</IonToggle>
                   </IonItem>
+                  {nodeSettings.BLED && nodeSettingsS1_s.BLEDS !== undefined && <>
+                    <div className="mc-field-label">Mode</div>
+                    <div className='settings_btns'>
+                      <div className='settings_btns_l'>
+                        <div>
+                          <IonButton expand="block" fill={nodeSettingsS1_s.BLEDS ? 'outline' : 'solid'} onClick={() => { if (nodeSettingsS1_s.BLEDS) sendNetCmd(boardLedCmd(true, false)); }}>Flash</IonButton>
+                        </div>
+                      </div>
+                      <div className='settings_btns_r'>
+                        <div>
+                          <IonButton expand="block" fill={nodeSettingsS1_s.BLEDS ? 'solid' : 'outline'} onClick={() => { if (!nodeSettingsS1_s.BLEDS) sendNetCmd(boardLedCmd(true, true)); }}>Steady</IonButton>
+                        </div>
+                      </div>
+                    </div>
+                  </>}
                 </>}
                 {leds.charge && <>
                   <div className="mc-card-head mc-split" style={leds.board ? { marginTop: 20 } : undefined}>
@@ -3783,6 +3805,23 @@ const Tab2: React.FC = () => {
                   <IonToggle enableOnOffLabels={true} checked={!!nodeSettingsS1_s.NCON} onIonChange={(ev) => { if (ev.detail.checked !== !!nodeSettingsS1_s.NCON) sendNetToggle("netconsole", !ev.detail.checked); }}>Enable</IonToggle>
                 </IonItem>
                 <div className="mc-field-label">The netconsole asks for the node password, see Node Password.</div>
+              </div>}
+          </div>}
+
+          {/*Buzzer: master switch only, pin, polarity, alarm and emergency group stay console commands (--beep ...)*/}
+          {nodeSettingsS1_s.BEEP !== undefined && <div className='mc-fold'>
+            <div className='mc-fold-head' onClick={() => setShBeep(!shBeep)}>
+              <div className="mc-icon"><IonIcon icon={volumeHighOutline} /></div>
+              <div className="mc-card-title">Buzzer</div>
+              <IonIcon className="mc-fold-chev" icon={shBeep ? chevronDown : chevronForward} />
+            </div>
+            {shBeep &&
+              <div className='mc-card'>
+                <div className="mc-field-label">Plays a tone when a message comes in, a direct message plays the callsign in Morse.</div>
+                <IonItem>
+                  <IonToggle enableOnOffLabels={true} checked={!!nodeSettingsS1_s.BEEP} onIonChange={(ev) => { if (ev.detail.checked !== !!nodeSettingsS1_s.BEEP) sendNetToggle("beep", !ev.detail.checked); }}>Enable</IonToggle>
+                </IonItem>
+                <div className="mc-field-label">Pin, polarity, alarm and emergency group are set in the console with --beep.</div>
               </div>}
           </div>}
 

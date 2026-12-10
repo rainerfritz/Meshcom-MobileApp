@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { chargeLedChoice, chargeLedCmd, ledSettings } from "./NodeLeds";
+import { chargeLedChoice, chargeLedCmd, boardLedCmd, ledSettings } from "./NodeLeds";
 
 describe("NodeLeds", () => {
   it("shows nothing if the node sends neither LED", () => {
@@ -15,5 +15,12 @@ describe("NodeLeds", () => {
   it("maps the charge LED menu to the node commands", () => {
     expect(chargeLedCmd(chargeLedChoice(true))).toBe("--charge led on");
     expect(chargeLedCmd(chargeLedChoice(false))).toBe("--charge led off");
+  });
+
+  it("builds the board LED commands, flash is --board led on", () => {
+    expect(boardLedCmd(false, true)).toBe("--board led off");
+    expect(boardLedCmd(true, true)).toBe("--board led steady");
+    expect(boardLedCmd(true, false)).toBe("--board led on");
+    expect(boardLedCmd(true, undefined)).toBe("--board led on");
   });
 });

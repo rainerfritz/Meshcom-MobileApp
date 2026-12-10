@@ -43,7 +43,8 @@ import WxDataStore from '../store/WxData';
 import ScanI2CStore from '../store/ScanI2CStore';
 import SensorSettingsStore from '../store/SensorSettings';
 import { useRef } from 'react';
-import { PosType, MsgType, ConfType, MheardType, SensorSettings, WxData, GpsData, WifiSettings, InfoData, NodeSettings, AprsSettings, Mheard, SensorSettingsS1, WifiSettings2, NodeSettingsS1, InfoDataS1, InfoDataS2 } from '../utils/AppInterfaces';
+import { PosType, MsgType, ConfType, MheardType, SensorSettings, WxData, GpsData, WifiSettings, InfoData, NodeSettings, AprsSettings, Mheard, SensorSettingsS1, WifiSettings2, NodeSettingsS1, NodeSettingsS2, InfoDataS1, InfoDataS2 } from '../utils/AppInterfaces';
+import { splitSn2 } from '../utils/NodeSettingsS2';
 import ConfigObject from '../utils/ConfigObject';
 import DatabaseService from '../DBservices/DataBaseService';
 import NodeInfoStore from '../store/NodeInfoStore';
@@ -1197,6 +1198,23 @@ export function useMSG() {
                                 // update nodesettings S1 store
                                 NodeSettingsStoreS1.update(s => {
                                     s.nodeSettingsS1 = node_settings_s1;
+                                });
+
+                                break;
+                            }
+
+                            case "SN2": {
+                                //{"TYP":"SN2","GWS":"","BLED":true,"CHGLED":true,"BLEDS":false,"NCON":false,"KISS":0,"BEEP":false}
+                                // comes right after SN1, its keys are merged into the SN and SN1 stores
+                                LogS.log(0, "Node Settings S2 received!");
+
+                                const parts = splitSn2(json_data as NodeSettingsS2);
+
+                                NodeSettingsStore.update(s => {
+                                    Object.assign(s.nodeSettings, parts.sn);
+                                });
+                                NodeSettingsStoreS1.update(s => {
+                                    Object.assign(s.nodeSettingsS1, parts.s1);
                                 });
 
                                 break;
