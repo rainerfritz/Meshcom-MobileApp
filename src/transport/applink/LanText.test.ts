@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { lanEndText, lanStateText, lanRetryText } from "./LanText";
+import { alBadgeText, alHintText, lanEndText, lanStateText, lanRetryText } from "./LanText";
 
 describe("lanEndText", () => {
   it("says nothing after a user disconnect", () => {
@@ -36,5 +36,21 @@ describe("lanRetryText", () => {
   it("says when a try runs", () => {
     expect(lanRetryText("", null, 0, 0)).toContain("the node lost. Trying to connect...");
     expect(lanRetryText("X", 1000, 2, 1000)).toContain("Trying to connect...");
+  });
+});
+
+describe("AppLink state of a found node", () => {
+  it("has a short label", () => {
+    expect(alBadgeText("off")).toBe("AppLink off");
+    expect(alBadgeText("nopw")).toBe("No password");
+    expect(alBadgeText("down")).toBe("Not ready");
+    expect(alBadgeText("later")).toBe("AppLink later");
+  });
+  it("says how to fix it", () => {
+    expect(alHintText("off", "OE1KFR-7")).toContain("--applink on");
+    expect(alHintText("off", "OE1KFR-7")).toContain("Use over LAN");
+    expect(alHintText("nopw", "OE1KFR-7")).toContain("--passwd");
+    expect(alHintText("down", "")).toMatch(/^The node .*Restart the node/);
+    expect(alHintText("later", "X")).toContain("\"later\"");
   });
 });

@@ -48,3 +48,25 @@ export const lanRetryText = (label: string, nextTryAt: number | null, attempt: n
   const s = Math.ceil((nextTryAt - now) / 1000);
   return who + "Next try (" + (attempt) + ") in " + s + " s." + tail;
 };
+
+// short label for a found node whose TXT "al" says no login is possible (shown in place of the hardware)
+export const alBadgeText = (al: string): string => {
+  switch (al) {
+    case "off": return "AppLink off";
+    case "nopw": return "No password";
+    case "down": return "Not ready";
+    default: return "AppLink " + al;
+  }
+};
+
+// why a found node takes no login, and how to change that; who = callsign or address
+export const alHintText = (al: string, who: string): string => {
+  const n = who || "The node";
+  const viaBle = " Connect it over Bluetooth and tap \"Use over LAN\" on the Connect page";
+  switch (al) {
+    case "off": return n + " has AppLink off." + viaBle + ", or turn it on with --applink on.";
+    case "nopw": return n + " has AppLink on but no node password." + viaBle + ", or set one with --passwd.";
+    case "down": return n + " has AppLink on but takes no connection right now. Restart the node and search again.";
+    default: return n + " reports the AppLink state \"" + al + "\", which this app does not know. Update the app.";
+  }
+};

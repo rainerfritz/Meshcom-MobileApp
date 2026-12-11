@@ -1,6 +1,7 @@
-// Finds MeshCom nodes on the LAN over mDNS. ESP32 nodes with AppLink on announce _meshcom._tcp on the AppLink
-// port with the TXT keys call, fw and hw (firmware applinkMdnsRefresh). RAK4631 nodes announce nothing: they are
-// entered by address. Uses the capacitor-zeroconf plugin (iOS NetServiceBrowser, Android JmDNS).
+// Finds MeshCom nodes on the LAN over mDNS. ESP32 nodes announce _meshcom._tcp on the AppLink port with the TXT
+// keys call, fw and hw (firmware applinkMdnsRefresh). Older firmware announces only with AppLink on; newer firmware
+// (icssw-org PR 1399) announces whenever the node has a network and adds the TXT key "al" with the AppLink state.
+// RAK4631 nodes announce nothing: they are entered by address. Uses the capacitor-zeroconf plugin (iOS NetServiceBrowser, Android JmDNS).
 
 import { Capacitor } from "@capacitor/core";
 // types only: the plugin itself is loaded on native platforms only (its web part rejects a promise at load time)
@@ -10,12 +11,22 @@ import { APPLINK_PORT } from "./AppLinkProtocol";
 export const MESHCOM_MDNS_TYPE = "_meshcom._tcp.";
 export const MESHCOM_MDNS_DOMAIN = "local.";
 
+// TXT "al": on = login possible, nopw = AppLink on without node password, off = AppLink off, down = AppLink on with
+// password but its listener is not up. "" = no "al" key (older firmware, which announces only while AppLink is on).
+// Any other text is a state from a later firmware, kept as it is.
+export type AppLinkMdnsState = string;
+
+// only "on", or no "al" at all (older firmware), accepts a login
+export const alLoginPossible = (al: AppLinkMdnsState): boolean => al === "" || al === "on";
+
 export interface FoundLanNode {
   // what the LAN card connects to: the IPv4 address, with the port if it is not the AppLink default
   host: string;
   call: string;
   fw: string;
   hw: string;
+  // AppLink state from TXT "al", see AppLinkMdnsState
+  al: AppLinkMdnsState;
   // mDNS instance name, the key while the search runs
   name: string;
 }
@@ -34,6 +45,7 @@ export const foundNodeFromService = (s: ZeroConfService | undefined | null): Fou
     call: txt.call ?? "",
     fw: txt.fw ?? "",
     hw: txt.hw ?? "",
+    al: (txt.al ?? "").trim().toLowerCase(),
     name: s.name,
   };
 };

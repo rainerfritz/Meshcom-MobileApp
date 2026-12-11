@@ -10,21 +10,23 @@ import { LanNode } from '../utils/AppInterfaces';
 import { checkNetPassword } from '../utils/NetPassword';
 import { appLinkUrl } from '../transport/applink/AppLinkProtocol';
 import { LanEnd, LanNodeInfo, LanState } from '../transport/applink/LanLink';
-import { lanEndText, lanStateText } from '../transport/applink/LanText';
-import { overLanPlan, usedOverLan } from '../transport/applink/AppLinkStatus';
+import { alBadgeText, alHintText, lanEndText, lanStateText } from '../transport/applink/LanText';
+import { overLanPlan, showOverLanOffer } from '../transport/applink/AppLinkStatus';
 import NodeInfoStore from '../store/NodeInfoStore';
 import LanLinkStore from '../store/LanLinkStore';
 import WifiSettingsStore from '../store/WifiSettings';
-import { FoundLanNode, lanDiscoverySupported, savedNodeFor, startLanDiscovery } from '../transport/applink/LanDiscovery';
+import { alLoginPossible, FoundLanNode, lanDiscoverySupported, savedNodeFor, startLanDiscovery } from '../transport/applink/LanDiscovery';
 import LogS from '../utils/LogService';
 
 // a network search ends by itself after this time
 const SEARCH_MS = 15000;
-// shown when a search ends by itself without any node: the firmware announces _meshcom._tcp only while the
-// AppLink listener runs, which needs AppLink on and a node password (applink_esp32.cpp wanted()); RAK4631 never
-export const NOTHING_FOUND_HINT = "No node found. A node shows up only with AppLink on (--applink on) and a node "
-  + "password set (--passwd). Easiest: connect the node over Bluetooth and tap \"Use over LAN\" on the Connect "
-  + "page: it turns AppLink on and sets a password if the node has none. RAK4631 nodes do not show up: add them by address.";
+// shown when a search ends by itself without any node. Newer firmware (TXT "al") announces _meshcom._tcp whenever
+// the node has a network; older firmware only while the AppLink listener runs (AppLink on and a node password).
+// RAK4631 never announces.
+export const NOTHING_FOUND_HINT = "No node found. Check that the node is in the same network as the phone. Nodes with "
+  + "older firmware show up only with AppLink on (--applink on) and a node password set (--passwd). Easiest: connect "
+  + "the node over Bluetooth and tap \"Use over LAN\" on the Connect page: it turns AppLink on and sets a password "
+  + "if the node has none. RAK4631 nodes do not show up: add them by address.";
 
 const ago = (ts: number): string => {
   if (!ts) return "new";
@@ -92,6 +94,26 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // the running search found at least one node (also one that left again)
   const anyFound = useRef<boolean>(false);
+  // a found node whose TXT "al" says no login: the first tap only explains, a second tap on the same node goes on
+  // (its "al" may be old: iOS reads the TXT record once per search)
+  const [alWarned, setAlWarned] = useState<string | null>(null);
+  // the node tried anyway after that hint: if it is not reachable, the end text names the reason from the search
+  const [alTried, setAlTried] = useState<{ host: string, al: string, who: string } | null>(null);
+  // true: the tap was explained; false: go on. host: the address the tap connects to
+  const explainAl = (key: string, host: string, f: FoundLanNode | undefined): boolean => {
+    if (!f || alLoginPossible(f.al)) {
+      setAlTried(null);
+      return false;
+    }
+    if (alWarned === key) {
+      setAlTried({ host, al: f.al, who: f.call || f.host });
+      return false;
+    }
+    setAlWarned(key);
+    setErr("");
+    setInfo(alHintText(f.al, f.call || f.host) + " Tap again to try anyway.");
+    return true;
+  };
 
   const connectTo = (h: string, p: string) => {
     if (appLinkUrl(h) === null) {
@@ -125,6 +147,8 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
     setErr("");
     setInfo("");
     setFound([]);
+    setAlWarned(null);
+    setAlTried(null);
     anyFound.current = false;
     setSearching(true);
     LogS.log(0, "[APPLINK] mDNS search for _meshcom._tcp");
@@ -170,6 +194,7 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
 
   // a new found node: its address goes into the fields, the password is asked for
   const pickFound = (f: FoundLanNode) => {
+    if (explainAl("found-" + f.name, f.host, f)) return;
     void stopSearch();
     setHost(f.host);
     setPwd("");
@@ -211,7 +236,9 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
 
   const busy = state !== "idle";
   const up = state === "up";
-  const endText = lanEndText(end);
+  // not reachable after a tap despite the hint: the search said why
+  const endText = end?.action === "unreachable" && alTried && alTried.host === lanHost
+    ? "Node not reachable. " + alHintText(alTried.al, alTried.who) : lanEndText(end);
   const nodeText = [node.fw, node.hw].filter(Boolean).join(" / ");
   // found nodes that are already saved are marked in the saved list, the new ones get their own bars
   const foundFor = (n: LanNode) => found.find((f) => savedNodeFor([n], f) !== undefined);
@@ -296,16 +323,21 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
 
       {/* new nodes from the network search: a tap opens the fields above with its address */}
       {!busy && newFound.map((f) => (
-        <div className="mc-card cn-card cn-tap" key={"found-" + f.name} {...tapProps("Use " + (f.call || f.host), () => pickFound(f))}>
+        <div className="mc-card cn-card cn-tap" key={"found-" + f.name} {...tapProps("Use " + (f.call || f.host)
+          + (alLoginPossible(f.al) ? "" : ", " + alBadgeText(f.al)), () => pickFound(f))}>
           <div className="cn-row">
-            <span className="cn-state-icon is-new"><IonIcon icon={addCircle} /></span>
+            <span className={"cn-state-icon " + (alLoginPossible(f.al) ? "is-new" : "is-off")}><IonIcon icon={addCircle} /></span>
             <div className="cn-namebox">
               <div className="cn-line1">
                 <span className="mc-card-title cn-name">{f.call || f.name}</span>
                 <span className="cn-nodeid">{f.host}</span>
               </div>
             </div>
-            <div className="cn-signal"><span className="cn-rssi">{f.hw || "new"}</span></div>
+            <div className="cn-signal">
+              {alLoginPossible(f.al)
+                ? <span className="cn-rssi">{f.hw || "new"}</span>
+                : <span className="cn-rssi cn-al-off">{alBadgeText(f.al)}</span>}
+            </div>
           </div>
         </div>
       ))}
@@ -326,7 +358,8 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
         </div>
       ) : (
         <div className="mc-card cn-card cn-tap" key={n.host}
-          {...tapProps("Disconnected, tap to connect " + (n.call || n.host) + " over LAN", () => connectTo(n.host, n.password))}>
+          {...tapProps("Disconnected, tap to connect " + (n.call || n.host) + " over LAN",
+            () => { if (!explainAl(n.host, n.host, foundFor(n))) connectTo(n.host, n.password); })}>
           <div className="cn-row">
             <span className="cn-state-icon is-off"><IonIcon icon={closeCircle} /></span>
             <div className="cn-namebox">
@@ -338,6 +371,7 @@ export const LanNodesView: React.FC<ViewProps> = ({ state, node, host: lanHost, 
             <div className="cn-signal">
               {(() => {
                 const f = foundFor(n);
+                if (f && !alLoginPossible(f.al)) return <span className="cn-rssi cn-al-off"><IonIcon icon={wifiOutline} />{alBadgeText(f.al)}</span>;
                 return f
                   ? <span className="cn-rssi cn-found"><IonIcon icon={wifiOutline} />{f.hw}</span>
                   : <span className="cn-rssi">{ago(n.lastSeen)}</span>;
@@ -404,8 +438,9 @@ export const LanOfferCard: React.FC<OfferProps> = ({ onSwitchToLan, onAddToList 
     else if (what === "add") setInfo("Added to the LAN list.");
   };
 
-  // a node already used over the LAN is in the LAN view; deleting it there brings this card back
-  if (!plan.supported || usedOverLan(nodes, plan.ip ?? "", String(call))) return null;
+  // a node already used over the LAN is in the LAN view; deleting it there brings this card back. It also comes
+  // back while that node has AppLink off or no password: then one tap here makes it ready again
+  if (!showOverLanOffer(plan, nodes, String(call))) return null;
 
   return (
     <div className="mc-card cn-form">

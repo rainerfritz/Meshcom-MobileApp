@@ -60,3 +60,9 @@ export const usedOverLan = (saved: { host: string, call: string, lastSeen: numbe
   return saved.some((n) => n.lastSeen > 0
     && ((ip !== "" && n.host === ip) || (c !== "" && c !== "XX" && n.call.toUpperCase() === c)));
 };
+
+// Show "Use over LAN" under the node connected over Bluetooth: for a node not used over the LAN yet, and also for
+// one that was, when it is not ready for the LAN now (AppLink off or no password), so one tap fixes that.
+export const showOverLanOffer = (plan: OverLanPlan, saved: { host: string, call: string, lastSeen: number }[],
+  call: string): boolean =>
+  plan.supported && (plan.enable || plan.setPassword || !usedOverLan(saved, plan.ip, call));

@@ -298,3 +298,11 @@
 .cn-manual-head ion-icon {
   color: var(--mc-text-2);
 }
+
+/* a node the network search found whose AppLink takes no login (TXT "al" off, nopw, down) */
+.cn-rssi.cn-al-off {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--mc-warn);
+}

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseAlJson, overLanPlan, usedOverLan } from "./AppLinkStatus";
+import { parseAlJson, overLanPlan, showOverLanOffer, usedOverLan } from "./AppLinkStatus";
 
 describe("parseAlJson", () => {
   it("reads the AL answer", () => {
@@ -44,5 +44,21 @@ describe("usedOverLan", () => {
   });
   it("an unset callsign matches nothing", () => {
     expect(usedOverLan([{ ...used, host: "x", call: "XX" }], "", "XX")).toBe(false);
+  });
+});
+
+describe("showOverLanOffer", () => {
+  const used = [{ host: "10.0.0.32", call: "OE1KFR-7", lastSeen: 1000 }];
+  const sw = (AL: number, ALPW: number) => overLanPlan({ IP: "10.0.0.32", AL, ALPW });
+  it("hides the offer for a node used over the LAN that is ready", () => {
+    expect(showOverLanOffer(sw(1, 1), used, "OE1KFR-7")).toBe(false);
+  });
+  it("shows it again when that node has AppLink off or no password", () => {
+    expect(showOverLanOffer(sw(0, 1), used, "OE1KFR-7")).toBe(true);
+    expect(showOverLanOffer(sw(1, 0), used, "OE1KFR-7")).toBe(true);
+  });
+  it("shows it for a node not used over the LAN, never without AppLink support", () => {
+    expect(showOverLanOffer(sw(1, 1), [], "OE1KFR-7")).toBe(true);
+    expect(showOverLanOffer(overLanPlan({ IP: "10.0.0.32" }), [], "OE1KFR-7")).toBe(false);
   });
 });
