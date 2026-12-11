@@ -45,6 +45,7 @@ import WxDataStore from '../store/WxData';
 import SensorSettingsS1Store from '../store/SensorSettingsS1';
 import WifiSettingsStore2 from '../store/WiFiSettings2';
 import { hasWifi, wifiTxPowerCmd, wifiTxPowerOption, WIFI_TXPOWER_OPTIONS } from '../utils/WifiTxPower';
+import { isNrf52 } from '../store/HwTable';
 import NodeSettingsStoreS1 from '../store/NodeSettingsStoreS1';
 import GpsDataStore from '../store/GpsData';
 
@@ -1141,17 +1142,22 @@ const Tab2: React.FC = () => {
         if (nodeSettings.WS) {
           cmd_ = "--webserver off";
         } else {
-          // check if wifi ssid is longer than 0 and not none
-          if(nodeInfo_s.HWID !== 9){ // ESP32 only check
-            if (config_s.wifi_ssid.length > 0 && config_s.wifi_ssid !== "none") {
-              cmd_ = "--webserver on";
-            } else {
-              setAlHeader("Wifi Settings not set!");
-              setAlMsg("Please set a valid Wifi SSID and PW!");
-              setShAlertCard(true);
-            }
-          } else {
+          if (nodeInfo_s.HWID === 9) {
+            // RAK4631: Ethernet (DHCP or fixed IP) only starts at boot with gateway or webserver on,
+            // so there is no IP to check before the first switch on. The firmware needs no SSID here.
             cmd_ = "--webserver on";
+          } else if (isNrf52(nodeInfo_s.HWID)) {
+            // T-ECHO, HELTEC T114, FakeTec V4: built without Ethernet and WiFi
+            setAlHeader("Webserver not supported!");
+            setAlMsg("This board has no WiFi or Ethernet, so it cannot run the webserver.");
+            setShAlertCard(true);
+          } else if (config_s.wifi_ssid.length > 0 && config_s.wifi_ssid !== "none") {
+            // ESP32: needs a WiFi SSID
+            cmd_ = "--webserver on";
+          } else {
+            setAlHeader("Wifi Settings not set!");
+            setAlMsg("Please set a valid Wifi SSID and PW!");
+            setShAlertCard(true);
           }
         }
         break;
@@ -1213,7 +1219,7 @@ const Tab2: React.FC = () => {
 
       // change into safeboot OTA mode
       case "otaupdate": {
-        if(nodeInfo_s.HWID !== 9 && nodeInfo_s.HWID !== 7 && nodeInfo_s.HWID !== 54){ // ESP32 only check
+        if(!isNrf52(nodeInfo_s.HWID)){ // ESP32 only check
           cmd_ = "--ota-update";
           // the OTA firmware has no BLE and the flashing takes long: no auto reconnect after the link drops
           AutoReconnectManager.getInstance().expectDisconnect();

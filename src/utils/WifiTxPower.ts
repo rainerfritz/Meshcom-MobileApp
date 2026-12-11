@@ -1,3 +1,4 @@
+import { isNrf52 } from "../store/HwTable";
 // WiFi TX power of the node (S2 register TXPOW, command --wifitxpower), ESP32 boards only.
 
 // The node takes whole dBm from 2 to 20. The ESP32 radio only has the steps below, a value in between
@@ -16,9 +17,8 @@ export const WIFI_TXPOWER_OPTIONS: { dbm: number, label: string }[] = [
   { dbm: 20, label: "20 dBm" },
 ];
 
-// RAK4631, T-ECHO and Heltec T114 are nrf52 boards without WiFi
-const NO_WIFI_HWIDS = [7, 9, 54];
-export const hasWifi = (hwid: number): boolean => !NO_WIFI_HWIDS.includes(hwid);
+// the nrf52 boards (RAK4631, T-ECHO, Heltec T114, FakeTec V4) have no WiFi
+export const hasWifi = (hwid: number): boolean => !isNrf52(hwid);
 
 // Menu entry for the TXPOW of the node. Undefined if the value is outside of 2..20 dBm: a node which
 // was never set reports the firmware default 60.

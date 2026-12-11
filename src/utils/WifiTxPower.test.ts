@@ -25,7 +25,7 @@ describe("WifiTxPower", () => {
   });
 
   it("knows the boards without WiFi", () => {
-    expect([7, 9, 54].map(hasWifi)).toEqual([false, false, false]);
+    expect([7, 9, 54, 62].map(hasWifi)).toEqual([false, false, false, false]);
     expect(hasWifi(43)).toBe(true);
   });
 
