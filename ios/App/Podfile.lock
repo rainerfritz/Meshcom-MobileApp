@@ -1,5 +1,5 @@
 PODS:
-  - Capacitor (8.6.3):
+  - Capacitor (8.7.1):
     - CapacitorCordova
   - CapacitorApp (8.1.1):
     - Capacitor
@@ -11,7 +11,7 @@ PODS:
     - Capacitor
     - SQLCipher
     - ZIPFoundation
-  - CapacitorCordova (8.6.3)
+  - CapacitorCordova (8.7.1)
   - CapacitorDevice (8.0.3):
     - Capacitor
   - CapacitorGeolocation (8.2.2):
@@ -90,12 +90,12 @@ EXTERNAL SOURCES:
     :path: "../../node_modules/capacitor-zeroconf"
 
 SPEC CHECKSUMS:
-  Capacitor: 25815a259c80262559f9948d4e0f9513e242cea2
+  Capacitor: 940dbaa610c82a8fbb8124e2df3b8d96bb83895d
   CapacitorApp: 305bd13c44f6f9d164e2ee66a4faa956ed8c0e06
   CapacitorClipboard: c75fdaa6e622111119f35e7914ecfc67b05efecb
   CapacitorCommunityBluetoothLe: f9c76baa5338d206b7418c48d945d93d47800af3
   CapacitorCommunitySqlite: 785553c54e52da62d058238d4571db5692c022c4
-  CapacitorCordova: f626648e769cb79faff38be441cc1b658665985a
+  CapacitorCordova: f92923f1220293d3ea658126657856f5b7c84ba2
   CapacitorDevice: 708e742b60a61572cd593e44c809592e8f31da14
   CapacitorGeolocation: 327f18983c8f8a55e191fcf7dee80b9294f1ab78
   CapacitorHaptics: 296f771ecd89c7a1bd92a7b6826a7d268e2e70f5
