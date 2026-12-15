@@ -65,6 +65,8 @@ import TimeSyncManager from '../utils/TimeSyncService';
 import AutoReconnectManager, { ReconnectProbe, advertHits, trimAdvertTimes } from '../utils/AutoReconnectManager';
 import ReconnectStore from '../store/ReconnectStore';
 import { markConnected } from '../utils/ReconnectPersist';
+import PinPromptStore from '../store/PinPromptStore';
+import { isPinRejectDrop, pinRejectText } from '../utils/PinReject';
 import { APP_SETTING_AUTO_RECONNECT, APP_SETTING_LAST_DEVICE } from '../utils/AppSettingKeys';
 
 
@@ -244,6 +246,13 @@ const Tab1: React.FC = () => {
   const pinModalDevice = useRef<ScanRes | null>(null);
   const [pinModalCurrentPin, setPinModalCurrentPin] = useState<string>("");
   const [pinInputVal, setPinInputVal] = useState<string>("");
+  // why the PIN dialog was opened by the app (the node did not accept the PIN), null: opened by the user
+  const [pinModalReason, setPinModalReason] = useState<string | null>(null);
+  // PIN reject detection (utils/PinReject): when the hello went out on this link and whether the node sent anything since
+  const helloAt = useRef<number | null>(null);
+  const rxSinceHello = useRef<boolean>(false);
+  // name of the node of the current BLE link, for the PIN dialog (its scan entry is removed at the connect)
+  const connDevName = useRef<string>("");
 
 
 
@@ -783,6 +792,8 @@ const Tab1: React.FC = () => {
   const savePinModal = async () => {
     const dev = pinModalDevice.current;
     if (!dev) return;
+    // taken now: closing the dialog below ends the prompt
+    const prompted = PinPromptStore.getRawState().deviceId === dev.dev_id_;
     const pin = pinInputVal.trim();
     if (!/^\d{6}$/.test(pin)) {
       setAlHeader("Invalid PIN");
@@ -802,6 +813,14 @@ const Tab1: React.FC = () => {
     setPinInputVal("");
     setShPinModal(false);
     LogS.log(0, "PIN saved for " + dev.devName);
+    // the app asked for this PIN after the node dropped the link: connect again with it
+    if (prompted) {
+      PinPromptStore.update(s => { s.deviceId = null; });
+      setPinModalReason(null);
+      LogS.log(0, "Connecting again with the new PIN: " + dev.devName);
+      await handleBtn(dev.dev_id_);
+      return;
+    }
     // if currently connected to this device, also send the command to the node
     if (connFlag && devID_s === dev.dev_id_) {
       sendTxtCmdNode("--btcode " + pin);
@@ -820,6 +839,26 @@ const Tab1: React.FC = () => {
     setShPinModal(false);
     LogS.log(0, "PIN cleared for " + dev.devName);
   };
+
+  // the PIN dialog closes: a PIN prompt of the app is over (saved or not)
+  const closePinModal = () => {
+    setShPinModal(false);
+    setPinModalReason(null);
+    if (PinPromptStore.getRawState().deviceId !== null) {
+      PinPromptStore.update(s => { s.deviceId = null; });
+    }
+  };
+
+  // the node did not accept the PIN (see onDisconnect): open the PIN dialog on the Connect page once the app is active
+  const pinPromptDevice = PinPromptStore.useState(s => s.deviceId);
+  useEffect(() => {
+    if (pinPromptDevice === null || !isAppActive) return;
+    const st = PinPromptStore.getRawState();
+    if (location.pathname !== "/connect") navigate("/connect");
+    openPinModal({ devName: st.devName, rssi_: "", dev_id_: pinPromptDevice }).then(() => {
+      setPinModalReason(pinRejectText(st.pinStored));
+    });
+  }, [pinPromptDevice, isAppActive]);
 
 
   
@@ -948,6 +987,7 @@ const Tab1: React.FC = () => {
   // Returns true if the node is connected and the setup is done
   // One frame from the node, whatever link it came over: parse it, store messages and positions, update MHeard
   const onNodeFrame = (value: DataView) => {
+    rxSinceHello.current = true;
     parseMsg(value).then(async (res) => {
       if (res !== undefined && 'msgTXT' in res) {
         // escape all quotation marks
@@ -1196,6 +1236,8 @@ const Tab1: React.FC = () => {
 
         // the node does not advertise while connected: forget what the scan heard before, so a reconnect after a drop
         // has to hear it again (the scan entries live longer than the connect takes)
+        connDevName.current = scan_map.current.get(devID)?.res.devName
+          ?? ble_scan_devices.current.find((d) => d.dev_id_ === devID)?.devName ?? devID;
         scan_map.current.delete(devID);
         const lastDevChanged = ReconnectStore.getRawState().lastDeviceId !== devID;
         ReconnectStore.update(s => {
@@ -1215,6 +1257,8 @@ const Tab1: React.FC = () => {
 
         const hello_view = await buildHello(devID);
         startConfigSyncWatch(devID);
+        helloAt.current = Date.now();
+        rxSinceHello.current = false;
         try{
           await sendDV(hello_view, devID);
           phase = "done";
@@ -1703,6 +1747,27 @@ const Tab1: React.FC = () => {
 
     stopLinkServices();
 
+    // the node dropped the link right after the hello and sent nothing: most likely it did not accept the BLE PIN.
+    // A reconnect cannot fix that, the PIN dialog is opened instead (see the PinPromptStore effect)
+    const helloAgo = helloAt.current !== null ? Date.now() - helloAt.current : null;
+    const pinReject = wasConnected.current && !manual_ble_disco.current
+      && isPinRejectDrop(helloAt.current, rxSinceHello.current, Date.now());
+    helloAt.current = null;
+    if (pinReject) {
+      const pin = await DatabaseService.getBlePin(deviceId);
+      const pinStored = pin !== null && pin !== "000000";
+      LogS.log(1, "[BLE] node closed the link " + helloAgo + " ms after the hello without sending data, PIN suspected (PIN stored: "
+        + (pinStored ? "yes" : "no") + "), no reconnect");
+      PinPromptStore.update(s => {
+        s.deviceId = deviceId;
+        s.devName = connDevName.current || deviceId;
+        s.pinStored = pinStored;
+      });
+      wasConnected.current = false;
+      // nothing to reconnect after a cold start either
+      await markConnected(false);
+    }
+
     // Auto reconnect: a connection we had fully set up was lost without user action. The cycle is started BEFORE
     // ble_connected flips below, so BleDiscoAlert sees it running and stays quiet while it searches for the node.
     // Failed connects (wasConnected false) and manual disconnects never start one.
@@ -2157,7 +2222,7 @@ const Tab1: React.FC = () => {
         </IonContent>
 
         {/* PIN Management Modal */}
-        <IonModal isOpen={shPinModal} onDidDismiss={() => setShPinModal(false)}>
+        <IonModal isOpen={shPinModal} onDidDismiss={closePinModal}>
           <IonHeader>
             <IonToolbar className="mc-toolbar">
               <IonTitle>{pinModalDevice.current?.devName}</IonTitle>
@@ -2168,6 +2233,9 @@ const Tab1: React.FC = () => {
           </IonHeader>
           <IonContent className="ion-padding mc-page">
             <div className="mc-stack"><div className="mc-card">
+            {pinModalReason && (
+              <IonText color="warning"><p>{pinModalReason}</p></IonText>
+            )}
             {pinModalCurrentPin ? (
               <IonText color="medium"><p>Current PIN: <strong>{pinModalCurrentPin}</strong></p></IonText>
             ) : (

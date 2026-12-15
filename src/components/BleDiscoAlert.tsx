@@ -8,6 +8,7 @@ import AppActiveState from '../store/AppActive';
 import ReconnectStore from '../store/ReconnectStore';
 import { reconnectResultText } from '../utils/ReconnectText';
 import LanLinkStore from '../store/LanLinkStore';
+import PinPromptStore from '../store/PinPromptStore';
 import { lanEndText } from '../transport/applink/LanText';
 
 // Single, app-wide BLE-disconnect alert. Mounted once at the app root (see App.tsx) so it
@@ -34,9 +35,11 @@ const BleDiscoAlert: React.FC = () => {
   // automatic: an unexpected (non-manual) BLE disconnect
   useEffect(() => {
     if (!ble_connected) {
-      // no alert while a reconnect cycle searches for the node. It shows up when the cycle ends without connection
+      // no alert while a reconnect cycle searches for the node. It shows up when the cycle ends without connection.
+      // None either when the node did not accept the BLE PIN: the Connect page asks for the PIN instead
       if (wasConnected.current && !BLEconnStore.getRawState().manual_disconnect
-        && ReconnectStore.getRawState().state === 'idle' && !LanLinkStore.getRawState().reconnecting) {
+        && ReconnectStore.getRawState().state === 'idle' && !LanLinkStore.getRawState().reconnecting
+        && PinPromptStore.getRawState().deviceId === null) {
         setShDiscoCard(true);
       }
     } else {
