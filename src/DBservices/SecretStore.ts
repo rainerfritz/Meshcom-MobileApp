@@ -7,6 +7,7 @@
 import { Capacitor } from "@capacitor/core";
 import { SQLiteConnection, SQLiteDBConnection } from "@capacitor-community/sqlite";
 import LogS from "../utils/LogService";
+import { withConnLock } from "./ConnLock";
 
 export type SecretKind = "lan" | "pin";
 
@@ -75,13 +76,27 @@ class SecretStore {
     return SecretStore.ok;
   }
 
-  // the connection of the secrets database; made again when the plugin dropped it (consistency check)
-  private static async openDb(): Promise<SQLiteDBConnection> {
-    const conn = SecretStore.conn!;
-    const has = (await conn.isConnection(SECRETS_DB, false)).result;
-    const db = has ? await conn.retrieveConnection(SECRETS_DB, false) : await SecretStore.createDb(conn);
-    if (!(await db.isDBOpen()).result) await db.open();
-    return db;
+  // the connection of the secrets database; made again when the plugin dropped it (consistency check).
+  // Under the connection lock, so a consistency check of the main database cannot run while it is being made.
+  private static openDb(): Promise<SQLiteDBConnection> {
+    return withConnLock(async () => {
+      const conn = SecretStore.conn!;
+      if ((await conn.isConnection(SECRETS_DB, false)).result) {
+        const db = await conn.retrieveConnection(SECRETS_DB, false);
+        try {
+          if (!(await db.isDBOpen()).result) await db.open();
+          return db;
+        } catch (e) {
+          // the JS side still lists it but the native side dropped it: createConnection makes it again and
+          // replaces the stale JS entry
+          if (!String(e).includes("No available connection")) throw e;
+          LogS.log(0, "[SECRETS] the plugin dropped the connection, it is made again");
+        }
+      }
+      const db = await SecretStore.createDb(conn);
+      if (!(await db.isDBOpen()).result) await db.open();
+      return db;
+    });
   }
 
   // isConnection only knows the JS side. After a reload of the WebView (iOS ends the web process in the background)

@@ -13,6 +13,7 @@ import LogS from "../utils/LogService";
 import ConfigObject from "../utils/ConfigObject";
 import { PN_CORE_MASK, PN_DEDUP_WINDOW_MS, pnCore } from "../utils/PnRetry";
 import SecretStore, { migrateSecrets } from "./SecretStore";
+import { withConnLock } from "./ConnLock";
 
 // a single text filter entry: matches a message's text either exactly or as a substring
 export interface TextFilter {
@@ -582,23 +583,30 @@ class DatabaseService {
         }
         // the secrets database is set up first: making its key closes all connections of the plugin
         await SecretStore.setup(DatabaseService.connection);
+        const connection = DatabaseService.connection;
+        await withConnLock(() => DatabaseService.connectMainDb(connection));
+    }
+
+    // connection of the main database, under the connection lock: the consistency check below must not run while
+    // the secrets database is making its connection (see ConnLock)
+    private static async connectMainDb(connection: SQLiteConnection) {
         // check if we have connection
-        const retCC = (await DatabaseService.connection.checkConnectionsConsistency()).result;
-        const conn = (await DatabaseService.connection.isConnection(DatabaseService.dbName, false)).result;
+        const retCC = (await connection.checkConnectionsConsistency()).result;
+        const conn = (await connection.isConnection(DatabaseService.dbName, false)).result;
         if (conn && retCC) {
             LogS.log(0, 'DB - getting SQLite Connection:' + conn);
-            DatabaseService.db = await DatabaseService.connection.retrieveConnection(DatabaseService.dbName, false);
+            DatabaseService.db = await connection.retrieveConnection(DatabaseService.dbName, false);
         } else {
             LogS.log(0, 'DB - Database connection not open');
             // create a new connection
             try {
                 LogS.log(0, 'DB - Creating new connection');
-                DatabaseService.db = await DatabaseService.connection.createConnection(DatabaseService.dbName, false, 'no-encryption', 1, false);
+                DatabaseService.db = await connection.createConnection(DatabaseService.dbName, false, 'no-encryption', 1, false);
             } catch (error) {
                 // two callers at startup can race here: the other one made the connection, reuse it
-                if ((await DatabaseService.connection.isConnection(DatabaseService.dbName, false)).result) {
+                if ((await connection.isConnection(DatabaseService.dbName, false)).result) {
                     LogS.log(0, 'DB - connection made by a parallel call, reusing it');
-                    DatabaseService.db = await DatabaseService.connection.retrieveConnection(DatabaseService.dbName, false);
+                    DatabaseService.db = await connection.retrieveConnection(DatabaseService.dbName, false);
                 } else {
                     LogS.log(1, 'Error creating new connection:' + error);
                     DatabaseService.isInit = false;
@@ -642,13 +650,17 @@ class DatabaseService {
     static async closeConnection() {
         if (DatabaseService.db) {
             LogS.log(0, 'DB Closing database');
-            try {
-                await DatabaseService.db.close();
-                await DatabaseService.connection?.closeConnection(this.dbName, false);
-                DatabaseService.isInit = false;
-            } catch (error) {
-                LogS.log(1, 'Error closing database:' + error);
-            }
+            const db = DatabaseService.db;
+            // under the connection lock: closing must not overlap a connection being made (see ConnLock)
+            await withConnLock(async () => {
+                try {
+                    await db.close();
+                    await DatabaseService.connection?.closeConnection(DatabaseService.dbName, false);
+                    DatabaseService.isInit = false;
+                } catch (error) {
+                    LogS.log(1, 'Error closing database:' + error);
+                }
+            });
         }
     }
 
