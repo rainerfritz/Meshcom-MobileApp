@@ -458,6 +458,7 @@ const Tab3: React.FC = () => {
     let nativeTa: HTMLTextAreaElement | null = null;
     let observer: ResizeObserver | null = null;
     let lastWidth = 0;
+    let rafId = 0;
 
     const resize = () => {
       if (!nativeTa) return;
@@ -475,10 +476,17 @@ const Tab3: React.FC = () => {
     ionTa.getInputElement().then(el => {
       nativeTa = el;
       events.forEach(e => el.addEventListener(e, resize));
-      // the width changes with the orientation or the keyboard: the number of lines with it
+      // the width changes with the orientation or the keyboard: the number of lines with it.
+      // resize() sets the height of the observed element, so it runs in the next frame: inside the
+      // callback it would trigger "ResizeObserver loop completed with undelivered notifications"
+      // (on iOS Capacitor logs that as STARTUP JS ERROR)
       observer = new ResizeObserver(entries => {
         const w = entries[0].contentRect.width;
-        if (w !== lastWidth) { lastWidth = w; resize(); }
+        if (w !== lastWidth) {
+          lastWidth = w;
+          cancelAnimationFrame(rafId);
+          rafId = requestAnimationFrame(resize);
+        }
       });
       observer.observe(el);
       resize();
@@ -487,6 +495,7 @@ const Tab3: React.FC = () => {
     return () => {
       if (nativeTa) events.forEach(e => nativeTa!.removeEventListener(e, resize));
       observer?.disconnect();
+      cancelAnimationFrame(rafId);
       resizeMsgInputRef.current = () => {};
     };
   }, [activeChatFilter]);
