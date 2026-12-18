@@ -13,7 +13,7 @@ import { AlStatus } from "../transport/applink/AppLinkStatus";
     SUB: string
  */
 
-const defaultWifiSettings:WifiSettings = {
+export const defaultWifiSettings:WifiSettings = {
     TYP: "SW",
     SSID: "",
     IP: "0.0.0.0",

@@ -10,7 +10,7 @@ import {AprsSettings} from "../utils/AppInterfaces";
     NAME: string
  */
 
-const defaultAprsSettings:AprsSettings = {
+export const defaultAprsSettings:AprsSettings = {
     TYP: "SA",
     ATXT: "",
     SYMID: "",

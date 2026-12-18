@@ -66,6 +66,7 @@ import LanLinkStore from './store/LanLinkStore';
 import { APP_SETTING_AUTO_RECONNECT, APP_SETTING_LAST_DEVICE, APP_SETTING_WAS_CONNECTED } from './utils/AppSettingKeys';
 import { coldStartDue } from './utils/AutoReconnectManager';
 import LogS from './utils/LogService';
+import PageErrorBoundary from './components/PageErrorBoundary';
 import { initForegroundService } from './utils/ForegroundServiceManager';
 
 
@@ -154,12 +155,12 @@ const Appl: React.FC = () => {
       <ReconnectBanner />
       <IonTabs>
         <IonRouterOutlet swipeGesture={Capacitor.getPlatform() === 'ios' && !inChatView}>
-          <Route path="/connect" element={<Tab1 />} />
-          <Route path="/settings" element={<Tab2 />} />
-          <Route path="/chat" element={<Tab3 />} />
-          <Route path="/map" element={<Map />} />
-          <Route path="/mheard" element={<Mheard />} />
-          <Route path="/info" element={<Info />} />
+          <Route path="/connect" element={<PageErrorBoundary name="Connect"><Tab1 /></PageErrorBoundary>} />
+          <Route path="/settings" element={<PageErrorBoundary name="Settings"><Tab2 /></PageErrorBoundary>} />
+          <Route path="/chat" element={<PageErrorBoundary name="Chat"><Tab3 /></PageErrorBoundary>} />
+          <Route path="/map" element={<PageErrorBoundary name="Map"><Map /></PageErrorBoundary>} />
+          <Route path="/mheard" element={<PageErrorBoundary name="MHeard"><Mheard /></PageErrorBoundary>} />
+          <Route path="/info" element={<PageErrorBoundary name="Info"><Info /></PageErrorBoundary>} />
           <Route path="/" element={<Navigate to="/connect" replace />} />
         </IonRouterOutlet>
         <IonTabBar slot="bottom">

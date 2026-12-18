@@ -4,7 +4,7 @@ import {Store} from "pullstate";
 
 import {InfoData} from "../utils/AppInterfaces";
 
-const defaultInfoData:InfoData = {
+export const defaultInfoData:InfoData = {
     TYP: "I",
     FWVER: "0.0.0",
     CALL: "XX",

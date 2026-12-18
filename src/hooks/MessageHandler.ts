@@ -38,6 +38,7 @@ import { isForeignDm } from "../utils/MsgFilter";
 import { stripPnSuffix } from "../utils/PnRetry";
 import GpsDataStore from '../store/GpsData';
 import { mapMheard } from '../utils/MheardMap';
+import { normalizeNodeJson } from '../utils/NodeJson';
 import WxDataStore from '../store/WxData';
 //import AprsCmtStore from '../store/AprsCmtStore';
 import ScanI2CStore from '../store/ScanI2CStore';
@@ -814,13 +815,26 @@ export function useMSG() {
                         /**{"TYP":"SE","BME":false,"BMP":false,"680":true,"811":false,"LPS33":false,"OW":false,"OWPIN":4} */
                         
                         // There should always be a field "TYP" which gives us the type of the json data
-                        const json_data = JSON.parse(json_str);
-
-                        // check if one of the fields is undefined or null.
-                        if(!checkJSON(json_data)){
-                            console.log("ERROR: JSON Data incomplete!");
-                            break;
+                        let json_raw: unknown;
+                        try {
+                            json_raw = JSON.parse(json_str);
+                        } catch (e) {
+                            LogS.log(1, "ERROR: JSON parse failed: " + e + " - " + json_str);
+                            return;
                         }
+                        if (json_raw === null || typeof json_raw !== "object" || Array.isArray(json_raw)) {
+                            LogS.log(1, "ERROR: JSON is not an object: " + json_str);
+                            return;
+                        }
+
+                        // fields the firmware left out (or sent with a wrong type) get the store default,
+                        // so no page reads undefined (e.g. a missing QNH crashed the Info page)
+                        const normalized = normalizeNodeJson(json_raw as Record<string, unknown>);
+                        if (normalized.fixed.length > 0) {
+                            LogS.log(1, "JSON " + String(normalized.data.TYP) + " incomplete, defaults used for: " + normalized.fixed.join(", "));
+                        }
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                        const json_data: any = normalized.data;
 
                         const json_type = json_data.TYP;
                         console.log("Json Type: " + json_type);
@@ -836,7 +850,7 @@ export function useMSG() {
                             case "G": {
 
                                 LogS.log(0, "GPS Data received!");
-                                const gps_data: GpsData = JSON.parse(json_str);
+                                const gps_data: GpsData = json_data;
 
                                 // PRINT ALL GPS DATA
                                 const lat = gps_data.LAT;
@@ -926,7 +940,7 @@ export function useMSG() {
                             case "W": {
 
                                 LogS.log(0, "WX Data received!");
-                                const wx_data: WxData = JSON.parse(json_str);
+                                const wx_data: WxData = json_data;
 
                                 const temp = wx_data.TEMP;
                                 console.log("Temp: " + temp);
@@ -967,7 +981,7 @@ export function useMSG() {
                             case "I": {
 
                                 LogS.log(0, "NodeInfo Data received!");
-                                const info_data: InfoData = JSON.parse(json_str);
+                                const info_data: InfoData = json_data;
 
                                 // update infodata in ConfigObject
                                 // needed for connect Page
@@ -1411,21 +1425,6 @@ export function useMSG() {
         const str_dec = new TextDecoder();
         const dec_txt_msg = str_dec.decode(textbuff);
         return dec_txt_msg;
-    }
-
-    // check the fields of the jsons if they are undefined. Returns true if all fields are defined
-    const checkJSON = (json: any): boolean => {
-
-        const keys = Object.keys(json) as Array<keyof typeof json>;
-
-        keys.forEach((key) => {
-            if (json[key] === undefined || json[key] === null) {
-                console.log("ERROR: JSON Key: " + String(key) + " is undefined!");
-                return false;
-            }
-            console.log("Key: " + String(key) + "-> " + json[key]);
-        });
-        return true;
     }
 
     // calculate the distance between two nodes if the node does not provide the distance

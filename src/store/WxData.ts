@@ -22,7 +22,7 @@ export interface WxData {
 
 */
 
-const defaultWxData:WxData = {
+export const defaultWxData:WxData = {
     TYP: "W",
     TEMP: 0,
     TOFFI: 0,

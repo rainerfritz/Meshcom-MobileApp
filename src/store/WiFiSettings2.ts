@@ -14,7 +14,7 @@ import {WifiSettings2} from "../utils/AppInterfaces";
     TXPOW: number
  */
 
-const defaultWifiSettings:WifiSettings2 = {
+export const defaultWifiSettings2:WifiSettings2 = {
     TYP: "SW2",
     OWNIP: "0.0.0.0",
     OWNGW: "0.0.0.0",
@@ -27,7 +27,7 @@ const defaultWifiSettings:WifiSettings2 = {
 }
 
 const WifiSettingsStore2 = new Store({
-    wifiSettings2: defaultWifiSettings
+    wifiSettings2: defaultWifiSettings2
 });
 
 export default WifiSettingsStore2

@@ -25,7 +25,7 @@ import {NodeSettings} from "../utils/AppInterfaces";
  */
 
 // NOPMOTHER, BLED and CHGLED are left out on purpose: they stay missing until the node sends them
-const defaultNodeSettings:NodeSettings = {
+export const defaultNodeSettings:NodeSettings = {
     TYP: "SN",
     GW: false,
     WS: false,

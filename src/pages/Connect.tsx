@@ -1012,6 +1012,9 @@ const Tab1: React.FC = () => {
         MheardStaticStore.setMhArr(res);
       }
 
+    }).catch((e) => {
+      // one bad frame must not end up as an unhandled rejection, the next frames go on as usual
+      LogS.log(1, "Connect - error handling node frame: " + e);
     });
   };
 

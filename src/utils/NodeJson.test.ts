@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { normalizeNodeJson } from "./NodeJson";
+
+describe("normalizeNodeJson", () => {
+  it("fills a missing QNH in the WX json with the default", () => {
+    const { data, fixed } = normalizeNodeJson({ TYP: "W", TEMP: 21.5, TOUT: 19.9, HUM: 52.6, PRES: 1007.2, ALT: 49, GAS: 41.3, CO2: 0 });
+    expect(data.QNH).toBe(0);
+    expect(data.TEMP).toBe(21.5);
+    expect(data.VBUS).toBe(0);
+    expect(fixed).toContain("QNH missing");
+  });
+
+  it("replaces null and unusable values, converts numeric strings", () => {
+    const { data, fixed } = normalizeNodeJson({ TYP: "G", LAT: null, LON: "16.3167", ALT: "abc", SFIX: 1, DATE: 5 });
+    expect(data.LAT).toBe(0);
+    expect(data.LON).toBe(16.3167);
+    expect(data.ALT).toBe(0);
+    expect(data.SFIX).toBe(true);
+    expect(data.DATE).toBe("5");
+    expect(fixed).toEqual(expect.arrayContaining(["LAT=null", 'ALT="abc"']));
+  });
+
+  it("keeps the numeric node ID as a string and the GCB defaults", () => {
+    const { data } = normalizeNodeJson({ TYP: "I", FWVER: "C 4.35 a", CALL: "OE1KFR-2", ID: 3215539008, BATV: 3.9 });
+    expect(data.ID).toBe("3215539008");
+    expect(data.GCB0).toBe(0);
+    expect(data.BATV).toBe(3.9);
+  });
+
+  it("keeps fields the app does not know", () => {
+    const { data, fixed } = normalizeNodeJson({ TYP: "IS2", CHG: "charging", CHGMA: 312, NEW: "x" });
+    expect(data).toEqual({ TYP: "IS2", CHG: "charging", CHGMA: 312, NEW: "x" });
+    expect(fixed).toEqual([]);
+  });
+
+  it("fills ATXT and NAME of the APRS settings", () => {
+    const { data } = normalizeNodeJson({ TYP: "SA", SYMID: "/", SYMCD: "#" });
+    expect(data.ATXT).toBe("");
+    expect(data.NAME).toBe("");
+  });
+
+  it("fills UTCOF and MQRG of the node settings", () => {
+    const { data } = normalizeNodeJson({ TYP: "SN", GW: false });
+    expect(data.UTCOF).toBe(0);
+    expect(data.MQRG).toBe(0);
+    expect(data.DISP).toBe(true);
+  });
+
+  it("leaves types without defaults untouched", () => {
+    const mh = { TYP: "MH", CALL: "OE1KFR-2" };
+    expect(normalizeNodeJson(mh).data).toBe(mh);
+    expect(normalizeNodeJson({ TYP: "AL", ON: 1 }).fixed).toEqual([]);
+  });
+});

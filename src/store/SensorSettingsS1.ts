@@ -14,7 +14,7 @@ import {SensorSettingsS1} from "../utils/AppInterfaces";
         sensdoc1["226F"] = ina226_found;
 }*/
 
-const defaultSensorSettings:SensorSettingsS1 = {
+export const defaultSensorSettingsS1:SensorSettingsS1 = {
     TYP: "",
     INA226: false,
     SHUNT: 0,
@@ -27,7 +27,7 @@ const defaultSensorSettings:SensorSettingsS1 = {
 }
 
 const SensorSettingsS1Store = new Store({
-    sensorSettingsS1: defaultSensorSettings
+    sensorSettingsS1: defaultSensorSettingsS1
 })
 
 export default SensorSettingsS1Store

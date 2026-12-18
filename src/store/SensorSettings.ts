@@ -26,7 +26,7 @@ import {SensorSettings} from "../utils/AppInterfaces";
     INAF: boolean
 }*/
 
-const defaultSensorSettings:SensorSettings = {
+export const defaultSensorSettings:SensorSettings = {
     TYP: "",
     BME: false,
     BMP: false,

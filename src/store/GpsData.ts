@@ -21,7 +21,7 @@ export interface GpsData {
 }
 */
 
-const defaultGpsData:GpsData = {
+export const defaultGpsData:GpsData = {
     TYP: "G",
     LAT: 0,
     LON: 0,
