@@ -49,11 +49,6 @@ export interface ParsedPosition {
 const POSITION_HEAD_RE =
   /^(\d{2})(\d{2}\.\d{2})([NS])([/\\0-9A-Z])(\d{3})(\d{2}\.\d{2})([EW])(.?)([\s\S]*)$/;
 
-/** One match's captured value and where it starts in the tail string. */
-interface KeyHit {
-  value: string;
-  start: number;
-}
 
 /**
  * Runs a global, capturing key regex over the tail and returns the LAST

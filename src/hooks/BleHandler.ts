@@ -1,6 +1,6 @@
 import { numbersToDataView } from "@capacitor-community/bluetooth-le";
 import {useMSG} from './MessageHandler';
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import ConfigObject from "../utils/ConfigObject";
 import LogS from '../utils/LogService';
 import { buildTxtFrame } from '../utils/BleTextFrame';

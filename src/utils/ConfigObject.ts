@@ -1,5 +1,4 @@
 import { InfoData } from "./AppInterfaces";
-import ConfigStore from "../store/ConfStore";
 import { GpsData } from "./AppInterfaces";
 
 class ConfClass{

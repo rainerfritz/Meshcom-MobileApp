@@ -22,6 +22,14 @@ export interface TextFilter {
     matchType: 'exact' | 'contains';
 }
 
+// columns of a ChatSettings row as read back by the queries below
+interface ChatSettingsRow {
+    channel: string;
+    audioEnabled?: number;
+    blockedCallsigns?: string | null;
+    textFilters?: string | null;
+}
+
 
 class DatabaseService {
 
@@ -1030,7 +1038,7 @@ class DatabaseService {
             try {
                 const res = await DatabaseService.db.query('SELECT * FROM ChatSettings;');
                 if (res.values) {
-                    res.values.forEach((row: any) => {
+                    res.values.forEach((row: ChatSettingsRow) => {
                         audioFlags[row.channel] = row.audioEnabled === 1;
                         blockedCallsigns[row.channel] = row.blockedCallsigns ? row.blockedCallsigns.split(',').filter((c: string) => c.length > 0) : [];
                         textFilters[row.channel] = DatabaseService.parseTextFilters(row.textFilters);
@@ -1067,7 +1075,7 @@ class DatabaseService {
             try {
                 const res = await DatabaseService.db.query('SELECT channel, blockedCallsigns FROM ChatSettings;');
                 if (res.values) {
-                    res.values.forEach((row: any) => {
+                    res.values.forEach((row: ChatSettingsRow) => {
                         DatabaseService.blockedCache[row.channel] = row.blockedCallsigns ? row.blockedCallsigns.split(',').filter((c: string) => c.length > 0) : [];
                     });
                 }
@@ -1159,7 +1167,7 @@ class DatabaseService {
             try {
                 const res = await DatabaseService.db.query('SELECT channel, textFilters FROM ChatSettings;');
                 if (res.values) {
-                    res.values.forEach((row: any) => {
+                    res.values.forEach((row: ChatSettingsRow) => {
                         DatabaseService.textFilterCache[row.channel] = DatabaseService.parseTextFilters(row.textFilters);
                     });
                 }

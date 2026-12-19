@@ -16,7 +16,7 @@ const OLD_FW = "C 4.29 d";
 
 function setup() {
   const wd = new ConfigSyncWatchdog();
-  const sendCmd = vi.fn(async (_cmd: string) => {});
+  const sendCmd = vi.fn<(cmd: string) => Promise<void>>(async () => {});
   const resendHello = vi.fn(async () => {});
   const onFail = vi.fn();
   const onComplete = vi.fn();

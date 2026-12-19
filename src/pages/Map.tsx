@@ -1,14 +1,14 @@
-import { IonButton, IonContent, IonSearchbar, IonFab, IonFabButton, IonFabList, IonHeader, IonIcon, IonPage, IonTitle, IonToolbar, useIonViewDidEnter, useIonViewWillEnter, IonList, IonItem, IonInfiniteScroll, IonInfiniteScrollContent, IonText, useIonViewWillLeave } from '@ionic/react';
+import { IonContent, IonSearchbar, IonFab, IonFabButton, IonFabList, IonHeader, IonIcon, IonPage, IonTitle, IonToolbar, useIonViewDidEnter, IonList, IonItem, IonText, useIonViewWillLeave } from '@ionic/react';
 
 import './Map.css';
 import { useEffect, useRef, useState } from 'react';
-import { Map, Marker, Overlay, ZoomControl, GeoJson, GeoJsonFeature } from "pigeon-maps";
+import { Map, Marker, Overlay, ZoomControl, GeoJson, Bounds } from "pigeon-maps";
 import { osm } from 'pigeon-maps/providers';
 import { useStoreState } from 'pullstate';
 import PosiStore from '../store/PosiStore';
-import { getConfigStore, getPosiStore, getMheards, getDevID } from '../store/Selectors';
+import { getDevID } from '../store/Selectors';
 import ConfigStore from '../store/ConfStore';
-import { ConfType, PosType, MheardType } from '../utils/AppInterfaces';
+import { ConfType, PosType } from '../utils/AppInterfaces';
 import { MapOverlay } from '../components/MapOverlay';
 import {compass, chevronUpCircle, search, swapHorizontal, contract} from 'ionicons/icons';
 import MhStore from '../store/MheardStore';
@@ -17,17 +17,23 @@ import DevIDStore from '../store/DevIDstore';
 import BLEconnStore from '../store/BLEconnected';
 import {useBLE} from '../hooks/BleHandler';
 import ConfigObject from '../utils/ConfigObject';
-import { testPosis } from '../utils/TestMsgsPosis';
 
 
+
+// a line between two positions as GeoJSON feature, drawn on the map
+interface LineFeature {
+  type: "Feature";
+  geometry: { type: "LineString"; coordinates: [number, number][] };
+  properties: { prop0: string };
+}
 
 const NodeMap = () => {
 
-  const [defaultCenter, setdefaultCenter] = useState<[number, number]>([48.20579, 16.37160]);
+  const [defaultCenter] = useState<[number, number]>([48.20579, 16.37160]);
 
   const [center, setCenter] = useState<[number, number]>([48.20579, 16.37160]);
 
-  const [defZoom, setDefZoom] = useState(8);
+  const [defZoom] = useState(8);
 
   const [zoom, setZoom] = useState(8);
 
@@ -73,7 +79,7 @@ const NodeMap = () => {
 
   // svg lines from own node to heard nodes
   const [shLines, setShLines] = useState<boolean>(false);
-  const line_datas = useRef<any []>([]);
+  const line_datas = useRef<LineFeature[]>([]);
 
   // app active state
   const app_active_s:boolean = AppActiveState.useState(s => s.active);
@@ -323,7 +329,7 @@ const NodeMap = () => {
 
 
   // show overlay of marker
-  const handleShowMarkerInfo = (e:any, i:any, call:string, lat:number, lon:number, alt:number, bat:string, hw:string,
+  const handleShowMarkerInfo = (e:unknown, i:unknown, call:string, lat:number, lon:number, alt:number, bat:string, hw:string,
     pressure:number, humidity:number, temperature:number, qnh:number, timestamp:number, comment:string, name:string|undefined, temp_2:number, co2:number,
     gas_res:number, alt_press:number, neighbour_count:number, groups:string, symbol_table:string, symbol:string,
     din?:string|null, vbus?:number|null, vcurrent?:number|null) => {
@@ -350,7 +356,7 @@ const NodeMap = () => {
 
 
   // map bounds changes
-  const handleBoundsChange = ({ center, zoom, bounds, initial }: any) => {
+  const handleBoundsChange = ({ center, zoom, bounds, initial }: { center: [number, number]; zoom: number; bounds: Bounds; initial: boolean }) => {
     if(viewEntered.current === true){
       if (initial) {
         console.log('Got initial bounds: ', bounds)
@@ -455,7 +461,7 @@ const NodeMap = () => {
         if(lat_ !== 0 && lon_ !== 0){
 
           // generate GeoJson Data based on Mheards for linedrawing
-          const linedata:any = {
+          const linedata: LineFeature = {
             type: "Feature",
             geometry: { type: "LineString", coordinates: [[currConfig.lon, currConfig.lat], [lon_, lat_]] },
             properties: { prop0: "value0" },
@@ -470,7 +476,7 @@ const NodeMap = () => {
 
 
   // assemble line-data from GeoJson
-  const genGeoJsonLineData = ():any => {
+  const genGeoJsonLineData = (): { type: string; features: LineFeature[] } => {
 
     const geoJsonSample = {
       type: "FeatureCollection",
@@ -572,7 +578,7 @@ const NodeMap = () => {
             {shLines ?   
               <GeoJson
               data={genGeoJsonLineData()}
-              styleCallback={(feature:any) => {
+              styleCallback={(feature: { geometry: { type: string } }) => {
                 if (feature.geometry.type === "LineString") {
                   return { strokeWidth: "2", stroke: "red" };
                 }
