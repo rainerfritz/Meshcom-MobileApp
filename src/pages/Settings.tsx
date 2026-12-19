@@ -1,5 +1,5 @@
 
-import { IonContent, IonHeader, IonPage, IonText, IonTitle, IonToolbar, IonLabel, IonInput, IonItem, IonButton, IonToggle, IonRange, IonIcon, IonRow, IonCol, IonGrid, IonSelect, IonSelectOption, useIonViewWillEnter, IonAlert, IonProgressBar, useIonViewDidEnter } from '@ionic/react';
+import { IonContent, IonHeader, IonPage, IonText, IonTitle, IonToolbar, IonLabel, IonInput, IonItem, IonButton, IonToggle, IonRange, IonIcon, IonSelect, IonSelectOption, IonAlert, useIonViewDidEnter, InputCustomEvent, ToggleCustomEvent } from '@ionic/react';
 import { useEffect, useRef, useState } from 'react';
 import {useBLE} from '../hooks/BleHandler';
 
@@ -9,8 +9,8 @@ import { DevIDStore } from '../store';
 import { getDevID, getBLEconnStore, getConfigStore, getScanResult } from '../store/Selectors';
 import ConfigStore from '../store/ConfStore';
 import { ConfType, InfoData, SensorSettings,WifiSettings, NodeSettings, SensorSettingsS1, WifiSettings2, NodeSettingsS1 } from '../utils/AppInterfaces';
-import { iosTransitionAnimation, RangeValue } from '@ionic/core';
-import { chevronDown, chevronForward, eyeOutline, eyeOffOutline, checkmarkCircle, idCardOutline, wifiOutline, mapOutline, chatboxOutline, pricetagOutline, bluetoothOutline, timeOutline, locationOutline, globeOutline, peopleOutline, toggleOutline, flashOutline, serverOutline, hardwareChipOutline, thermometerOutline, gitNetworkOutline, swapHorizontalOutline, gitBranchOutline, keyOutline, terminalOutline, constructOutline, listOutline, bulbOutline, desktopOutline, sunnyOutline, lockClosedOutline, volumeHighOutline } from 'ionicons/icons';
+import { RangeValue } from '@ionic/core';
+import { chevronDown, chevronForward, eyeOutline, eyeOffOutline, checkmarkCircle, idCardOutline, wifiOutline, mapOutline, chatboxOutline, pricetagOutline, bluetoothOutline, timeOutline, locationOutline, globeOutline, peopleOutline, toggleOutline, flashOutline, serverOutline, hardwareChipOutline, thermometerOutline, gitNetworkOutline, swapHorizontalOutline, gitBranchOutline, keyOutline, terminalOutline, constructOutline, bulbOutline, desktopOutline, sunnyOutline, lockClosedOutline, volumeHighOutline } from 'ionicons/icons';
 import {aprs_char_table, aprs_pri_symbols} from '../store/AprsSymbols';
 import AlertCard from '../components/AlertCard';
 import { PhonePosResult, phonePosText } from '../utils/GeoError';
@@ -57,7 +57,7 @@ const Tab2: React.FC = () => {
   // currently settings are saved when config message comes back from phone
 
   // BLE TX function
-  const {sendDV, sendTxtCmdNode, updateDevID, updateBLEConnected} = useBLE();
+  const {sendTxtCmdNode, updateDevID, updateBLEConnected} = useBLE();
 
   // get the gps functions to set current position
   const {setCurrPosGPS} = usePhoneGps();
@@ -242,7 +242,6 @@ const Tab2: React.FC = () => {
   const scanResult = useStoreState(ScanI2CStore, getScanResult);
 
   // timer to count how often sendpos and sendtrackwas sent
-  const now_obj = new Date();
   const txpos_last = useRef<number>(Date.now());
   const minWaitTime_txpos = 10000; // 10 sec
 
@@ -610,12 +609,6 @@ const Tab2: React.FC = () => {
 
 
 
-  // sleep function for delay
-  const sleep = (ms:number) => {
-    return new Promise(resolve => setTimeout(resolve, ms));
-  }
-
-
   //send config to phone - we send a string with delimeter Config starts with "C:" 
   /**
   * 
@@ -962,8 +955,6 @@ const Tab2: React.FC = () => {
       }
 
       case "txpwr": {
-
-        const pwr = 0;
 
         cmd_ = "--txpower " + tx_pwr.current.toString();
 
@@ -1549,10 +1540,10 @@ const Tab2: React.FC = () => {
 
 
   // set the aprsSym changed flag when characters manual changed
-  const aprsSymChangedManual = (event: any) => {
+  const aprsSymChangedManual = (event: InputCustomEvent) => {
     console.log("Aprs Sym manual changed");
 
-    if(event.target.value != null && event.target.value !== undefined && event.target.value !== "" && event.target.value !== " " && event.target.value.length === 1){
+    if(typeof event.target.value === "string" && event.target.value !== " " && event.target.value.length === 1){
       const char:string = event.target.value;
       console.log("Aprs Sym Char: " + char);
       aprsSym_changed.current = true;
@@ -1570,10 +1561,10 @@ const Tab2: React.FC = () => {
   }
 
   // set the aprsPriSec changed flag when characters manual changed
-  const aprsPriSecChangedManual = (event: any) => {
+  const aprsPriSecChangedManual = (event: InputCustomEvent) => {
     console.log("Aprs Pri/Sec manual changed");
 
-    if(event.target.value != null && event.target.value !== undefined && event.target.value !== "" && event.target.value !== " " && event.target.value.length === 1){
+    if(typeof event.target.value === "string" && event.target.value !== " " && event.target.value.length === 1){
       const char:string = event.target.value;
       console.log("Aprs Pri/Sec Char: " + char);
       aprsSym_changed.current = true;
@@ -1873,7 +1864,7 @@ const Tab2: React.FC = () => {
   }
 
   // enabling the ext UDP IF with toggle. Getting Ion-Event
-  const enableExtUDP = (ev:any) => {
+  const enableExtUDP = (ev: ToggleCustomEvent) => {
     console.log("Enable Ext UDP: " + ev.detail.checked);
     if (ev.detail.checked) {
       // RAK4631 (Ethernet): the node runs either Ext. UDP or AppLink, never both
@@ -1956,7 +1947,7 @@ const Tab2: React.FC = () => {
   }
 
   // enabling via with toggle. Getting Ion-Event
-  const enableVia = (ev:any) => {
+  const enableVia = (ev: ToggleCustomEvent) => {
     console.log("Enable Via: " + ev.detail.checked);
     if (ev.detail.checked) {
       // a callsign was typed but not confirmed with the checkmark button:
@@ -2283,10 +2274,10 @@ const Tab2: React.FC = () => {
     return 0;
   }
 
-  const grp0Changed = (event: any) => {
+  const grp0Changed = (event: InputCustomEvent) => {
     const grp0 = event.target.value;
     if(grp0 !== null && grp0 !== undefined){
-      const val0 = (grp0.trim() === "") ? "0" : grp0;
+      const val0 = (String(grp0).trim() === "") ? "0" : String(grp0);
       console.log("Group 0 changed: " + val0);
       gcb0Ref.current = checkGrpInput(val0);
       console.log("Group 0 nr: " + gcb0Ref.current);
@@ -2294,10 +2285,10 @@ const Tab2: React.FC = () => {
     }
   }
 
-  const grp1Changed = (event: any) => {
+  const grp1Changed = (event: InputCustomEvent) => {
     const grp1 = event.target.value;
     if(grp1 !== null && grp1 !== undefined){
-      const val1 = (grp1.trim() === "") ? "0" : grp1;
+      const val1 = (String(grp1).trim() === "") ? "0" : String(grp1);
       console.log("Group 1 changed: " + val1);
       gcb1Ref.current = checkGrpInput(val1);
       console.log("Group 1 nr: " + gcb1Ref.current);
@@ -2305,10 +2296,10 @@ const Tab2: React.FC = () => {
     }
   }
 
-  const grp2Changed = (event: any) => {
+  const grp2Changed = (event: InputCustomEvent) => {
     const grp2 = event.target.value;
     if(grp2 !== null && grp2 !== undefined){
-      const val2 = (grp2.trim() === "") ? "0" : grp2;
+      const val2 = (String(grp2).trim() === "") ? "0" : String(grp2);
       console.log("Group 2 changed: " + val2);
       gcb2Ref.current = checkGrpInput(val2);
       console.log("Group 2 nr: " + gcb2Ref.current);
@@ -2316,10 +2307,10 @@ const Tab2: React.FC = () => {
     }
   }
 
-  const grp3Changed = (event: any) => {
+  const grp3Changed = (event: InputCustomEvent) => {
     const grp3 = event.target.value;
     if(grp3 !== null && grp3 !== undefined){
-      const val3 = (grp3.trim() === "") ? "0" : grp3;
+      const val3 = (String(grp3).trim() === "") ? "0" : String(grp3);
       console.log("Group 3 changed: " + val3);
       gcb3Ref.current = checkGrpInput(val3);
       console.log("Group 3 nr: " + gcb3Ref.current);
@@ -2327,10 +2318,10 @@ const Tab2: React.FC = () => {
     }
   }
 
-  const grp4Changed = (event: any) => {
+  const grp4Changed = (event: InputCustomEvent) => {
     const grp4 = event.target.value;
     if(grp4 !== null && grp4 !== undefined){
-      const val4 = (grp4.trim() === "") ? "0" : grp4;
+      const val4 = (String(grp4).trim() === "") ? "0" : String(grp4);
       console.log("Group 4 changed: " + val4);
       gcb4Ref.current = checkGrpInput(val4);
       console.log("Group 4 nr: " + gcb4Ref.current);
@@ -2338,10 +2329,10 @@ const Tab2: React.FC = () => {
     }
   }
 
-  const grp5Changed = (event: any) => {
+  const grp5Changed = (event: InputCustomEvent) => {
     const grp5 = event.target.value;
     if(grp5 !== null && grp5 !== undefined){
-      const val5 = (grp5.trim() === "") ? "0" : grp5;
+      const val5 = (String(grp5).trim() === "") ? "0" : String(grp5);
       console.log("Group 5 changed: " + val5);
       gcb5Ref.current = checkGrpInput(val5);
       console.log("Group 5 nr: " + gcb5Ref.current);
@@ -2501,33 +2492,6 @@ const Tab2: React.FC = () => {
 
 
 
-  // handle Frequency Preset Selection
-  const freqPresetChanged = (event: string) => {
-
-    console.log("Freq Preset changed");
-    const freq_preset = +event;
-    console.log("Freq Preset: " + freq_preset);
-
-    if (freq_preset !== 0) {
-      // set frequency
-      
-    }
-  }
-
-
-  // handle Bandwidth Preset Selection
-  const bwPresetChanged = (event: string) => {
-
-    console.log("BW Preset changed");
-    const bw_preset = +event;
-    console.log("BW Preset: " + bw_preset);
-
-    if (bw_preset !== 0) {
-      // set bandwidth
-    }
-  }
-
-
   // handle clear positions - we want to get own position from node afterwords
   const deletePositions = () => {
     console.log("Delete Positions");
@@ -2553,7 +2517,6 @@ const Tab2: React.FC = () => {
   const requestGpsFix = (): Promise<boolean> => {
     return new Promise((resolve) => {
       let done = false;
-      let timer: ReturnType<typeof setTimeout>;
       const unsubscribe = GpsDataStore.subscribe(s => s.gpsData, (gps) => {
         if (done) return;
         done = true;
@@ -2561,7 +2524,7 @@ const Tab2: React.FC = () => {
         unsubscribe();
         resolve(gps.SFIX);
       });
-      timer = setTimeout(() => {
+      const timer = setTimeout(() => {
         if (done) return;
         done = true;
         unsubscribe();
@@ -2643,7 +2606,7 @@ const Tab2: React.FC = () => {
                 { text: 'Cancel', role: 'cancel' },
                 {
                   text: locResult === 'denied' ? 'App Settings' : 'Location Settings',
-                  handler: () => { locResult === 'denied' ? BleClient.openAppSettings() : BleClient.openLocationSettings(); },
+                  handler: () => { if (locResult === 'denied') { BleClient.openAppSettings(); } else { BleClient.openLocationSettings(); } },
                 },
               ]
             : ['OK']}

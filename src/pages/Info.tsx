@@ -4,7 +4,7 @@ import { IonButton, IonButtons, IonContent, IonHeader, IonIcon, IonItem, IonLabe
 import { locationOutline, thermometerOutline, hardwareChipOutline } from 'ionicons/icons';
 import { useLocation } from 'react-router-dom';
 import { useStoreState } from 'pullstate';
-import { getConfigStore, getGpsData, getSensorSettings, getWxData, getDevID, getBLEconnStore, getAppActiveState } from '../store/Selectors';
+import { getConfigStore, getGpsData, getSensorSettings, getWxData, getDevID } from '../store/Selectors';
 import ConfigStore from '../store/ConfStore';
 import { ConfType, GpsData, WxData, SensorSettings, SensorSettingsS1, InfoDataS1, InfoDataS2, NodeSettings } from '../utils/AppInterfaces';
 import {useBLE} from '../hooks/BleHandler';
@@ -66,7 +66,7 @@ const Info: React.FC = () => {
   const app_active_s:boolean = AppActiveState.useState(s => s.active);
 
   // for BLE usage we ned the device ID and the BLE connected state
-  const devID = useStoreState(DevIDStore, getDevID);
+  useStoreState(DevIDStore, getDevID); // keeps the page subscribed to the device ID (re-renders on change)
   const ble_connected = BLEconnStore.useState(s => s.ble_connected);
 
 
@@ -161,7 +161,7 @@ const Info: React.FC = () => {
     try {
       const info = await App.getInfo();
       appVersion = info.version + " (" + info.build + ")";
-    } catch (error) {
+    } catch {
       // App.getInfo is not available on web
     }
     const header = "MeshCom App " + appVersion + " - " + Capacitor.getPlatform() + " - " + new Date().toLocaleString();
@@ -170,7 +170,7 @@ const Info: React.FC = () => {
     try {
       await Clipboard.write({ string: logText });
       setCopyToastMsg("Log copied to clipboard");
-    } catch (error) {
+    } catch {
       setCopyToastMsg("Copy failed");
     }
   }

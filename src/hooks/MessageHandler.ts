@@ -30,7 +30,7 @@
 //import {useStorage, PosType, MsgType, ConfType, MheardType} from './UseStorage';
 import ConfigStore from '../store/ConfStore';
 import ShouldConfStore from '../store/ShouldConfNode';
-import {aprs_char_table, aprs_pri_symbols} from '../store/AprsSymbols';
+import {aprs_pri_symbols} from '../store/AprsSymbols';
 import {hwName} from '../store/HwTable';
 import { format } from "date-fns";
 import { parsePositionPayload, readFrameTrailer, readMsgId, readNodeTimestampMs, decodeFlags } from "../utils/AprsParser";
@@ -44,17 +44,15 @@ import WxDataStore from '../store/WxData';
 import ScanI2CStore from '../store/ScanI2CStore';
 import SensorSettingsStore from '../store/SensorSettings';
 import { useRef } from 'react';
-import { PosType, MsgType, ConfType, MheardType, SensorSettings, WxData, GpsData, WifiSettings, InfoData, NodeSettings, AprsSettings, Mheard, SensorSettingsS1, WifiSettings2, NodeSettingsS1, NodeSettingsS2, InfoDataS1, InfoDataS2 } from '../utils/AppInterfaces';
+import { PosType, MsgType, MheardType, SensorSettings, WxData, GpsData, WifiSettings, InfoData, NodeSettings, AprsSettings, Mheard, SensorSettingsS1, WifiSettings2, NodeSettingsS1, NodeSettingsS2, InfoDataS1, InfoDataS2 } from '../utils/AppInterfaces';
 import { splitSn2 } from '../utils/NodeSettingsS2';
 import ConfigObject from '../utils/ConfigObject';
 import DatabaseService from '../DBservices/DataBaseService';
 import NodeInfoStore from '../store/NodeInfoStore';
 import BleConfigFinish from '../store/BLEConfFin';
 import ConfigSyncWatchdog from '../utils/ConfigSyncWatchdog';
-import UpdateFW from '../store/UpdtFW';
 import WifiSettingsStore from '../store/WifiSettings';
 import { parseAlJson } from '../transport/applink/AppLinkStatus';
-import MheardStaticStore from '../utils/MheardStaticStore';
 import NodeSettingsStore from '../store/NodeSettingsStore';
 import LogS from '../utils/LogService';
 import AprsSettingsStore from '../store/AprSettingsStore';
@@ -123,9 +121,7 @@ export function useMSG() {
                 console.log("MSGID: " + msgID);
                 let route_calls = false;
                 let isDM_ = 0;    // flag broadcast or DM message
-                const dm_callsign_start = 0;  // start position of DM call in message
                 let dm_callsign = "";
-                const dm_call_arr: number[] = [];     // buffer for DM callsign
                 let timestamp_node = 0;
                 let isGrpMsg_ = 0;
                 let grpNum_ = 0;
@@ -774,9 +770,6 @@ export function useMSG() {
                 // if a message starts with P or W we got gps info or wx info from node
                 console.log("Data Msg received");
 
-                // print the whole message
-                const msg_text = "";
-
                 // GPSData, WxData, InfoData Message from Node "G", "W", "I"
                 const msg_type = String.fromCharCode(msg.getUint8(1));
 
@@ -1413,7 +1406,6 @@ export function useMSG() {
 
     // convert byte array to string
     const convBARRtoStr = (arr: number[]): string => {
-        const str = String.fromCharCode.apply(null, arr);
         const arr_len = arr.length;
         // bad design to copy the array. change the number arrays above to Uint8array
         const textbuff = new Uint8Array(arr_len);
@@ -1425,37 +1417,6 @@ export function useMSG() {
         const str_dec = new TextDecoder();
         const dec_txt_msg = str_dec.decode(textbuff);
         return dec_txt_msg;
-    }
-
-    // calculate the distance between two nodes if the node does not provide the distance
-    const calcDistance = (pos:PosType): number => {
-
-        // get the own position
-        const own_lat = ConfigObject.getOwnPosition().LAT;
-        const own_lon = ConfigObject.getOwnPosition().LON;
-
-        if (own_lat === 0 || own_lon === 0) {
-            console.log("MHANDLER: Own Position not set!");
-            return 0;
-        }
-
-        // calculate the distance
-        const radlat1 = Math.PI * pos.lat / 180;
-        const radlat2 = Math.PI * own_lat / 180;
-        const theta = pos.lon - own_lon;
-        const radtheta = Math.PI * theta / 180;
-        let distance = Math.sin(radlat1) * Math.sin(radlat2) + Math.cos(radlat1) * Math.cos(radlat2) * Math.cos(radtheta);
-        if (distance > 1) {
-            distance = 1;
-        }
-        distance = Math.acos(distance);
-        distance = distance * 180 / Math.PI;
-        distance = distance * 60 * 1.1515;
-        distance = distance * 1.609344;
-
-        distance = Math.round(distance * 100) / 100;
-
-        return distance;
     }
 
     // forget the callsign of the last node (on disconnect), so a following connection never uses it
