@@ -11,6 +11,59 @@ export const KNOWN_FINDINGS: Record<string, string[]> = {
     "STALE|qnh|old value shown for invalid",
     "STALE|temp|old value shown for invalid",
   ],
+  // What the node itself cannot tell, so the app cannot either: a DS18B20 that reports 85.0, an INA226 beyond its range, a
+  // sensor without a "found" flag (OneWire, wind, LPS33: the chip says on or missing, the row says "sensor not responding"),
+  // and an INA226 that the node switches on or off by itself at boot.
+  "node-esp32.jsonl": [
+    "CHIP_MISMATCH|chip|sens missing -> chip off",
+    "CHIP_MISMATCH|chip|sens missing -> chip on",
+    "CHIP_MISMATCH|chip|sens off -> chip on",
+    "STALE|current|old value shown for invalid",
+    "STALE|power|old value shown for invalid",
+    "STALE|tout|old value shown for invalid",
+    "STALE|vbus|old value shown for invalid",
+    "STALE|vshunt|old value shown for invalid",
+  ],
+  "node-nrf52.jsonl": [
+    "CHIP_MISMATCH|chip|sens missing -> chip off",
+    "CHIP_MISMATCH|chip|sens missing -> chip on",
+    "CHIP_MISMATCH|chip|sens off -> chip on",
+    "CHIP_MISMATCH|chip|sens zero -> chip missing",
+    "STALE|current|old value shown for invalid",
+    "STALE|power|old value shown for invalid",
+    "STALE|tout|old value shown for invalid",
+    "STALE|vbus|old value shown for invalid",
+    "STALE|vshunt|old value shown for invalid",
+  ],
+  // The full recordings of the firmware repository (APP_SENS_GOLDEN)
+  "esp32.jsonl": [
+    "CHIP_MISMATCH|chip|sens missing -> chip off",
+    "CHIP_MISMATCH|chip|sens missing -> chip on",
+    "CHIP_MISMATCH|chip|sens nan -> chip missing",
+    "CHIP_MISMATCH|chip|sens off -> chip on",
+    "STALE|current|old value shown for invalid",
+    "STALE|power|old value shown for invalid",
+    "STALE|tout|old value shown for invalid",
+    "STALE|vbus|old value shown for invalid",
+    "STALE|vshunt|old value shown for invalid",
+  ],
+  "nrf52.jsonl": [
+    "CHIP_MISMATCH|chip|sens missing -> chip off",
+    "CHIP_MISMATCH|chip|sens missing -> chip on",
+    "CHIP_MISMATCH|chip|sens nan -> chip missing",
+    "CHIP_MISMATCH|chip|sens off -> chip on",
+    "CHIP_MISMATCH|chip|sens zero -> chip missing",
+    "STALE|current|old value shown for invalid",
+    "STALE|power|old value shown for invalid",
+    "STALE|tout|old value shown for invalid",
+    "STALE|vbus|old value shown for invalid",
+    "STALE|vshunt|old value shown for invalid",
+  ],
+  // Firmware before the QNH fix: it sends no validity, QNH is null
+  "qnh_bug.jsonl": [
+    "HIDDEN|qnh|valid value hidden",
+    "STALE|alt_press|default 0 shown for invalid",
+  ],
 };
 
 // Settings page (settings.test.tsx). Key = "<golden file>|<run>", entry = "VERDICT|control|cause". Same rule as above.
