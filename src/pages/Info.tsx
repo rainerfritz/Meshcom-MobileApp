@@ -353,6 +353,8 @@ const Info: React.FC = () => {
               ))}
             </IonList>
           </IonContent>
+          {/* the modal has no footer: keep the list above the Android navigation bar (edge-to-edge) */}
+          <div className="log-safe-bottom" />
           <IonToast
             isOpen={copyToastMsg !== ""}
             message={copyToastMsg}
