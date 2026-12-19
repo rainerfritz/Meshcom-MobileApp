@@ -87,7 +87,7 @@ describe("app-sens replay", () => {
     expect(judgeRows(t, [])[0].verdict).toBe("HIDDEN");
     expect(judgeRows({ current: { v: null, u: "mA", ok: false } }, [{ label: "VAMP", text: "0.0 mA" }])[0].verdict).toBe("STALE");
     expect(judgeRows({ uv: { v: 3, u: "UVI", ok: true } }, [])[0].verdict).toBe("HIDDEN");
-    expect(judgeRows({ uv: { v: 3.2, u: "UVI", ok: true } }, [{ label: "UV index", text: "3.2" }])[0].verdict).toBe("OK");
+    expect(judgeRows({ uv: { v: 3.2, u: "UVI", ok: true } }, [{ label: "UV Index", text: "3.2" }])[0].verdict).toBe("OK");
     expect(judgeRows({ ntc: { v: 3, u: "C", ok: true } }, [])[0].verdict).toBe("UNSUPPORTED");
     // failed row: "—" is right for ok:false and wrong for ok:true
     const failedRow = [{ label: "VAMP", text: "— sensor not responding" }];

@@ -108,7 +108,7 @@ export const renderInfo = (): PageRead => {
 // row label of the Info page -> quantity of the golden truth. Quantities without a label here have no row in the app
 const LABEL_Q: Record<string, string> = {
   Temp: "temp", TOUT: "tout", Humidity: "hum", Press: "press", QNH: "qnh", GasRes: "gas", eCO2: "co2",
-  "Alt Press": "alt_press", "UV index": "uv", Wind: "wind", Gusts: "gust", VBUS: "vbus", VSHUNT: "vshunt", VAMP: "current", VPOW: "power"
+  "Alt Press": "alt_press", "UV Index": "uv", Wind: "wind", Gust: "gust", VBUS: "vbus", VSHUNT: "vshunt", VAMP: "current", VPOW: "power"
 };
 // a real reading of these is never 0, so a hidden 0 is no loss for the user
 const NEVER_ZERO = new Set(["press", "qnh", "co2", "gas", "hum"]);

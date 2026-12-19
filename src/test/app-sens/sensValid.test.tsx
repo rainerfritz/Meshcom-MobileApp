@@ -44,8 +44,8 @@ describe("validity keys on the Info page", () => {
     await feed([wOf("seed-vok-uv-wind-valid", { VOK: 0, VBAD: 1536 })]);
     const rows = renderInfo().rows;
     expect(rowText(rows, "Wind")).toMatch(/^—/);
-    expect(rowText(rows, "Gusts")).toMatch(/^—/);
-    expect(rowText(rows, "UV index")).toMatch(/^—/);
+    expect(rowText(rows, "Gust")).toMatch(/^—/);
+    expect(rowText(rows, "UV Index")).toMatch(/^—/);
     expect(rows.some(r => /12\.5|20\.1/.test(r.text))).toBe(false);
   });
 
@@ -60,7 +60,7 @@ describe("validity keys on the Info page", () => {
     await feed(sc("seed-nrf52-bme280-no-uv-wind-keys").msgs);
     const rows = renderInfo().rows;
     expect(rows.some(r => r.text.startsWith("—"))).toBe(false);
-    for (const l of ["UV index", "Wind", "Gusts"]) expect(rowText(rows, l)).toBe("absent");
+    for (const l of ["UV Index", "Wind", "Gust"]) expect(rowText(rows, l)).toBe("absent");
     // the old rule: temperature of an enabled sensor, humidity and pressure by value
     const w = JSON.parse(sc("seed-nrf52-bme280-no-uv-wind-keys").msgs[2]);
     expect(rowText(rows, "Temp")).toBe(w.TEMP.toFixed(1) + " °C");
@@ -71,11 +71,11 @@ describe("validity keys on the Info page", () => {
     await feed(sc("seed-vok-uv-wind-valid").msgs);
     await feed(sc("seed-nrf52-bme280-no-uv-wind-keys").msgs);
     const rows = renderInfo().rows;
-    for (const l of ["UV index", "Wind", "Gusts"]) expect(rowText(rows, l)).toBe("absent");
+    for (const l of ["UV Index", "Wind", "Gust"]) expect(rowText(rows, l)).toBe("absent");
   });
 
   it("without VOK / VBAD the keys alone show UV and wind (old firmware with a sample)", async () => {
     await feed(sc("seed-old-uv-wind-keys-without-vok").msgs);
-    expect(rowText(renderInfo().rows, "UV index")).toBe("3.2");
+    expect(rowText(renderInfo().rows, "UV Index")).toBe("3.2");
   });
 });

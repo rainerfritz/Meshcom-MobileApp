@@ -2,3 +2,10 @@
   text-align: center;
   padding-top: 4px;
 }
+
+/* opaque strip behind the system navigation bar, so log lines don't scroll under it */
+.log-safe-bottom {
+  flex-shrink: 0;
+  height: var(--ion-safe-area-bottom, 0px);
+  background: var(--ion-background-color, #fff);
+}
