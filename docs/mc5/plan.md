@@ -1,0 +1,148 @@
+# MeshCom 5 in the phone app: campaign plan
+
+Branch `feat/mc5-dev`, based on `dd20430`. Contract: `mc5-app-api.md` (draft 2, 2026-12-19). Reference implementation:
+`~/WebDev/MCProxy-mc5/src/mcapp/mc5/` (Python) and `~/WebDev/webapp/src` (TypeScript, Vue). Port, do not reinvent.
+Status: reviewed by an independent critic (2026-12-20), waiting for approval. Wave L is done.
+
+## Operator decisions (2026-12-20)
+
+1. Scope: EMCOM text, then image/voice/file, then signature. Everything in this campaign.
+2. Images: preview with Small 5 kB, Normal 10 kB (default), Large 25 kB, each with estimated duration.
+3. Objects stay 30 days, at most 50 MB, oldest out first. Delete and share per object. Per sender 10 objects or 250 kB per day.
+4. Screen stays on during a transfer, with a hint. After background: resume by QUERY / RX_OFFER. No native background code.
+5. Codec2: take the wasm, source archive, build script and licence texts from webapp. Separate file, loaded at runtime, notice on the
+   Info page. Agree with the app's copyright holder before a store release.
+6. Key export and import, password protected, also in McApp (MCProxy and webapp) in this campaign.
+7. The app never switches the listen mode. It only detects it. Mode 4: new functions invisible. Mode 5: visible, also when the mode
+   changes while connected. Each function also follows its own feature bit. Received objects and shown signatures stay visible.
+8. Test against a simulated node. No radio, no device install. The operator tests phones and radio at the end from a checklist.
+
+9. `Chat.tsx` (1,765 lines) and `MessageHandler.ts` (1,471) are split in an own wave before MeshCom 5. `Settings.tsx`, `Connect.tsx` and
+   `DataBaseService.ts` are a later campaign.
+
+## Defaults chosen by the orchestrator
+
+- Long texts: in mode 5 up to the text limit in STATE through SEND_TEXT; in mode 4 everything stays as today (frame 0xA0, 160 bytes).
+- EMCOM choice resets to normal after each send. Received EMCOM messages are never hidden.
+- Voice: tap to start and stop, stops at 60 s, the coded result can be played before sending.
+- Photos and files through the system file chooser (camera included), no camera plugin.
+- Fingerprints are compared by reading them aloud. QR code display and scan is a follow-up (needs a scanner plugin).
+- WebP through `@jsquash/webp`, so iOS gives the same quality; canvas JPEG when the wasm does not load.
+- "Clear Text Msgs" also deletes signature marks, not objects. Objects have their own delete.
+- Mode 5 with only feature bit 0 (MTU below 247): show one line with the reason and the way out (LAN).
+- Plugins pinned to major 8: keep-awake 8.0.1, filesystem 8.1.x, share 8.0.3. Signature: `@noble/curves`, strict mode, own small-order test.
+- No UI for opening received files: share or save only.
+
+## Waves
+
+| Wave | Content | Writers |
+| ---- | ------- | ------- |
+| L | All 106 lint problems fixed, own commit | 1 |
+| S | Split `Chat.tsx` and `MessageHandler.ts`, no change in behaviour. Parser tests that record today's behaviour come first | 2 |
+| 0 | Dependencies, build target iOS 14 / Chrome 79 as in `.browserslistrc`, `src/mc5/types.ts` with all signatures frozen; AppLink bridge to the simulated node; app in a desktop browser (jeep-sqlite, dev only) | orchestrator + 1 |
+| 1 | Pure building blocks: link frames, signature, transfer state machine, codec, capture and player, image resizer | 4, then 2 |
+| 2 | 2a storage and 2b text sender, then 2c session and 2d store; hook into receive, connect and reconnect; EMCOM exemption in the text filter | 2, then 2 |
+| 3 | UI: EMCOM composer and text states, send dialog for image/file, voice dialog and player, object bubbles and transfer rows | 4 |
+| 4 | 4a1 keys, 4a2 proofs, 4c key file, then 4b key page and proof marks | 3, then 1 |
+| 5 | McApp key export/import: MCProxy routes, webapp card | 2 |
+| 6 | Campaign-end review (finder fan-out, hostile-input lens, UI lens), fixes, docs, operator checklist | reviewers |
+
+Writers: Sonnet medium. Advisor before each commit: Opus medium, fresh. Rework: Sonnet high, fresh.
+
+## File ownership
+
+| Task | Exclusive files |
+| ---- | --------------- |
+| L | the 17 files with lint problems |
+| S1 | `src/pages/Chat.tsx`, new `src/components/chat/**` (message list, bubble, composer, chat list) and tests |
+| S2 | `src/hooks/MessageHandler.ts`, new `src/hooks/frames/**` (one module per frame type: text, ack, position, JSON) and tests |
+| 0a | MCProxy worktree `scripts/mc5_fake_applink.py`; app `src/dev/**` |
+| 1a | `src/mc5/link.ts`, `link.test.ts`, `src/mc5/testdata/vectors.txt` |
+| 1b | `src/mc5/proof.ts`, `proof.test.ts`, `src/mc5/testdata/proof_vectors.json` |
+| 1c | `src/mc5/transfer.ts`, `transfer.test.ts` |
+| 1d | `src/audio/codec2.ts` and test, `vendor/codec2/**`, `scripts/build-codec2.sh`, `public/assets/codec2.wasm` |
+| 1f | `src/audio/capture*`, `resample.ts`, `player.ts` and tests |
+| 1e | `src/mc5/image.ts`, `image.test.ts` |
+| 2a | `src/DBservices/Mc5Db.ts` and test (objects, parts, texts, keys, proofs, retention) |
+| 2b | `src/mc5/textSender.ts`, `rawText.ts` and tests |
+| 2c | `src/mc5/session.ts`, `keepAwake.ts` and tests |
+| 2d | `src/store/Mc5Store.ts`, `src/mc5/chatMerge.ts` and tests |
+| 3a | `src/components/mc5/EmcomPicker.tsx`, `TextStateRow.tsx` and tests |
+| 3b | `src/components/mc5/SendObjectDialog.tsx` and test |
+| 3c | `src/components/mc5/VoiceDialog.tsx`, `VoicePlayer.tsx` and tests |
+| 3d | `src/components/mc5/ObjectBubble.tsx`, `TransferRow.tsx` and tests |
+| 4a1 | `src/mc5/keyService.ts` and test |
+| 4a2 | `src/mc5/proofService.ts` and test |
+| 4b | `src/pages/Mc5Keys.tsx`, `src/components/mc5/ProofMark.tsx` and tests |
+| 4c | `src/mc5/keyFile.ts` and test, `src/mc5/testdata/key_file_vectors.json` |
+| 5a | MCProxy `src/mcapp/mc5/key_file.py`, `service_keys.py`, `sse_routes/mc5.py`, their suites |
+| 5b | webapp `src/components/settings/Mc5KeysCard.vue` and specs, `src/composables/useMc5Api.ts`, `src/stores/mc5.ts` |
+| orch | `src/mc5/types.ts`, `package*.json`, `MessageHandler.ts`, `BleHandler.ts`, `Connect.tsx`, `Chat.tsx`, `App.tsx`, `Info.tsx`, `SecretStore.ts`, `DataBaseService.ts`, `vite.config.ts`, `AndroidManifest.xml`, `Info.plist`, `main.tsx`, `AppInterfaces.ts`, `AppSettingKeys.ts`, `Chat.css`, `MsgFilter.ts`, Capacitor gradle files, `Podfile`, MCProxy `doc/mc5.md`, `docs/mc5/**`, all git. `Podfile.lock` comes from the operator's build |
+
+MCProxy and webapp: own worktrees from `development`, branch `feat/mc5-key-transfer`, created in wave 0. MCProxy also needs `2a4075a` from `mc5-app`. Their running checkouts stay untouched.
+
+## Key file
+
+JSON, the same in both apps: `type`, `v` 1, `call`, `created`, PBKDF2-SHA256 (600,000 rounds, 16 byte salt), AES-256-GCM (12 byte iv, header
+fields as associated data), content: 32 byte seed. Import checks call and public key and asks before it replaces an own key. McApp decrypts in
+the backend. One shared vector file proves both sides.
+
+## Rules every brief must carry, each with a test
+
+- **Session:** QUERY three times at 3 s, again after CONFFIN and after every reconnect. One ordered queue for incoming frames.
+- **Raw text:** tapped in `onNodeFrame` before `parseMsg`, strict UTF-8. Never hash database text.
+- **Sending texts:** draft stays until SENT. One unanswered text at a time, repeats every 5 s, three times. `--` commands stay on 0xA0.
+- **Transfers:** number not reused for 10 minutes, also across an app restart. ERROR 2 tries the same number again, ERROR 10 does not cancel.
+- **Receiving:** every RX_OFFER gets RX_HAVE, or CANCEL direction 1 when blocked, full or over the limit. Block stored before RX_ACK.
+- **Chat:** objects merge into the personal view by time, count as unseen and notify. The dialog shows the recipient, refuses groups and `*`.
+- **EMCOM:** one exemption inside `isTextFiltered`; a blocked station stays blocked.
+- **Signature:** 30 minutes, 100 proofs, 10 unknown per callsign. Mark stored with the message hash, because ids repeat. Key at most once per hour;
+  reasons 6, 9 and 12 are shown.
+- **Private key:** only in SecretStore. No SecretStore on a phone: no key, no plaintext fallback. The browser backend exists in dev builds only.
+- **Database:** closes on disconnect today; `Mc5Db` reopens it, so objects can be read offline.
+- **Untrusted input:** magic bytes and pixel size before decoding, no SVG, names cleaned before sharing, key file with size limit and fixed rounds.
+
+## Key transfer in McApp (operator decision 2026-12-20)
+
+All three ways: export by a command on the Pi, export in the web page for the LAN only, import in the web page. The operator accepts that any
+device in the LAN can fetch the key.
+
+- Export and import routes use the existing LAN guard (`check_lan_request`) and, unlike it, also refuse requests without an Origin.
+- Password of at least 12 characters. Every export is logged and shown as a notice in McApp, without any key material.
+- Import never replaces an existing own key without a second confirmation.
+
+## Acceptance, one real check per wave
+
+| Wave | Check |
+| ---- | ----- |
+| L | eslint 0 problems, typecheck and 300 tests green, diff read for lost side effects |
+| S | Recorded frames give the same store and database calls before and after the split; chat screen in Chrome looks and works the same |
+| 0 | Chrome over AppLink: config sync completes, a chat message shows and is still there after a reload |
+| 1 | All given vectors pass, changed bytes fail. Codec2 output equals `ref.bit` / `ref_dec.raw`. Real photos (12 MP, portrait EXIF, PNG with alpha) land under 5, 10 and 25 kB |
+| 2 | Simulated node: STATE seen, mode 4 to 5 and back, long text in pieces, lost SENT, link dropped in the middle of a transfer in both directions, SHA-256 equal on both sides |
+| 3 | Chrome at 390 px: mode 4 shows nothing new; mode 5: send image, voice, file, cancel, refuse; receive and play; Chrome fake microphone |
+| 4 | Signature made by the app verifies in McApp code and the other way round; replay shows "old"; wrong key warns; junk proof leaves no mark |
+| 5 | Two running backends. Export in app, import in McApp, and back; wrong password refused; both sign as the same key |
+| 6 | Full gate, wave 3 run repeated on the production build, no dev code in `dist`, review findings closed (at most 4 finders) |
+
+## Gate
+
+`tsc --noEmit`, vitest, `vite build`, eslint with 0 problems. There is no formatter
+in this repository and none is added. Baseline tests: 300 pass.
+
+## Shared resources
+
+Simulated node and dev server ports: orchestrator only. Writers run their own test file. One `vite build` at a time. No Docker build: the
+wasm is copied and its checksum compared.
+
+## Not possible on this Mac
+
+No CocoaPods, no Java, no Android SDK: no native build. Manifest, Info.plist and plugin changes are unproven until the operator builds.
+
+## Risks
+
+- `getUserMedia` in the iOS web view has known bugs on older iOS. If it fails on a real iPhone, a native recorder plugin is needed.
+- The contract is still marked draft. The radio test between McApp and firmware passed on 2026-12-19, so few changes are expected.
+- Chrome comparison for wave S needs the browser setup of wave 0: 0a runs first, then S.
+- BLE writes are with response and go through one queue: blocks must not starve other frames, and the 3 s RX_ACK limit includes the database write.
+- The web view is paused in the background: Android keeps the link, but a transfer can time out.
