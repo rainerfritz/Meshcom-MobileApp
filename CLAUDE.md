@@ -77,7 +77,8 @@ path differs per machine. When a task needs it (JSON format, BLE frames, command
 2. If not, search locally (e.g. `find ~ -maxdepth 4 -type d -iname "*meshcom*firmware*"`), confirm the
    found path with the user and remember it in auto-memory, not in this file.
 3. Docs: upstream has a `docs/` folder (feature specs, ADRs, change lists since a firmware version).
-   The wire format (`11-wire-format.md`, phone frames app <-> node, also for AppLink) exists only in the
+   AppLink (LAN/WebSocket transport) is documented there: `docs/applink.html`.
+   The wire format (`11-wire-format.md`, phone frames app <-> node) exists only in the
    fork: https://github.com/DK5EN/MeshCom-Firmware/tree/fork-dev/docs/architecture
    It is not in the upstream checkout; read it from GitHub (`gh api` or the raw URL).
 Read only: no app docs or changes in the firmware repo unless asked.
