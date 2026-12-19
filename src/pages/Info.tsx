@@ -29,6 +29,7 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { inaReadings } from '../utils/Ina226';
 import { chargeInfo } from '../utils/BatteryCharge';
+import { wxLiveRows } from '../utils/WxLive';
 import { sensorChips, SensorState } from '../utils/SensorChips';
 
 
@@ -298,6 +299,7 @@ const Info: React.FC = () => {
               {wx_s.HUM !== 0 && row("Humidity", wx_s.HUM.toFixed(1) + " %")}
               {wx_s.PRES !== 0 && row("Press", wx_s.PRES.toFixed(1) + " hPa")}
               {wx_s.QNH !== 0 && row("QNH", wx_s.QNH.toFixed(1) + " hPa")}
+              {wxLiveRows(wx_s).map((r) => <Fragment key={r.label}>{row(r.label, r.value)}</Fragment>)}
               {wx_s.GAS !== 0 && row("GasRes", wx_s.GAS.toFixed(1) + " kΩ")}
               {wx_s.CO2 !== 0 && row("eCO2", wx_s.CO2.toFixed(0) + " ppm")}
               {wx_s.PRES !== 0 && row("Alt Press", wx_s.ALT.toFixed(0) + " m")}

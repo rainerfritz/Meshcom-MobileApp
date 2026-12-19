@@ -36,7 +36,7 @@ import { usePhoneGps } from '../utils/PhoneGps';
 import { normalizeCallsignSsid } from '../utils/Callsign';
 import { checkIna226, inaNumText, inaSampleLabel, INA_SAMPLES, INA_SHUNT_MIN, INA_SHUNT_MAX, INA_IMAX_MIN, inaImaxLimit } from '../utils/Ina226';
 import { ledSettings, chargeLedChoice, chargeLedCmd, ChargeLedChoice, boardLedCmd } from '../utils/NodeLeds';
-import { parseWindPin, WIND_PIN_MAX } from '../utils/WindSensor';
+import { parseWindPin, WIND_PIN_MAX, parseWindCal, fmtWindCal, WIND_CAL_MIN, WIND_CAL_MAX } from '../utils/WindSensor';
 import { checkNetPassword, MAX_NET_PWD_CHARS } from '../utils/NetPassword';
 import { checkMaxVoltage, isSingleCellMaxV, MAXV_MIN, MAXV_MAX } from '../utils/MaxVoltage';
 import { checkManualCommand, MAX_MANUAL_CMD_BYTES } from '../utils/ManualCommand';
@@ -345,6 +345,10 @@ const Tab2: React.FC = () => {
   useEffect(() => {
     setWindPinText(sensorSettingsS1_s.WINDP !== undefined ? String(sensorSettingsS1_s.WINDP) : "");
   }, [sensorSettingsS1_s.WINDP]);
+  const [windCalText, setWindCalText] = useState<string>("");
+  useEffect(() => {
+    setWindCalText(fmtWindCal(sensorSettingsS1_s.WINDC));
+  }, [sensorSettingsS1_s.WINDC]);
 
   // LEDs of the node, shown only for the keys the node sends in SN
   const leds = ledSettings(nodeSettings);
@@ -2045,6 +2049,23 @@ const Tab2: React.FC = () => {
     setShAlertCard(true);
   }
 
+  // anemometer calibration, same pattern as the pin: S1 answers if the node takes it, silence if it refuses
+  const setWindCal = () => {
+    const cal = parseWindCal(windCalText);
+    if (cal === null) {
+      setAlHeader("Wind calibration not set!");
+      setAlMsg("The calibration has to be a number from " + WIND_CAL_MIN + " to " + WIND_CAL_MAX + " km/h per Hz, at most 2 decimals.");
+      setShAlertCard(true);
+      return;
+    }
+    net_cmd_str.current = "--windcal " + cal;
+    sendTxtCmd("netCmd");
+    setWindCalText(fmtWindCal(sensorSettingsS1_s.WINDC));
+    setAlHeader("Wind calibration sent");
+    setAlMsg("The field shows the new calibration once the node has taken it over.");
+    setShAlertCard(true);
+  }
+
   // INA226: send one command, the node answers with its sensor settings (S1)
   const sendInaCmd = (cmd: string) => {
     ina_cmd_str.current = cmd;
@@ -3489,6 +3510,16 @@ const Tab2: React.FC = () => {
               <div className='mc-card'>
                 <div className="mc-field-label">{sensorSettingsS1_s["226F"] ? "INA226 found on the I2C bus, it is active." : "No INA226 found on the I2C bus. The node detects it at start-up."}</div>
 
+                {sensorSettingsS1_s["226TX"] !== undefined && <>
+                  <div className="mc-card-head" style={{ marginTop: 20 }}>
+                    <div className="mc-title"><span className="mc-card-title">Send in Position Beacon</span></div>
+                  </div>
+                  <IonItem>
+                    <IonToggle enableOnOffLabels={true} checked={sensorSettingsS1_s["226TX"]} onIonChange={(ev) => { if (ev.detail.checked !== sensorSettingsS1_s["226TX"]) sendInaCmd("--ina226 tx " + (ev.detail.checked ? "on" : "off")); }}>INA226 values</IonToggle>
+                  </IonItem>
+                  <div className="mc-field-label">Off: the beacon carries the weather values instead of the INA226 values.</div>
+                </>}
+
                 <div className="mc-card-head mc-split" style={{ marginTop: 20 }}>
                   <div className="mc-title"><span className="mc-card-title">Measurement</span></div>
                   <div>
@@ -3553,6 +3584,20 @@ const Tab2: React.FC = () => {
                   <IonItem>
                     <IonInput value={windPinText} onIonInput={(ev) => setWindPinText((ev.detail.value ?? "").toString())} label='Set Wind Pin' labelPlacement="floating" type='text' maxlength={2} inputmode="numeric"></IonInput>
                   </IonItem>
+                  {sensorSettingsS1_s.WINDC !== undefined && <>
+                    <div className="mc-card-head mc-split" style={{ marginTop: 20 }}>
+                      <div className="mc-title"><span className="mc-card-title">Calibration (km/h per Hz)</span></div>
+                      <div>
+                        <IonButton size="small" fill="outline" color='success' onClick={() => setWindCal()}>
+                          <IonIcon icon={checkmarkCircle} ></IonIcon>
+                        </IonButton>
+                      </div>
+                    </div>
+                    <div className="mc-field-label">{WIND_CAL_MIN} - {WIND_CAL_MAX}, default 2.4</div>
+                    <IonItem>
+                      <IonInput value={windCalText} onIonInput={(ev) => setWindCalText((ev.detail.value ?? "").toString())} label='Set Wind Calibration' labelPlacement="floating" type='text' maxlength={6} inputmode="decimal"></IonInput>
+                    </IonItem>
+                  </>}
                 </>}
               </div>}
           </div>}

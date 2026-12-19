@@ -46,6 +46,20 @@ describe("normalizeNodeJson", () => {
     expect(data.DISP).toBe(true);
   });
 
+  it("passes the optional fw 4.41a keys of W and S1 through and never invents them", () => {
+    const w = normalizeNodeJson({ TYP: "W", TEMP: 3.2, UVI: 2.5, WSPD: 12.3, WGST: 20.1 });
+    expect(w.data.UVI).toBe(2.5);
+    expect(w.data.WSPD).toBe(12.3);
+    expect(w.data.WGST).toBe(20.1);
+    const s1 = normalizeNodeJson({ TYP: "S1", SHT: false, SHTF: false, "226TX": true, WINDC: 2.4000001 });
+    expect(s1.data["226TX"]).toBe(true);
+    expect(s1.data.WINDC).toBe(2.4000001);
+    const bare = normalizeNodeJson({ TYP: "S1", SHT: false });
+    expect("226TX" in bare.data).toBe(false);
+    expect("WINDC" in bare.data).toBe(false);
+    expect("UVI" in normalizeNodeJson({ TYP: "W" }).data).toBe(false);
+  });
+
   it("leaves types without defaults untouched", () => {
     const mh = { TYP: "MH", CALL: "OE1KFR-2" };
     expect(normalizeNodeJson(mh).data).toBe(mh);
