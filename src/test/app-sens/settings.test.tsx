@@ -210,9 +210,13 @@ const WP = (typed: string, sane: string[] | null): Case => ({
   ctl: "windpin", page: "values", label: "wind pin '" + typed + "'",
   drive: p => { typeInto(p, "Set Wind Pin", typed); return clickCheck(p, "GPIO Pin (0 = none)"); }, sane,
 });
+const WC = (typed: string, sane: string[] | null): Case => ({
+  ctl: "windcal", page: "values", label: "wind calibration '" + typed + "'",
+  drive: p => { typeInto(p, "Set Wind Calibration", typed); return clickCheck(p, "Calibration (km/h per Hz)"); }, sane,
+});
 const TO = (inn: string, out: string, sane: string[] | null): Case => ({
   ctl: "tempoff", page: "values", label: "temp offset in '" + inn + "' out '" + out + "'",
-  drive: p => { typeInto(p, "Set BME/BMP Offset", inn); typeInto(p, "Set Onewire Offset", out); return clickCheck(p, "BME/BMP Offset"); }, sane,
+  drive: p => { typeInto(p, "Set BME/BMP Offset", inn); typeInto(p, "Set Onewire Offset", out); return clickCheck(p, "BME/BMP Offset (°C)"); }, sane,
 });
 const OW = (typed: string, sane: string[] | null, page: Case["page"] = "values"): Case => ({
   ctl: "owpin", page, label: "onewire pin '" + typed + "'" + (page === "rak" ? " on RAK4631" : ""),
@@ -240,6 +244,8 @@ export const CASES: Case[] = [
   INA(["0.6", "5"], null), INA(["0.01", "0.005"], null), INA(["0.01", "21"], null), INA(["0.01", "10"], null), INA(["0.01.5", "5"], null),
   WP("5", ["--windpin 5"]), WP("0", ["--windpin 0"]), WP("48", ["--windpin 48"]), WP("05", ["--windpin 5"]),
   WP("49", null), WP("", null), WP("  ", null), WP("a", null), WP("-1", null), WP("1,5", null),
+  WC("1", ["--windcal 1"]), WC("2,5", ["--windcal 2.5"]), WC("0.1", ["--windcal 0.1"]), WC("100", ["--windcal 100"]),
+  WC("0.05", null), WC("101", null), WC("", null), WC("abc", null), WC("-1", null),
   TO("1.5", "-2", ["--tempoff in 1.5", "--tempoff out -2"]),
   TO("1,5", "2", ["--tempoff in 1.5", "--tempoff out 2"]),
   TO("0", "0", ["--tempoff in 0", "--tempoff out 0"]),

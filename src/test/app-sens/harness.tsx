@@ -14,7 +14,9 @@ export interface Scenario {
   sens: Record<string, string>,
   truth: Record<string, TruthEntry>,
   msgs: string[],
-  seed?: boolean
+  seed?: boolean,
+  // optional exact expectation per row label of the page: "absent", "failed" ("—" row) or the start of the shown text
+  rows?: Record<string, string>
 }
 
 export type Verdict = "OK" | "CRASH" | "EMPTY" | "WRONG_VALUE" | "WRONG_UNIT" | "HIDDEN" | "STALE" | "UNSUPPORTED"
@@ -106,7 +108,7 @@ export const renderInfo = (): PageRead => {
 // row label of the Info page -> quantity of the golden truth. Quantities without a label here have no row in the app
 const LABEL_Q: Record<string, string> = {
   Temp: "temp", TOUT: "tout", Humidity: "hum", Press: "press", QNH: "qnh", GasRes: "gas", eCO2: "co2",
-  "Alt Press": "alt_press", VBUS: "vbus", VSHUNT: "vshunt", VAMP: "current", VPOW: "power"
+  "Alt Press": "alt_press", "UV index": "uv", Wind: "wind", Gusts: "gust", VBUS: "vbus", VSHUNT: "vshunt", VAMP: "current", VPOW: "power"
 };
 // a real reading of these is never 0, so a hidden 0 is no loss for the user
 const NEVER_ZERO = new Set(["press", "qnh", "co2", "gas", "hum"]);
@@ -116,12 +118,14 @@ const APP_HAS_ROW = new Set(Object.values(LABEL_Q));
 const UNITS: Record<string, [string, number]> = {
   "mA": ["A", 1e-3], "A": ["A", 1], "mV": ["V", 1e-3], "V": ["V", 1], "mW": ["W", 1e-3], "W": ["W", 1],
   "kΩ": ["Ohm", 1e3], "kOhm": ["Ohm", 1e3], "Ohm": ["Ohm", 1],
-  "°": ["C", 1], "C": ["C", 1], "%": ["%", 1], "hPa": ["hPa", 1], "m": ["m", 1], "ppm": ["ppm", 1],
-  "km/h": ["km/h", 1], "UVI": ["UVI", 1], "": ["", 1]
+  "°": ["C", 1], "°C": ["C", 1], "C": ["C", 1], "%": ["%", 1], "hPa": ["hPa", 1], "m": ["m", 1], "ppm": ["ppm", 1],
+  "km/h": ["km/h", 1], "UVI": ["", 1], "": ["", 1]
 };
 const unitOf = (u: string): [string, number] => UNITS[u.trim()] ?? ["?" + u.trim(), 1];
 
 interface Shown { num: number, unit: string, dec: number, raw: string }
+// a row of the failed sensor: "—" (and a note below). Right for ok:false, wrong for ok:true
+const isFailedRow = (text: string): boolean => /^\s*—/.test(text);
 const parseShown = (text: string): Shown | null => {
   const m = /^\s*(-?\d+(?:\.(\d+))?|NaN|-?Infinity)\s*(.*)$/.exec(text);
   if (!m) return null;
@@ -136,8 +140,10 @@ export const judgeRows = (truth: Record<string, TruthEntry>, rows: Row[]): Judge
   for (const r of rows) { const q = LABEL_Q[r.label]; if (q) byQ.set(q, r); }
   for (const [q, t] of Object.entries(truth)) {
     const row = byQ.get(q);
-    const shown = row ? parseShown(row.text) : null;
+    const failedRow = row !== undefined && isFailedRow(row.text);
+    const shown = row && !failedRow ? parseShown(row.text) : null;
     if (t.ok) {
+      if (failedRow) { out.push({ quantity: q, verdict: "WRONG_VALUE", cause: "valid value shown as failed", detail: "truth " + t.v + " " + t.u + ", row '" + row?.text + "'" }); continue; }
       if (!APP_HAS_ROW.has(q)) { out.push({ quantity: q, verdict: "UNSUPPORTED", cause: "no row in app", detail: "valid " + t.v + " " + t.u + " never shown" }); continue; }
       if (!row && t.v === 0 && NEVER_ZERO.has(q)) { out.push({ quantity: q, verdict: "OK", cause: "", detail: "" }); continue; }
       if (!row || !shown) {
@@ -152,7 +158,7 @@ export const judgeRows = (truth: Record<string, TruthEntry>, rows: Row[]): Judge
       if (tf !== sf) out.push({ quantity: q, verdict: "WRONG_UNIT", cause: "unit family " + sf + " for " + tf, detail: "truth " + t.v + " " + t.u + ", shown '" + row.text + "'" });
       else if (Number.isNaN(shown.num) || Math.abs(sv - tv) > tol) {
         const sameNumber = Math.abs(shown.num - (t.v as number)) <= 0.5 * Math.pow(10, -shown.dec) + 1e-9;
-        if (sameNumber && shown.unit.trim() !== t.u.trim() && !(t.u === "C" && shown.unit.trim() === "°")) {
+        if (sameNumber && shown.unit.trim() !== t.u.trim() && !(t.u === "C" && (shown.unit.trim() === "°" || shown.unit.trim() === "°C"))) {
           out.push({ quantity: q, verdict: "WRONG_UNIT", cause: "number of " + t.u + " labelled " + shown.unit.trim(), detail: "truth " + t.v + " " + t.u + ", shown '" + row.text + "'" });
         } else {
           out.push({ quantity: q, verdict: "WRONG_VALUE", cause: Number.isNaN(shown.num) ? "NaN shown" : "other number shown", detail: "truth " + t.v + " " + t.u + ", shown '" + row.text + "'" });
@@ -167,6 +173,19 @@ export const judgeRows = (truth: Record<string, TruthEntry>, rows: Row[]): Judge
     if (q in truth) continue;
     const shown = parseShown(row.text);
     if (shown && shown.num !== 0) out.push({ quantity: q, verdict: "LEFTOVER", cause: "number for quantity without sensor", detail: "shown '" + row.text + "'" });
+  }
+  return out;
+};
+
+// rows the scenario names explicitly (validity bits: no row, "—" row, 0 shown as 0)
+export const judgeExpectedRows = (expect: Record<string, string> | undefined, rows: Row[]): Judge[] => {
+  const out: Judge[] = [];
+  for (const [label, want] of Object.entries(expect ?? {})) {
+    const row = rows.find(r => r.label === label);
+    const got = row === undefined ? "absent" : isFailedRow(row.text) ? "failed" : row.text;
+    const good = want === "absent" || want === "failed" ? got === want : got.startsWith(want);
+    out.push(good ? { quantity: "row:" + label, verdict: "OK", cause: "", detail: "" }
+      : { quantity: "row:" + label, verdict: "WRONG_VALUE", cause: "row differs from the expectation", detail: "want '" + want + "', page shows '" + got + "'" });
   }
   return out;
 };
@@ -223,7 +242,7 @@ export const runScenario = async (sc: Scenario, kind: Finding["kind"], pre: Scen
   const page = renderInfo();
   if (page.crashed) return [mk({ quantity: "_page", verdict: "CRASH", cause: "render " + page.crashed.split(":")[0], detail: page.crashed })];
   if (page.empty) return [mk({ quantity: "_page", verdict: "EMPTY", cause: "cards missing", detail: "Info page without GPS/Sensors/Firmware cards" })];
-  const js: Judge[] = [...judgeRows(sc.truth, page.rows), ...judgeChips(sc.sens, page.chips, nodeSendsUv(sc))];
+  const js: Judge[] = [...judgeRows(sc.truth, page.rows), ...judgeChips(sc.sens, page.chips, nodeSendsUv(sc)), ...judgeExpectedRows(sc.rows, page.rows)];
   return js.map(mk);
 };
 

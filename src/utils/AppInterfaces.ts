@@ -156,7 +156,14 @@ export interface WxData {
     VBUS: number,
     VSHUNT: number,
     VAMP: number,
-    VPOW: number
+    VPOW: number,
+    // only if the node has a sample (ESP32 with UV sensor / anemometer), absent otherwise
+    UVI?: number,
+    WSPD?: number,   // km/h
+    WGST?: number,   // km/h
+    // validity bit masks of newer firmware, see utils/SensorValid.ts. Absent on older firmware
+    VOK?: number,
+    VBAD?: number
 }
 
 
@@ -300,7 +307,8 @@ export interface SensorSettingsS1 {
     UV?: boolean,    // --uv on/off
     UVF?: boolean,   // UV sensor found
     WIND?: boolean,  // --wind on/off
-    WINDP?: number   // GPIO of the anemometer (--windpin), 0 = none
+    WINDP?: number,  // GPIO of the anemometer (--windpin), 0 = none
+    WINDC?: number   // calibration of the anemometer (--windcal), km/h per Hz
 }
 
 // wifi settings interface

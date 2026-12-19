@@ -24,7 +24,7 @@ vi.mock("../../utils/NodeJson", async (orig) => {
   };
 });
 
-import { runAll, runScenario, resetStores, summarize, toMarkdown, judgeRows, Scenario } from "./harness";
+import { runAll, runScenario, resetStores, summarize, toMarkdown, judgeRows, judgeExpectedRows, Scenario } from "./harness";
 import { KNOWN_FINDINGS } from "./knownFindings";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -86,6 +86,15 @@ describe("app-sens replay", () => {
     expect(v("12.0 mA")).toBe("WRONG_VALUE");
     expect(judgeRows(t, [])[0].verdict).toBe("HIDDEN");
     expect(judgeRows({ current: { v: null, u: "mA", ok: false } }, [{ label: "VAMP", text: "0.0 mA" }])[0].verdict).toBe("STALE");
-    expect(judgeRows({ uv: { v: 3, u: "UVI", ok: true } }, [])[0].verdict).toBe("UNSUPPORTED");
+    expect(judgeRows({ uv: { v: 3, u: "UVI", ok: true } }, [])[0].verdict).toBe("HIDDEN");
+    expect(judgeRows({ uv: { v: 3.2, u: "UVI", ok: true } }, [{ label: "UV index", text: "3.2" }])[0].verdict).toBe("OK");
+    expect(judgeRows({ ntc: { v: 3, u: "C", ok: true } }, [])[0].verdict).toBe("UNSUPPORTED");
+    // failed row: "—" is right for ok:false and wrong for ok:true
+    const failedRow = [{ label: "VAMP", text: "— sensor not responding" }];
+    expect(judgeRows({ current: { v: null, u: "mA", ok: false } }, failedRow)[0].verdict).toBe("OK");
+    expect(judgeRows(t, failedRow)[0].verdict).toBe("WRONG_VALUE");
+    expect(judgeRows({ temp: { v: 0, u: "C", ok: true } }, [{ label: "Temp", text: "0.0 °C" }])[0].verdict).toBe("OK");
+    expect(judgeExpectedRows({ QNH: "absent", VAMP: "failed", Temp: "0.0" }, [...failedRow, { label: "Temp", text: "0.0 °C" }]).map(j => j.verdict)).toEqual(["OK", "OK", "OK"]);
+    expect(judgeExpectedRows({ QNH: "failed" }, [{ label: "QNH", text: "1013.0 hPa" }])[0].verdict).toBe("WRONG_VALUE");
   });
 });
