@@ -7,6 +7,15 @@ export default defineConfig({
   plugins: [
     react()
   ],
+  // dev server only: jeep-sqlite loads its own chunks at runtime, pre-bundling breaks their paths
+  optimizeDeps: {
+    exclude: ['jeep-sqlite'],
+    include: ['jeep-sqlite > sql.js', 'jeep-sqlite > localforage', 'jeep-sqlite > jszip', 'jeep-sqlite > browser-fs-access']
+  },
+  build: {
+    // same floor as .browserslistrc; the Vite default would need iOS 16.4
+    target: ['chrome79', 'edge79', 'firefox70', 'safari14', 'ios14']
+  },
   test: {
     globals: true,
     environment: 'jsdom',

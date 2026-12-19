@@ -2,7 +2,18 @@
 
 Branch `feat/mc5-dev`, based on `dd20430`. Contract: `mc5-app-api.md` (draft 2, 2026-12-19). Reference implementation:
 `~/WebDev/MCProxy-mc5/src/mcapp/mc5/` (Python) and `~/WebDev/webapp/src` (TypeScript, Vue). Port, do not reinvent.
-Status: reviewed by an independent critic (2026-12-20), waiting for approval. Wave L is done.
+Status: reviewed by an independent critic (2026-12-20), approved 2026-12-20.
+
+## State
+
+| Wave | State |
+| ---- | ----- |
+| L | Done, `6c2ad8b` |
+| 0 | Done. App runs in Chrome against the simulated node, config sync completes, messages survive a reload |
+| S | Next |
+
+Start the bench: in `~/WebDev/MCProxy-mc5key` run `uv run --with websockets python scripts/mc5_fake_applink.py --port 8002
+--control-port 18082 --password test --listen 5`, in this repository `npx vite --host 127.0.0.1 --port 5180`. In the app: LAN, 127.0.0.1.
 
 ## Operator decisions (2026-12-20)
 
