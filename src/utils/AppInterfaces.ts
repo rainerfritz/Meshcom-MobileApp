@@ -156,7 +156,11 @@ export interface WxData {
     VBUS: number,
     VSHUNT: number,
     VAMP: number,
-    VPOW: number
+    VPOW: number,
+    // live values, only while the sensor is on and has a sample (fw 4.41a): absent = no value
+    UVI?: number,   // UV index mean (LTR390, --uv on)
+    WSPD?: number,  // wind speed mean in km/h (--wind on)
+    WGST?: number   // wind gust in km/h (--wind on)
 }
 
 
@@ -300,7 +304,10 @@ export interface SensorSettingsS1 {
     UV?: boolean,    // --uv on/off
     UVF?: boolean,   // UV sensor found
     WIND?: boolean,  // --wind on/off
-    WINDP?: number   // GPIO of the anemometer (--windpin), 0 = none
+    WINDP?: number,  // GPIO of the anemometer (--windpin), 0 = none
+    WINDC?: number,  // anemometer calibration in km/h per Hz (--windcal), fw 4.41a
+    // INA226 values in the position beacon (--ina226 tx), only builds with the INA226, fw 4.41a
+    "226TX"?: boolean
 }
 
 // wifi settings interface
