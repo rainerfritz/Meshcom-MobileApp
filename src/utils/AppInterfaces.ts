@@ -428,7 +428,8 @@ export interface NodeSettingsS1 {
     MWAKE?: boolean, // a message wakes a display that is switched off (--msgwake), missing = older firmware
     LEDNF?: string, // LEDs not fitted, e.g. "CHGLED". Not used, SN leaves out BLED / CHGLED for them anyway
     BLEDS?: boolean, // board LED mode while BLED is on: true = steady, false = flash, missing = unknown / no board LED
-    BEEP?: boolean  // beeper on (--beep on/off), missing = board without beeper
+    BEEP?: boolean, // beeper on (--beep on/off), missing = board without beeper
+    POSPRE?: number // position precision, enum of --posprec (utils/PosPrecision.ts), only from SN2 (fw 4.41a)
 }
 
 // Third node settings json (fw 4.41a). Repeats keys of SN and SN1 that may be dropped there when SN / SN1
@@ -444,7 +445,8 @@ export interface NodeSettingsS2 {
     LEDNF?: string,
     NCON?: boolean,
     KISS?: number,
-    BEEP?: boolean
+    BEEP?: boolean,
+    POSPRE?: number // position precision (--posprec), enum, 0 = exact
 }
 
 // APRS Settings interface 

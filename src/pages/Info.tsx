@@ -30,6 +30,7 @@ import { Capacitor } from '@capacitor/core';
 import { inaReadings } from '../utils/Ina226';
 import { chargeInfo } from '../utils/BatteryCharge';
 import { wxLiveRows } from '../utils/WxLive';
+import { altInfoText } from '../utils/Altitude';
 import { sensorChips, SensorState } from '../utils/SensorChips';
 
 
@@ -278,7 +279,7 @@ const Info: React.FC = () => {
             <div className="mc-rows">
               {row("Latitude", gps_s.LAT.toFixed(4) + "°")}
               {row("Longitude", gps_s.LON.toFixed(4) + "°")}
-              {row("Altitude", gps_s.ALT + " m")}
+              {row("Altitude", altInfoText(gps_s.ALT))}
               {nodeSettings_s.GPS && row("Satellites", gps_s.SAT)}
               {nodeSettings_s.GPS && row("HDOP", gps_s.HDOP)}
               {row("Next POS", fmtNextPos(gps_s.NEXT))}
