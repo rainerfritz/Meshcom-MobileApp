@@ -458,6 +458,25 @@ ion-button.mc-pill {
   margin-bottom: 16px;
 }
 
+/* collapsible sub-section inside a card: a tappable row with a chevron */
+.mc-subfold-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 10px 2px;
+  border-top: 1px solid var(--mc-border);
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--mc-text);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.mc-subfold-head:active {
+  background: var(--mc-surface-2);
+}
+
 /* a card inside a fold is flat, the fold is already the card */
 .mc-fold .mc-card {
   background: none;
