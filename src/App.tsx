@@ -61,6 +61,9 @@ import ChatViewStore from './store/ChatViewStore';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import NodeInfoStore from './store/NodeInfoStore';
 import Mc5Store from './store/Mc5Store';
+import Mc5Keys from './pages/Mc5Keys';
+import { SignNotices } from './components/mc5/SignNotices';
+import { loadSignSwitch } from './mc5/signSwitch';
 import DatabaseService from './DBservices/DataBaseService';
 import ReconnectStore from './store/ReconnectStore';
 import LanLinkStore from './store/LanLinkStore';
@@ -113,6 +116,8 @@ const Appl: React.FC = () => {
       // the LAN card may have read its saved nodes before the DB (and the LanNodes table) was ready: reload them
       LanLinkStore.update(s => { s.savedVersion++; });
 
+      loadSignSwitch().catch(() => undefined);
+
       // auto reconnect setting and the last node. Off, unless the user switched it on
       try {
         const autoRec = await DataBaseService.getAppSetting(APP_SETTING_AUTO_RECONNECT);
@@ -156,6 +161,7 @@ const Appl: React.FC = () => {
     <IonReactRouter>
       <BleDiscoAlert />
       <ReconnectBanner />
+      <SignNotices />
       <IonTabs>
         <IonRouterOutlet swipeGesture={Capacitor.getPlatform() === 'ios' && !inChatView}>
           <Route path="/connect" element={<PageErrorBoundary name="Connect"><Tab1 /></PageErrorBoundary>} />
@@ -164,6 +170,7 @@ const Appl: React.FC = () => {
           <Route path="/map" element={<PageErrorBoundary name="Map"><Map /></PageErrorBoundary>} />
           <Route path="/mheard" element={<PageErrorBoundary name="MHeard"><Mheard /></PageErrorBoundary>} />
           <Route path="/info" element={<PageErrorBoundary name="Info"><Info /></PageErrorBoundary>} />
+          <Route path="/mc5keys" element={<PageErrorBoundary name="Signature keys"><Mc5Keys /></PageErrorBoundary>} />
           <Route path="/" element={<Navigate to="/connect" replace />} />
         </IonRouterOutlet>
         <IonTabBar slot="bottom">

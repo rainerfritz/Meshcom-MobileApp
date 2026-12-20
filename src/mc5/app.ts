@@ -7,16 +7,20 @@ import DatabaseService from "../DBservices/DataBaseService";
 import mc5Db from "../DBservices/Mc5Db";
 import type { Mc5Db } from "../DBservices/Mc5Db";
 import type { SentState } from "../DBservices/mc5/objects";
+import AppActiveState from "../store/AppActive";
 import BLEconnStore from "../store/BLEconnected";
 import BleConfigFinish from "../store/BLEConfFin";
-import Mc5Store, { addObject, dropText, markSeen, putText, putTransfer, setObjects, setStatus, tick, updateMc5 } from "../store/Mc5Store";
+import Mc5Store, { addObject, dropText, markSeen, putMark, putNotice, putText, putTransfer, setKeys, setObjects, setStatus, tick, updateMc5 } from "../store/Mc5Store";
 import TransportStore from "../transport/TransportStore";
 import ConfigObject from "../utils/ConfigObject";
 import LogS from "../utils/LogService";
 import { KeepAwakeGuard } from "./keepAwake";
 import type { KeepAwakePlugin } from "./keepAwake";
+import { keySecret } from "./keySecret";
+import type { SecretBackend } from "./keyService";
 import { Mc5Session } from "./session";
 import { guarded, reasonOf, safe } from "./sessionGuard";
+import { Signing } from "./signing";
 import { Reason } from "./types";
 import type { SendFrame, TransferStateName } from "./types";
 
@@ -29,6 +33,7 @@ export interface Mc5AppDeps {
   awake: KeepAwakePlugin;
   log(level: number, msg: string): void;
   now?: () => number;
+  secret?: SecretBackend;
 }
 
 // the database knows one state for everything that has not ended
@@ -37,16 +42,27 @@ const sentState = (s: TransferStateName): SentState => (ENDED.includes(s) ? (s a
 
 export class Mc5App {
   readonly session: Mc5Session;
+  readonly signing: Signing;
   private readonly guard: KeepAwakeGuard;
   private readonly now: () => number;
   private ticker: ReturnType<typeof setInterval> | null = null;
   private stopped = false;
   private loaded: Promise<void> = Promise.resolve();
+  private keysLoaded: Promise<void> | null = null;
 
   constructor(private readonly d: Mc5AppDeps) {
     const { db } = d;
     this.now = d.now ?? Date.now;
     this.guard = new KeepAwakeGuard(d.awake, this.now);
+    this.signing = new Signing({
+      db, secret: d.secret ?? keySecret(), log: d.log, now: this.now, steady: () => performance.now(), random: Math.random,
+      status: () => this.session.status(),
+      send: (f) => this.session.sendFrame(f),
+      keysChanged: (v) => updateMc5((m) => setKeys(m, v)),
+      mark: (mk, force) => updateMc5((m) => putMark(m, mk, force)),
+      notice: (n) => updateMc5((m) => putNotice(m, n)),
+    });
+    const signed = this.signing.hooks();
     this.session = new Mc5Session({
       send: d.send, blocks: db.blocks, xids: db.xids, isBlocked: (c) => d.isBlocked(c), now: this.now, sha256, random: Math.random,
       texts: {
@@ -68,13 +84,18 @@ export class Mc5App {
         failRunning: () => db.objects.closeInterrupted(Reason.timeout),
       },
       events: {
-        status: (s) => { db.setOwnCall(s.call); updateMc5((m) => setStatus(m, s)); },
+        status: (s) => {
+          db.setOwnCall(s.call);
+          const before = Mc5Store.getRawState().status;
+          updateMc5((m) => setStatus(m, s));
+          if (s.call !== before.call) this.showKeys(); // what is sent and when depends on the callsign
+        },
         transfer: (p, objectId) => { this.guard.onTransfer(p); updateMc5((m) => putTransfer(m, p, this.now(), objectId)); },
         stored: (e) => { void this.refresh(e.objectId); },
-        text: (e) => updateMc5((m) => putText(m, e)),
+        text: (e) => { this.signing.text(e); updateMc5((m) => putText(m, e)); },
         log: d.log,
       },
-      hooks: { tick: () => updateMc5((m) => tick(m, this.now())) },
+      hooks: { ...signed, tick: () => { updateMc5((m) => tick(m, this.now())); signed.tick?.(); } },
     });
   }
 
@@ -88,12 +109,14 @@ export class Mc5App {
     this.ticker ??= setInterval(() => this.onTick(), 1000);
     void guarded(() => this.d.db.housekeeping()).catch((e: unknown) => this.d.log(4, `housekeeping failed: ${reasonOf(e)}`));
     const started = guarded(() => this.session.start()).catch((e: unknown) => this.d.log(4, `session start failed: ${reasonOf(e)}`));
+    this.keysLoaded ??= this.signing.load(); // never rejects; the place of the private key opens with the main database
     this.loaded = started.then(() => guarded(() => this.refresh(null))).catch(() => undefined);
   }
 
   /** The link to the node went up (the hello is sent) or down. */
   link(up: boolean): void {
     this.session.connected(up);
+    if (!up) this.signing.linkLost();
     this.guard.linkChanged(up);
   }
 
@@ -115,6 +138,17 @@ export class Mc5App {
     this.session.stop();
     this.guard.stop();
     this.onTick();
+  }
+
+  private showKeys(): void {
+    updateMc5((m) => (m.keys.ready ? setKeys(m, this.signing.keys.view()) : m));
+  }
+
+  /** "Clear Text Msgs": the marks go with the messages they stand at. */
+  async clearMarks(): Promise<void> {
+    this.signing.proofs.clear();
+    updateMc5((m) => ({ ...m, marks: {} }));
+    await this.d.db.marks.removeAll();
   }
 
   private reload(): void {
@@ -196,6 +230,7 @@ export async function startMc5(): Promise<void> {
     BLEconnStore.subscribe((s) => s.ble_connected, (up) => {
       if (!up) a.link(false);
     }),
+    AppActiveState.subscribe((s) => s.active, (active) => { if (!active) a.signing.hurry(); }),
     BleConfigFinish.subscribe((s) => s.BleConfFin, (fin) => { if (fin) a.session.configDone(); }),
   ];
   a.link(helloSent && BLEconnStore.getRawState().ble_connected);

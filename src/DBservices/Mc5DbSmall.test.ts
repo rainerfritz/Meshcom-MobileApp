@@ -4,7 +4,6 @@ import { ID_MASK } from "../mc5/proof";
 import type { ProofMark } from "../mc5/types";
 import { b64ToBytes, bytesToB64 } from "./mc5/b64";
 import { DAY_MS } from "./mc5/driver";
-import { markRank } from "./mc5/marks";
 import { bytes, rig } from "./mc5/testKit";
 import { sqliteTestDriver } from "./mc5/sqliteTestDriver";
 import { Mc5Db } from "./Mc5Db";
@@ -93,37 +92,37 @@ describe("texts", () => {
 
 describe("marks", () => {
   const m = (state: ProofMark["state"], old = false, over: Partial<ProofMark> = {}): ProofMark => ({
-    call: "DL1ABC", msgId: 0x1234, hashHex: "0123456789abcdef", state, old, keyNumberHex: "aabbccdd", at: 1000, ...over,
+    call: "DL1ABC", msgId: 0x1234, hashHex: "0123456789abcdef", state, old, keyHex: "ab".repeat(32), at: 1000, ...over,
   });
 
-  it("ranks like ProofBook", () => {
-    const order = [markRank("confirmed", false), markRank("wrong_key", false), markRank("signed_unknown", false), markRank("signed_unknown", true), markRank("not_signed", false)];
-    expect(order).toEqual([0, 1, 2, 3, 4]);
-  });
-
-  it("a better state is never overwritten by a worse one, except by wrong_key", async () => {
+  it("one per key; a fresh proof takes the place of an old one of the same key, not the other way round", async () => {
     const { db } = rig();
-    expect(await db.marks.upsert(m("not_signed", false, { keyNumberHex: "" }))).toBe(true);
-    expect(await db.marks.upsert(m("signed_unknown", true))).toBe(true); // better than not_signed
-    expect(await db.marks.upsert(m("signed_unknown", false))).toBe(true);
-    expect(await db.marks.upsert(m("confirmed"))).toBe(true);
-    expect(await db.marks.upsert(m("signed_unknown"))).toBe(false);
-    expect(await db.marks.upsert(m("signed_unknown", true))).toBe(false);
-    expect(await db.marks.upsert(m("not_signed", false, { keyNumberHex: "" }))).toBe(false);
-    expect((await db.marks.list("DL1ABC", [0x1234]))[0].state).toBe("confirmed");
-    expect(await db.marks.upsert(m("confirmed", false, { at: 2000 }))).toBe(true); // equal: refreshed
-    expect((await db.marks.list("DL1ABC", [0x1234]))[0].at).toBe(2000);
-    expect(await db.marks.upsert(m("wrong_key", false, { at: 3000 }))).toBe(true); // a revocation wins
-    expect(await db.marks.upsert(m("signed_unknown"))).toBe(false); // and stays
-    expect(await db.marks.upsert(m("confirmed"))).toBe(true); // confirmed is still the best
+    expect(await db.marks.upsert(m("signed", true))).toBe(true);
+    expect(await db.marks.upsert(m("signed"))).toBe(true);
+    expect(await db.marks.upsert(m("signed", true))).toBe(false);
+    expect(await db.marks.upsert(m("signed", false, { at: 2000 }))).toBe(false); // the first time counts
+    expect(await db.marks.upsert(m("signed", false, { at: 1000 + 31 * 60_000 }))).toBe(true); // the number is used again
+    expect(await db.marks.upsert(m("signed", false, { keyHex: "cd".repeat(32) }))).toBe(true);
+    expect((await db.marks.list("DL1ABC", [0x1234])).map((r) => r.keyHex.slice(0, 2)).sort()).toEqual(["ab", "cd"]);
+  });
+
+  it("force counts whatever stands there; recent() gives the newest, of one callsign or of all", async () => {
+    const { db, clk } = rig();
+    await db.marks.upsert(m("signed_own", false, { keyHex: "" }));
+    expect(await db.marks.upsert(m("not_signed", false, { keyHex: "" }), true)).toBe(true);
+    clk.t += 1000;
+    await db.marks.upsert(m("signed", false, { call: "DK5EN-1" }));
+    expect((await db.marks.recent()).map((r) => [r.call, r.state])).toEqual([["DK5EN-1", "signed"], ["DL1ABC", "not_signed"]]);
+    expect((await db.marks.recent(10, "DL1ABC")).map((r) => r.call)).toEqual(["DL1ABC"]);
+    expect(await db.marks.recent(1)).toHaveLength(1);
   });
 
   it("is keyed by callsign, masked id and hash; ids that differ only in bits 10 and 11 are one", async () => {
     const { db } = rig();
-    await db.marks.upsert(m("confirmed"));
-    await db.marks.upsert(m("signed_unknown", false, { hashHex: "ffffffffffffffff" }));
-    await db.marks.upsert(m("not_signed", false, { call: "DK5EN-1", keyNumberHex: "" }));
-    await db.marks.upsert(m("confirmed", false, { msgId: 0x1234 | 0xc00 }));
+    await db.marks.upsert(m("signed"));
+    await db.marks.upsert(m("signed", false, { hashHex: "ffffffffffffffff" }));
+    await db.marks.upsert(m("not_signed", false, { call: "DK5EN-1", keyHex: "" }));
+    await db.marks.upsert(m("signed", false, { msgId: 0x1234 | 0xc00 }));
     expect(((0x1234 | 0xc00) & ID_MASK) >>> 0).toBe(0x1234 & ID_MASK);
     const rows = await db.marks.list("DL1ABC", [0x1234, 0x1234 | 0x400, 0x9999]);
     expect(rows.map((r) => r.hashHex).sort()).toEqual(["0123456789abcdef", "ffffffffffffffff"]);
@@ -134,16 +133,16 @@ describe("marks", () => {
 
   it("lists many ids (chunked), skips broken rows, refuses junk, removeAll and prune", async () => {
     const { db, drv, clk } = rig();
-    for (let i = 0; i < 450; i += 1) await db.marks.upsert(m("signed_unknown", false, { msgId: i * 4096 }));
+    for (let i = 0; i < 450; i += 1) await db.marks.upsert(m("signed", false, { msgId: i * 4096 }));
     expect(await db.marks.list("DL1ABC", Array.from({ length: 450 }, (_, i) => i * 4096))).toHaveLength(450);
     expect(await db.marks.list("DL1ABC", Array.from({ length: 900 }, (_, i) => i * 4096))).toHaveLength(450); // 500 ids at most
     drv.raw.prepare("UPDATE marks SET state = 'bogus' WHERE msg_id = 0").run();
     expect(await db.marks.list("DL1ABC", [0])).toEqual([]);
-    for (const bad of [m("confirmed", false, { hashHex: "xx" }), m("confirmed", false, { call: "" }), m("confirmed", false, { keyNumberHex: "zz" }), m("confirmed", false, { msgId: -1 })]) {
+    for (const bad of [m("signed", false, { hashHex: "xx" }), m("signed", false, { call: "" }), m("signed", false, { keyHex: "zz" }), m("signed", false, { msgId: -1 })]) {
       await expect(db.marks.upsert(bad)).rejects.toThrow();
     }
     clk.t += 31 * DAY_MS;
-    await db.marks.upsert(m("confirmed", false, { msgId: 77 * 4096, at: 5 }));
+    await db.marks.upsert(m("signed", false, { msgId: 900 * 4096, at: 5 }));
     await db.housekeeping();
     expect(drv.raw.prepare("SELECT COUNT(*) AS n FROM marks").get()).toEqual({ n: 1 });
     await db.marks.removeAll();

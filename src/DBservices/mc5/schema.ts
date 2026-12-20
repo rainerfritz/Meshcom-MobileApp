@@ -43,7 +43,7 @@ const V1: MigrationStep = [
   "CREATE INDEX texts_at ON texts (at)",
   `CREATE TABLE marks (
     call TEXT NOT NULL, msg_id INTEGER NOT NULL, hash TEXT NOT NULL, state TEXT NOT NULL, old INTEGER NOT NULL,
-    key_number TEXT NOT NULL, at INTEGER NOT NULL, stored INTEGER NOT NULL, PRIMARY KEY (call, msg_id, hash))`,
+    public_key TEXT NOT NULL, at INTEGER NOT NULL, stored INTEGER NOT NULL, PRIMARY KEY (call, msg_id, hash, public_key))`,
   "CREATE INDEX marks_stored ON marks (stored)",
   `CREATE TABLE heard_keys (
     call TEXT NOT NULL, body TEXT NOT NULL, heard INTEGER NOT NULL, confirmed INTEGER NOT NULL,

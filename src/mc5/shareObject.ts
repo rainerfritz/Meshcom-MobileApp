@@ -84,9 +84,12 @@ export async function shareObject(o: StoredObject, data: Uint8Array, deps: Share
   const sniffed = o.kind === Kind.image ? sniffImage(data) : null;
   const name = safeFileName(o, sniffed?.format ?? Format.other);
   const bytes = o.kind === Kind.voice ? Uint8Array.from([...C2_HEADER, ...data]) : data;
+  await shareBytes(name, bytes, sniffed ? mimeOf({ kind: o.kind, format: sniffed.format }) : "application/octet-stream", deps);
+}
 
+/** `name` must be safe to write already. */
+export async function shareBytes(name: string, bytes: Uint8Array, type: string, deps: ShareDeps = realDeps()): Promise<void> {
   if (!deps.isNative()) {
-    const type = sniffed ? mimeOf({ kind: o.kind, format: sniffed.format }) : "application/octet-stream";
     deps.download(new Blob([bytes as BlobPart], { type }), name);
     return;
   }

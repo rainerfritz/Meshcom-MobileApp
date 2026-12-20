@@ -1,4 +1,5 @@
 
+import { mc5App } from '../mc5/app';
 import { IonContent, IonHeader, IonPage, IonText, IonTitle, IonToolbar, IonLabel, IonInput, IonItem, IonButton, IonToggle, IonRange, IonIcon, IonSelect, IonSelectOption, IonAlert, useIonViewDidEnter, InputCustomEvent, ToggleCustomEvent } from '@ionic/react';
 import { useEffect, useRef, useState } from 'react';
 import {useBLE} from '../hooks/BleHandler';
@@ -3864,7 +3865,7 @@ const Tab2: React.FC = () => {
             </div>
             {shAdvSetting ? <>
               <IonButton className="mc-action" expand="block" color="danger" fill='outline' slot='start' onClick={()=>deletePositions()}>Clear received nodes</IonButton>
-              <IonButton className="mc-action" expand="block" color="danger" fill='outline' slot='start' onClick={()=>DataBaseService.clearTextMessages()}>Clear Text Msgs</IonButton>
+              <IonButton className="mc-action" expand="block" color="danger" fill='outline' slot='start' onClick={()=>{ DataBaseService.clearTextMessages(); mc5App().clearMarks().catch(() => undefined); }}>Clear Text Msgs</IonButton>
               <IonButton className="mc-action" expand="block" color="danger" fill='outline' slot='start' onClick={()=>MheardStaticStore.clearMheards()}>Clear Mheards</IonButton>
               <IonButton className="mc-action" expand="block" color="danger" fill='outline' slot='start' onClick={()=>clearAllBLEPins_()}>Clear All BLE PINs</IonButton>
 

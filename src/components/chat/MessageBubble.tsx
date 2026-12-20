@@ -6,7 +6,9 @@ import type { AckDisplayState } from '../../utils/PnRetry';
 import { MsgTxtLink } from '../MsgTxtLink';
 import { msgType } from './chatUtils';
 import { EmcomBadge } from '../mc5/EmcomPicker';
+import { ProofMarkView } from '../mc5/ProofMark';
 import { stripEmcom } from '../../mc5/rawText';
+import type { ShownMark } from '../../mc5/types';
 
 interface MessageBubbleProps {
   msg: MsgType;
@@ -14,12 +16,16 @@ interface MessageBubbleProps {
   activeChatFilter: string | null;
   // ack state to show for this message (own DMs turn "unconfirmed" after the timeout without ACK)
   ackState: AckDisplayState;
+  // signature: the mark of this message, whether a missing one is worth a word, and the way to the keys
+  mark?: ShownMark | null;
+  showUnsigned?: boolean;
+  onOpenKey?: (call: string) => void;
   onPress: () => void;
   onRelease: (msgNr: number) => void;
 }
 
 // one message of the chat; touch start/end feed the long press that opens the message actionsheet
-const MessageBubble: React.FC<MessageBubbleProps> = ({ msg, ownCall, activeChatFilter, ackState, onPress, onRelease }) => (
+const MessageBubble: React.FC<MessageBubbleProps> = ({ msg, ownCall, activeChatFilter, ackState, mark = null, showUnsigned = false, onOpenKey, onPress, onRelease }) => (
   <div onTouchStart={onPress} onTouchEnd={() => onRelease(msg.msgNr)} className={msgType(msg, ownCall)}>
 
     <div className="ion-text-start msg-meta-line">
@@ -54,6 +60,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ msg, ownCall, activeChatF
       <MsgTxtLink msgTxt={stripEmcom(msg.msgTXT).text} />
 
     </div>
+    <ProofMarkView mark={mark} showUnsigned={showUnsigned} onOpen={onOpenKey} />
     <div className='chkIcon'>
 
       {msg.fromCall === ownCall ? <>

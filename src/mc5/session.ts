@@ -17,7 +17,7 @@ import { parseRawText } from "./rawText";
 import { TransferEffects } from "./sessionEffects";
 import { reasonOf, safe } from "./sessionGuard";
 import { SentObjects } from "./sessionObjects";
-import { classOf, isCancelOut, isTextFrame, isTxFrame, OP_QUERY, refOfFrame, SendQueue, xidOfFrame } from "./sessionQueue";
+import { classOf, isCancelOut, isSignFrame, isTextFrame, isTxFrame, OP_QUERY, refOfFrame, SendQueue, xidOfFrame } from "./sessionQueue";
 import { TextPipe } from "./sessionSend";
 import { Mc5Error } from "./sessionTypes";
 import type { Mc5SessionDeps, SendTextParams, StartObjectParams } from "./sessionTypes";
@@ -62,7 +62,9 @@ export class Mc5Session {
   private badAskAt: number | null = null;
 
   constructor(private readonly d: Mc5SessionDeps) {
-    this.queue = new SendQueue((f) => d.send(f), d.now, (l, m) => this.log(l, m));
+    this.queue = new SendQueue((f) => d.send(f), d.now, (l, m) => this.log(l, m), undefined, (f, tried) => {
+      if (isSignFrame(f)) safe((l, m) => this.log(l, m), "hook lost", () => this.d.hooks?.lost?.(f[2] as number, refOfFrame(f), tried));
+    });
     this.transfers = new Transfers({ store: d.blocks, xids: d.xids, now: d.now, sha256: d.sha256, random: d.random, isBlocked: d.isBlocked });
     this.objects = new SentObjects(d.objects, (l, m) => this.log(l, m), d.now);
     this.fx = new TransferEffects({ queue: this.queue, objects: this.objects, events: d.events, log: (l, m) => this.log(l, m), put: (f, e) => this.put(f, e) });

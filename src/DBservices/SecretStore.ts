@@ -10,7 +10,7 @@ import LogS from "../utils/LogService";
 import { withConnLock } from "./ConnLock";
 import { isConnGone } from "./ConnGone";
 
-export type SecretKind = "lan" | "pin";
+export type SecretKind = "lan" | "pin" | "mc5key";
 
 const SECRETS_DB = "meshcom_secrets";
 
@@ -42,6 +42,7 @@ export const migrateSecrets = async (
 class SecretStore {
   private static setupDone: Promise<boolean> | null = null;
   private static ok = false;
+  private static waiting: (() => void)[] = [];
   private static conn: SQLiteConnection | null = null;
 
   // Once per app run, before the main database gets its connection (DatabaseService.checkDbConn waits for it):
@@ -50,14 +51,27 @@ class SecretStore {
     if (SecretStore.setupDone === null) {
       SecretStore.conn = conn;
       SecretStore.setupDone = SecretStore.doSetup(conn);
+      void SecretStore.setupDone.then(() => SecretStore.waiting.splice(0).forEach(go => go()));
     }
     return SecretStore.setupDone;
   }
 
-  private static async doSetup(conn: SQLiteConnection): Promise<boolean> {
+  // Once more after a failed setup (the keychain of the phone was locked). Only when the passphrase is there already: making
+  // one closes all connections of the plugin, also that of the main database.
+  static retrySetup(): Promise<boolean> {
+    const conn = SecretStore.conn;
+    const last = SecretStore.setupDone;
+    if (conn === null || last === null) return Promise.resolve(false);
+    const next = last.then(async (ok) => ok || await SecretStore.doSetup(conn, false));
+    SecretStore.setupDone = next;
+    return next;
+  }
+
+  private static async doSetup(conn: SQLiteConnection, mayMake = true): Promise<boolean> {
     if (!Capacitor.isNativePlatform()) return false;
     try {
       if (!(await conn.isSecretStored()).result) {
+        if (!mayMake) throw new Error("no passphrase yet, it is made at the next app start");
         LogS.log(0, "[SECRETS] making the key of the secrets database");
         await conn.setEncryptionSecret(randomPassphrase());
       }
@@ -114,6 +128,16 @@ class SecretStore {
     }
   }
 
+  // Resolves when the setup has ended, or after `limitMs` without one: the main database starts it, and somebody who
+  // reads at app start may come first.
+  static whenSetup(limitMs = 15_000): Promise<void> {
+    if (SecretStore.setupDone !== null) return SecretStore.setupDone.then(() => undefined);
+    return new Promise(resolve => {
+      SecretStore.waiting.push(resolve);
+      setTimeout(resolve, limitMs);
+    });
+  }
+
   static async available(): Promise<boolean> {
     if (SecretStore.setupDone === null) return false;
     return await SecretStore.setupDone;
@@ -129,6 +153,15 @@ class SecretStore {
       LogS.log(1, "[SECRETS] read failed: " + e);
       return null;
     }
+  }
+
+  // Like get(), but a store that cannot be read throws: the caller must not take "not readable" for "not there"
+  // (an own MeshCom 5 key would be replaced by a new one).
+  static async read(kind: SecretKind, id: string): Promise<string | null> {
+    if (!(await SecretStore.available())) throw new Error("the secrets database is not available");
+    const db = await SecretStore.openDb();
+    const res = await db.query("SELECT value FROM secrets WHERE kind = ? AND id = ?;", [kind, id]);
+    return res.values && res.values.length > 0 ? res.values[0].value as string : null;
   }
 
   // true when the store holds the value

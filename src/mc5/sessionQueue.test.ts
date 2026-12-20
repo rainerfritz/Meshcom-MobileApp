@@ -112,4 +112,23 @@ describe("send queue", () => {
     expect(q.length).toBe(0);
     expect(logs.length).toBeGreaterThan(0);
   });
+
+  it("tells of every frame it took and did not write: dropped, refused, pushed out, hanging, link down", async () => {
+    const r = rig(3);
+    r.q.push([fr(0x08, 1)], 3);
+    r.q.push([fr(0x08, 2)], 3);
+    r.q.push([fr(0x09, 3)], 3);
+    r.q.dropIf((f) => f[5] === 2);
+    expect(r.lost).toEqual(["8.2"]);
+    await r.finish(false);
+    expect(r.lost).toEqual(["8.2", "8.1?"]);
+    for (const n of [4, 5, 6]) r.q.push([fr(0x08, n)], 3); // 3 is being written
+    r.q.push([fr(DATA, 7)], 2);
+    expect(r.lost).toEqual(["8.2", "8.1?", "8.6"]);
+    await vi.advanceTimersByTimeAsync(WRITE_LIMIT_MS);
+    r.q.tick();
+    expect(r.lost).toEqual(["8.2", "8.1?", "8.6", "9.3?"]);
+    r.q.clear(); // 7 is being written, its result still comes
+    expect(r.lost).toEqual(["8.2", "8.1?", "8.6", "9.3?", "8.4", "8.5"]);
+  });
 });

@@ -15,7 +15,7 @@ Status: reviewed by an independent critic (2026-12-20), approved 2026-12-20.
 | 1    | Done. Frames and signatures equal to McApp in both directions, transfer logic checked against the firmware, three review rounds. 1,111 tests. Real photos, a fake microphone and forged signatures tried in Chrome. Not tried: phones, real node                                                |
 | 2    | Done. Storage, text sending, session and store wired to BLE and LAN. Against the simulated node in Chrome: texts in pieces, lost SENT, link drop in both directions with equal SHA-256, mode 5 to 4 and back, refused and failed transfers, app restart. Not tried: phones, real node, real BLE |
 | 3    | Done. "+" menu with photo, picture, voice and file, EMCOM levels, objects and unsent texts in the chat, sharing, licence texts. Checked in Chrome at 390 and 320 px, light and dark; one review round, 16 points fixed. Not tried: phones, real node                                            |
-| 4    | In work: key service, proof service and key file written; key page, marks and wiring next                                                                                                                                                                                                       |
+| 4    | Done. Own key with export, import and replacement, keys of other stations, marks in the chat, signed sending. Checked in Chrome: all mark states, own signed message, new key with revocation first, mode 5 to 4 and back, node restart; two review rounds. Not tried: phones, real node        |
 
 Start the bench: in `~/WebDev/MCProxy-mc5key` run `uv run --with websockets python scripts/mc5_fake_applink.py --port 8002
 --control-port 18082 --password test --listen 5`, in this repository `npx vite --host 127.0.0.1 --port 5180`. In the app: LAN, 127.0.0.1.
@@ -211,6 +211,16 @@ Wave 2, how to use the transfer logic: call `frameParts()` and `tickParts()` and
 frame before passing the next; `tick` once a second also while the link is down; `linkLost()` on every disconnect. Storage rules stand at the top
 of `src/mc5/transferIn.ts`: `open()` of a finished object answers the full map, `finish()` the same id every time, put is safe to repeat;
 the consumer of `stored` tells objects apart by id. After a wait for the node (up to 10 minutes) the state shown is "waiting" with reason 0.
+
+Wave 4, how signatures are shown:
+
+- Stored is evidence, not a verdict: which key signed exactly this text (callsign, number, text hash, full public key). `judge.ts` makes the
+  verdict at display from the keys known now. A forged text with the same number has no evidence, and a stranger cannot push out a genuine mark.
+- A signature is "old" when its time and the arrival of the message are more than 30 minutes apart.
+- A long text is only judged whole. Up to four variants per part are kept, every whole text is hashed once when a part arrives.
+- A replaced key is declared invalid by radio before the new one goes out. The revocation is kept until 330 s with the link up have passed
+  without an error of the node. Only the node with the same callsign can send it; the key page says where it is still waiting.
+- The node takes 3 keys per hour. A refused key is shown, not tried again by itself.
 
 The fake node in `transferNode.ts` is simpler than the firmware: no check phase after the last block, free at once after CANCEL.
 

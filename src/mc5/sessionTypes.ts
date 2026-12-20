@@ -33,6 +33,8 @@ export interface Mc5Hooks {
   proof?(frame: ProofRxFrame): void;
   key?(frame: KeyRxFrame): void;
   error?(frame: ErrorFrame): void;
+  /** A frame sendFrame() took that was not written to the node; `tried`: not surely. */
+  lost?(operation: number, ref: number, tried: boolean): void;
   linkUp?(): void;
   tick?(): void;
 }

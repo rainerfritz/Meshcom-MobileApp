@@ -1,0 +1,111 @@
+{
+  "about": "Key file vectors (src/mc5/keyFile.ts header describes the format). Every seed here is a PUBLIC TEST KEY (bytes counting up from an offset), never use it for real. Generated with node:crypto (pbkdf2Sync, aes-256-gcm), not with the app code. password is the raw text, the key is derived from its NFKC form. file is the exact text of the key file. bad: reading file with password must fail with reason. 'wrong password' uses another password than the one that made the file.",
+  "good": [
+    {
+      "name": "plain ascii password",
+      "password": "correct horse battery",
+      "seed_hex": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "pub": "03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8",
+      "fingerprint": "5647 5aa7 5463 474c",
+      "call": "DK5EN-1",
+      "created": 1797731009,
+      "file": "{\"type\":\"meshcom-mc5-key\",\"v\":1,\"call\":\"DK5EN-1\",\"created\":1797731009,\"pub\":\"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"kdf\":\"pbkdf2-sha256\",\"rounds\":600000,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\",\"iv\":\"AgICAgICAgICAgIC\",\"data\":\"Taeo1ktmmpPUnlqozCNlN7o4DKilGRtBFQW7AkXyvfebxi6YoyrT8b/MPjfQ0Y3M\"}"
+    },
+    {
+      "name": "password changes under NFKC, slash in callsign",
+      "password": "ﬁnale Ｐａｓｓ ①②③ ö",
+      "seed_hex": "6465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f80818283",
+      "pub": "0bbc346a57667c380120bd9c7fd7e51d2c5fdfea37cd2f5bf405b2c6bf6f2d78",
+      "fingerprint": "5540 ee3d e4e0 9522",
+      "call": "OE1/DK5EN",
+      "created": 1700000000,
+      "file": "{\"type\":\"meshcom-mc5-key\",\"v\":1,\"call\":\"OE1/DK5EN\",\"created\":1700000000,\"pub\":\"0bbc346a57667c380120bd9c7fd7e51d2c5fdfea37cd2f5bf405b2c6bf6f2d78\",\"kdf\":\"pbkdf2-sha256\",\"rounds\":600000,\"salt\":\"AwMDAwMDAwMDAwMDAwMDAw==\",\"iv\":\"BAQEBAQEBAQEBAQE\",\"data\":\"mg6RfAX8IW1NuZWSVvXTOfjCIR/pFfy740u3v8FltPaOwB5bxmGyTBPblhtfFU2s\"}"
+    }
+  ],
+  "bad": [
+    {
+      "name": "not json",
+      "password": "correct horse battery",
+      "file": "not json at all",
+      "reason": "not_a_key_file"
+    },
+    {
+      "name": "json array",
+      "password": "correct horse battery",
+      "file": "[]",
+      "reason": "not_a_key_file"
+    },
+    {
+      "name": "wrong type",
+      "password": "correct horse battery",
+      "file": "{\"type\":\"other\",\"v\":1,\"call\":\"DK5EN-1\",\"created\":1797731009,\"pub\":\"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"kdf\":\"pbkdf2-sha256\",\"rounds\":600000,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\",\"iv\":\"AgICAgICAgICAgIC\",\"data\":\"Taeo1ktmmpPUnlqozCNlN7o4DKilGRtBFQW7AkXyvfebxi6YoyrT8b/MPjfQ0Y3M\"}",
+      "reason": "not_a_key_file"
+    },
+    {
+      "name": "newer version",
+      "password": "correct horse battery",
+      "file": "{\"type\":\"meshcom-mc5-key\",\"v\":2,\"call\":\"DK5EN-1\",\"created\":1797731009,\"pub\":\"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"kdf\":\"pbkdf2-sha256\",\"rounds\":600000,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\",\"iv\":\"AgICAgICAgICAgIC\",\"data\":\"Taeo1ktmmpPUnlqozCNlN7o4DKilGRtBFQW7AkXyvfebxi6YoyrT8b/MPjfQ0Y3M\"}",
+      "reason": "newer"
+    },
+    {
+      "name": "rounds 1000",
+      "password": "correct horse battery",
+      "file": "{\"type\":\"meshcom-mc5-key\",\"v\":1,\"call\":\"DK5EN-1\",\"created\":1797731009,\"pub\":\"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"kdf\":\"pbkdf2-sha256\",\"rounds\":1000,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\",\"iv\":\"AgICAgICAgICAgIC\",\"data\":\"Taeo1ktmmpPUnlqozCNlN7o4DKilGRtBFQW7AkXyvfebxi6YoyrT8b/MPjfQ0Y3M\"}",
+      "reason": "damaged"
+    },
+    {
+      "name": "kdf other",
+      "password": "correct horse battery",
+      "file": "{\"type\":\"meshcom-mc5-key\",\"v\":1,\"call\":\"DK5EN-1\",\"created\":1797731009,\"pub\":\"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"kdf\":\"scrypt\",\"rounds\":600000,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\",\"iv\":\"AgICAgICAgICAgIC\",\"data\":\"Taeo1ktmmpPUnlqozCNlN7o4DKilGRtBFQW7AkXyvfebxi6YoyrT8b/MPjfQ0Y3M\"}",
+      "reason": "damaged"
+    },
+    {
+      "name": "salt not canonical base64",
+      "password": "correct horse battery",
+      "file": "{\"type\":\"meshcom-mc5-key\",\"v\":1,\"call\":\"DK5EN-1\",\"created\":1797731009,\"pub\":\"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"kdf\":\"pbkdf2-sha256\",\"rounds\":600000,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAR==\",\"iv\":\"AgICAgICAgICAgIC\",\"data\":\"Taeo1ktmmpPUnlqozCNlN7o4DKilGRtBFQW7AkXyvfebxi6YoyrT8b/MPjfQ0Y3M\"}",
+      "reason": "damaged"
+    },
+    {
+      "name": "pub upper case",
+      "password": "correct horse battery",
+      "file": "{\"type\":\"meshcom-mc5-key\",\"v\":1,\"call\":\"DK5EN-1\",\"created\":1797731009,\"pub\":\"03A107BFF3CE10BE1D70DD18E74BC09967E4D6309BA50D5F1DDC8664125531B8\",\"kdf\":\"pbkdf2-sha256\",\"rounds\":600000,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\",\"iv\":\"AgICAgICAgICAgIC\",\"data\":\"Taeo1ktmmpPUnlqozCNlN7o4DKilGRtBFQW7AkXyvfebxi6YoyrT8b/MPjfQ0Y3M\"}",
+      "reason": "damaged"
+    },
+    {
+      "name": "created negative",
+      "password": "correct horse battery",
+      "file": "{\"type\":\"meshcom-mc5-key\",\"v\":1,\"call\":\"DK5EN-1\",\"created\":-1,\"pub\":\"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"kdf\":\"pbkdf2-sha256\",\"rounds\":600000,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\",\"iv\":\"AgICAgICAgICAgIC\",\"data\":\"Taeo1ktmmpPUnlqozCNlN7o4DKilGRtBFQW7AkXyvfebxi6YoyrT8b/MPjfQ0Y3M\"}",
+      "reason": "damaged"
+    },
+    {
+      "name": "call lower case",
+      "password": "correct horse battery",
+      "file": "{\"type\":\"meshcom-mc5-key\",\"v\":1,\"call\":\"dk5en-1\",\"created\":1797731009,\"pub\":\"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"kdf\":\"pbkdf2-sha256\",\"rounds\":600000,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\",\"iv\":\"AgICAgICAgICAgIC\",\"data\":\"Taeo1ktmmpPUnlqozCNlN7o4DKilGRtBFQW7AkXyvfebxi6YoyrT8b/MPjfQ0Y3M\"}",
+      "reason": "damaged"
+    },
+    {
+      "name": "call changed after encryption",
+      "password": "correct horse battery",
+      "file": "{\"type\":\"meshcom-mc5-key\",\"v\":1,\"call\":\"DK5EN-2\",\"created\":1797731009,\"pub\":\"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"kdf\":\"pbkdf2-sha256\",\"rounds\":600000,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\",\"iv\":\"AgICAgICAgICAgIC\",\"data\":\"Taeo1ktmmpPUnlqozCNlN7o4DKilGRtBFQW7AkXyvfebxi6YoyrT8b/MPjfQ0Y3M\"}",
+      "reason": "wrong_password"
+    },
+    {
+      "name": "cipher text bit flipped",
+      "password": "correct horse battery",
+      "file": "{\"type\":\"meshcom-mc5-key\",\"v\":1,\"call\":\"DK5EN-1\",\"created\":1797731009,\"pub\":\"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"kdf\":\"pbkdf2-sha256\",\"rounds\":600000,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\",\"iv\":\"AgICAgICAgICAgIC\",\"data\":\"TKeo1ktmmpPUnlqozCNlN7o4DKilGRtBFQW7AkXyvfebxi6YoyrT8b/MPjfQ0Y3M\"}",
+      "reason": "wrong_password"
+    },
+    {
+      "name": "seed does not give pub",
+      "password": "correct horse battery",
+      "file": "{\"type\":\"meshcom-mc5-key\",\"v\":1,\"call\":\"DK5EN-1\",\"created\":1797731009,\"pub\":\"00d05a1d1ea251396d557afbd4588b3c6d99dbeb972fed10a32562ea26dcdcfa\",\"kdf\":\"pbkdf2-sha256\",\"rounds\":600000,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\",\"iv\":\"AgICAgICAgICAgIC\",\"data\":\"Taeo1ktmmpPUnlqozCNlN7o4DKilGRtBFQW7AkXyvffxROnmAm9nNV5onPcI11GL\"}",
+      "reason": "damaged"
+    },
+    {
+      "name": "wrong password",
+      "password": "correct horse batterz",
+      "file": "{\"type\":\"meshcom-mc5-key\",\"v\":1,\"call\":\"DK5EN-1\",\"created\":1797731009,\"pub\":\"03a107bff3ce10be1d70dd18e74bc09967e4d6309ba50d5f1ddc8664125531b8\",\"kdf\":\"pbkdf2-sha256\",\"rounds\":600000,\"salt\":\"AQEBAQEBAQEBAQEBAQEBAQ==\",\"iv\":\"AgICAgICAgICAgIC\",\"data\":\"Taeo1ktmmpPUnlqozCNlN7o4DKilGRtBFQW7AkXyvfebxi6YoyrT8b/MPjfQ0Y3M\"}",
+      "reason": "wrong_password"
+    }
+  ]
+}

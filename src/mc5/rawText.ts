@@ -41,7 +41,7 @@ function parse(frame: Uint8Array): RawText | null {
   const dest = decoder.decode(frame.subarray(arrow + 1, start - 1));
   if (dest === "") return null;
   if (dest === TELE_DEST && TELE_TEXT.test(text)) return null;
-  return { msgId: view.getUint32(ID_AT, true), sender, dest, text };
+  return { msgId: view.getUint32(ID_AT, true), sender, dest, text, at: header.timestamp_node === 0 ? null : header.timestamp_node };
 }
 
 const MARKERS: readonly (readonly [string, Priority])[] = [["[EMCOM!] ", 2], ["[EMCOM] ", 1]];

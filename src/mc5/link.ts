@@ -25,7 +25,7 @@ const INDEX_MAX = 254;
 const STR8_MAX = 255;
 const MAX_PIECES = 128;
 
-const Op = {
+export const Op = {
   query: 0x01, sendText: 0x02, txStart: 0x03, txData: 0x04, cancel: 0x05, rxAck: 0x06, rxDone: 0x07,
   proofTx: 0x08, keyTx: 0x09, rxHave: 0x0a,
   state: 0x81, sent: 0x82, txNeed: 0x83, txState: 0x84, rxOffer: 0x85, rxData: 0x86, rxState: 0x87,

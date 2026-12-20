@@ -4,7 +4,7 @@ import { IonText } from '@ionic/react';
 import type { MsgType } from '../../utils/AppInterfaces';
 import type { AckDisplayState } from '../../utils/PnRetry';
 import type { ChatRow } from '../../mc5/chatMerge';
-import type { StoredObject } from '../../mc5/types';
+import type { ShownMark, StoredObject } from '../../mc5/types';
 import MessageBubble from './MessageBubble';
 import { getLocalDate, sameDay } from './chatUtils';
 
@@ -14,6 +14,10 @@ interface MessageListProps {
   ownCall: string;
   activeChatFilter: string | null;
   ackOf: (msg: MsgType) => AckDisplayState;
+  // signature of a message (MeshCom 5), see MessageBubble
+  markOf?: (msg: MsgType) => ShownMark | null;
+  unsignedOf?: (msg: MsgType) => boolean;
+  onOpenKey?: (call: string) => void;
   renderObject: (object: StoredObject) => ReactNode;
   // time of the first unseen message or object, "New Messages" divider is shown above it
   dividerTimestamp: number | null;
@@ -24,7 +28,7 @@ interface MessageListProps {
 }
 
 // the #msg-box container with the date panels, the new-message divider and one bubble per message
-const MessageList: React.FC<MessageListProps> = ({ rows, ownCall, activeChatFilter, ackOf, renderObject, dividerTimestamp, now = Date.now(), onPress, onRelease }) => {
+const MessageList: React.FC<MessageListProps> = ({ rows, ownCall, activeChatFilter, ackOf, markOf, unsignedOf, onOpenKey, renderObject, dividerTimestamp, now = Date.now(), onPress, onRelease }) => {
   // a message without a number has no bubble, so it gets no date panel either
   const shown = rows.filter(r => r.kind === "object" || r.msg.msgNr !== 0);
   const dividerAt = dividerTimestamp === null ? -1 : shown.findIndex(r => r.at === dividerTimestamp);
@@ -50,6 +54,9 @@ const MessageList: React.FC<MessageListProps> = ({ rows, ownCall, activeChatFilt
               ownCall={ownCall}
               activeChatFilter={activeChatFilter}
               ackState={ackOf(row.msg)}
+              mark={markOf?.(row.msg)}
+              showUnsigned={unsignedOf?.(row.msg)}
+              onOpenKey={onOpenKey}
               onPress={onPress}
               onRelease={onRelease}
             />}

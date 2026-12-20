@@ -4,7 +4,7 @@
 import {
   FLAG_REVOKED, HASH_BYTES, ProofError, callBytes, keyNumber, maskId, parseKeyBody, parseProofBody, toHex, verifyKeyBody, verifyProof,
 } from "./proof";
-import type { KeyBody, Proof, ProofStateName } from "./types";
+import type { KeyBody, Proof, ProofStateName, ProofItem } from "./types";
 
 export const WINDOW_SECONDS = 30 * 60;
 export const MAX_PROOFS = 100;
@@ -313,6 +313,33 @@ export class ProofBook {
       }
     }
     return result;
+  }
+
+  /** Who sent the held proofs. */
+  callers(): string[] {
+    return Array.from(new Set(Array.from(this.proofs.values(), (h) => h.call)));
+  }
+
+  /** The messages named by the held proofs of `call` whose signature is right. */
+  signedItems(call: string): ProofItem[] {
+    this.expire();
+    const held = Array.from(this.proofs.values()).filter((h) => h.call === call && this.signer(h) !== null);
+    return held.flatMap((h) => h.proof.items);
+  }
+
+  /** Every key that signed a message given to `addMessage`; `old`: only with old proofs. */
+  signers(call: string, msgId: number, hash: Uint8Array): Array<{ publicKeyHex: string; old: boolean }> {
+    callBytes(call);
+    this.expire();
+    if (!this.messages.has(this.messageSlot(call, msgId, hash))) return [];
+    const id = maskId(msgId);
+    const found = new Map<string, boolean>();
+    for (const held of Array.from(this.proofs.values())) {
+      if (held.call !== call || !held.proof.items.some((i) => i.msgId === id && sameBytes(i.hash, hash))) continue;
+      const signer = this.signer(held);
+      if (signer !== null) found.set(signer.pubHex, held.old && (found.get(signer.pubHex) ?? true));
+    }
+    return Array.from(found, ([publicKeyHex, old]) => ({ publicKeyHex, old }));
   }
 
   private classify(held: Held, signer: Known): Verdict {

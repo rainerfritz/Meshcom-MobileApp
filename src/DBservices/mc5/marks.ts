@@ -1,28 +1,21 @@
-// Signature marks by callsign, masked message id and message hash (ids repeat, hashes do not).
-// Rule for an existing mark, as the ranking of ProofBook (src/mc5/proofBook.ts) and service_proofs.py:
-// confirmed > wrong_key > signed_unknown > signed_unknown and old > not_signed. A new mark replaces the stored one when it is
-// equal or better, or when it is wrong_key (a revocation or another confirmed key makes a confirmed mark wrong).
-// `at` is returned as given (its unit is the caller's); retention counts from the time of storing.
-// A worse mark never replaces a better one: a replay or a late "old" cannot take a confirmation away.
-import { HASH_BYTES, KEY_NUMBER_BYTES, maskId } from "../../mc5/proof";
-import type { ProofMark, ProofStateName } from "../../mc5/types";
+// The signature evidence of the chat rows, by callsign, masked message id, hash of the row (ids repeat, hashes do not) and key.
+// What it means is worked out when it is shown (src/mc5/judge.ts); whether a new one takes the place of the stored one is
+// decided there too. Retention counts from the time of storing.
+import { replaces } from "../../mc5/judge";
+import { HASH_BYTES, maskId } from "../../mc5/proof";
+import type { ProofMark } from "../../mc5/types";
 import type { Mc5Core } from "./core";
 import { intOf, strOf } from "./driver";
 import type { SqlRow } from "./driver";
 
-const STATES: readonly string[] = ["not_signed", "signed_unknown", "confirmed", "wrong_key"];
+const STATES: readonly string[] = ["signed", "signed_own", "not_signed"];
 export const CALL_MAX_CHARS = 64;
 export const LIST_IDS_MAX = 500;
+export const RECENT_MAX = 1000;
 const CHUNK = 200;
+const COLS = "SELECT call, msg_id, hash, state, old, public_key, at FROM marks";
 const HASH_RE = new RegExp(`^[0-9a-f]{${HASH_BYTES * 2}}$`);
-const NUMBER_RE = new RegExp(`^([0-9a-f]{${KEY_NUMBER_BYTES * 2}})?$`);
-
-export function markRank(state: ProofStateName, old: boolean): number {
-  if (state === "confirmed") return 0;
-  if (state === "wrong_key") return 1;
-  if (state === "signed_unknown") return old ? 3 : 2;
-  return 4;
-}
+const KEY_RE = /^([0-9a-f]{64})?$/;
 
 function toMark(r: SqlRow): ProofMark | null {
   const call = strOf(r.call);
@@ -30,20 +23,21 @@ function toMark(r: SqlRow): ProofMark | null {
   const hashHex = strOf(r.hash);
   const state = strOf(r.state);
   const old = intOf(r.old);
-  const keyNumberHex = strOf(r.key_number);
+  const keyHex = strOf(r.public_key);
   const at = intOf(r.at);
   if (call === null || msgId === null || hashHex === null || !HASH_RE.test(hashHex) || state === null
-    || !STATES.includes(state) || old === null || keyNumberHex === null || !NUMBER_RE.test(keyNumberHex) || at === null) return null;
-  return { call, msgId, hashHex, state: state as ProofStateName, old: old === 1, keyNumberHex, at };
+    || !STATES.includes(state) || old === null || keyHex === null || !KEY_RE.test(keyHex) || at === null) return null;
+  return { call, msgId, hashHex, state: state as ProofMark["state"], old: old === 1, keyHex, at };
 }
 
 export class Mc5Marks {
   constructor(private readonly core: Mc5Core) {}
 
-  /** true: the mark is stored now; false: a better one stays. Throws on a value that is no mark. */
-  upsert(m: ProofMark): Promise<boolean> {
+  /** true: the mark is stored now; false: the one of the same key that stands there stays. `force`: for the marks of this
+   *  phone, whatever stands there. Throws on a value that is no mark. */
+  upsert(m: ProofMark, force = false): Promise<boolean> {
     if (typeof m.call !== "string" || m.call.length < 1 || m.call.length > CALL_MAX_CHARS || !HASH_RE.test(m.hashHex)
-      || !STATES.includes(m.state) || !NUMBER_RE.test(m.keyNumberHex) || !Number.isSafeInteger(m.at)) {
+      || !STATES.includes(m.state) || !KEY_RE.test(m.keyHex) || !Number.isSafeInteger(m.at)) {
       return Promise.reject(new Error("bad mark"));
     }
     let msgId: number;
@@ -53,13 +47,12 @@ export class Mc5Marks {
       return Promise.reject(err);
     }
     return this.core.serial((d) => d.transaction(async (tx) => {
-      const have = (await tx.query("SELECT state, old FROM marks WHERE call = ? AND msg_id = ? AND hash = ?",
-        [m.call, msgId, m.hashHex]))[0];
-      const haveState = strOf(have?.state);
-      if (have && haveState !== null && STATES.includes(haveState) && m.state !== "wrong_key"
-        && markRank(m.state, m.old) > markRank(haveState as ProofStateName, have.old === 1)) return false;
-      await tx.run("INSERT OR REPLACE INTO marks (call, msg_id, hash, state, old, key_number, at, stored) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-        [m.call, msgId, m.hashHex, m.state, m.old ? 1 : 0, m.keyNumberHex, m.at, this.core.now()]);
+      const row = (await tx.query(`${COLS} WHERE call = ? AND msg_id = ? AND hash = ? AND public_key = ?`,
+        [m.call, msgId, m.hashHex, m.keyHex]))[0];
+      const have = row === undefined ? null : toMark(row);
+      if (!force && have !== null && !replaces(m, have)) return false;
+      await tx.run("INSERT OR REPLACE INTO marks (call, msg_id, hash, state, old, public_key, at, stored) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [m.call, msgId, m.hashHex, m.state, m.old ? 1 : 0, m.keyHex, m.at, this.core.now()]);
       return true;
     }));
   }
@@ -72,7 +65,7 @@ export class Mc5Marks {
       for (let i = 0; i < ids.length; i += CHUNK) {
         const part = ids.slice(i, i + CHUNK);
         const rows = await d.query(
-          `SELECT call, msg_id, hash, state, old, key_number, at FROM marks WHERE call = ? AND msg_id IN (${part.map(() => "?").join(",")})`,
+          `${COLS} WHERE call = ? AND msg_id IN (${part.map(() => "?").join(",")})`,
           [call, ...part]);
         for (const r of rows) {
           const m = toMark(r);
@@ -80,6 +73,16 @@ export class Mc5Marks {
         }
       }
       return out;
+    });
+  }
+
+  /** The newest marks, of one callsign or of all. */
+  recent(limit = RECENT_MAX, call?: string): Promise<ProofMark[]> {
+    return this.core.serial(async (d) => {
+      const rows = call === undefined
+        ? await d.query(`${COLS} ORDER BY stored DESC, rowid DESC LIMIT ?`, [limit])
+        : await d.query(`${COLS} WHERE call = ? ORDER BY stored DESC, rowid DESC LIMIT ?`, [call, limit]);
+      return rows.map(toMark).filter((m): m is ProofMark => m !== null);
     });
   }
 

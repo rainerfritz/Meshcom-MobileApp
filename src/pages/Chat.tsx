@@ -1,5 +1,5 @@
 import { IonButton, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonPage, IonTitle, IonToolbar, useIonViewDidEnter, useIonViewWillEnter, IonButtons } from '@ionic/react';
-import React,{ useEffect, useRef, useState } from 'react';
+import React,{ useCallback, useEffect, useRef, useState } from 'react';
 import {ConfType, MsgType, InfoData} from '../utils/AppInterfaces';
 import {useBLE} from '../hooks/BleHandler';
 import './Chat.css';
@@ -51,7 +51,7 @@ import DatabaseService from '../DBservices/DataBaseService';
 import AlertCard from '../components/AlertCard';
 import NodeInfoStore from '../store/NodeInfoStore';
 import ChatSettingsStore from '../store/ChatSettingsStore';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { APP_SETTING_CHAT_FAV_CALLS } from '../utils/AppSettingKeys';
 import ChatUnseenStore from '../store/ChatUnseenStore';
 import ChatPreviewStore from '../store/ChatPreviewStore';
@@ -60,6 +60,8 @@ import { buildChatText, buildTxtFrame, chatDestination, chatTextLength, checkCha
 import UpdateFW from '../store/UpdtFW';
 import { RECOMMENDED_FW_VERSION } from '../utils/FwVersion';
 import { displayAckState } from '../utils/PnRetry';
+import { SignButton } from '../components/mc5/SignButton';
+import { setSignSwitch } from '../mc5/signSwitch';
 import { useAckNow } from '../components/chat/useAckNow';
 
 // dev only: inject demo bubbles into the chat to check the bubble design without a connected
@@ -304,7 +306,7 @@ const Tab3: React.FC = () => {
     if (goesOverMc5(text)) {
       try {
         // from here on the text stands below the messages until the node has confirmed it
-        await mc5App().session.sendText({ text, dst: textDest(dest), priority, sign: false });
+        await mc5App().session.sendText({ text, dst: textDest(dest), priority, sign: mc5.sign });
       } catch (error) {
         showAlert("Not sent", errorText(error));
         return; // the text stays in the input
@@ -646,6 +648,12 @@ const Tab3: React.FC = () => {
   // ack state to show per message (own DMs turn "unconfirmed" after the timeout without ACK)
   const ackOf = (m: MsgType) => displayAckState(m, config_s.callSign, ackNow);
 
+  // the page with the keys, of one station or the own one
+  const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  const openKeys = useCallback((call?: string) => navigateRef.current("/mc5keys" + (call ? "?call=" + encodeURIComponent(call) : "")), []);
+
   const unseen = mc5.mergeUnseen(unseenCounts);
   const target = currentGroup !== null ? "group " + currentGroup : shCallsign ? (toCallsign_.current.trim().toUpperCase() || "...") : "all";
 
@@ -711,6 +719,9 @@ const Tab3: React.FC = () => {
               ownCall={config_s.callSign}
               activeChatFilter={activeChatFilter}
               ackOf={ackOf}
+              markOf={mc5.markOf}
+              unsignedOf={mc5.unsignedOf}
+              onOpenKey={openKeys}
               renderObject={o => <ObjectBubble object={o} transfer={mc5.transferOf(o)} load={mc5.load} {...mc5.actions} />}
               dividerTimestamp={dividerTimestamp}
               onPress={handleButtonPress}
@@ -764,6 +775,7 @@ const Tab3: React.FC = () => {
             getPeer={() => (callsignInputRef.current?.value ?? toCallsign_.current).toString().trim().toUpperCase()} />}
           tools={<>
             {emcomAvailable(mc5.status) && <EmcomButton priority={priority} onChange={setPriority} disabled={!ble_connected} />}
+            {mc5.canSign && <SignButton on={mc5.sign} hasKey={mc5.hasKey} disabled={!ble_connected} onChange={setSignSwitch} onSetup={openKeys} />}
             <EmcomBanner priority={priority} target={target} onClear={() => setPriority(0)} />
           </>}
         />

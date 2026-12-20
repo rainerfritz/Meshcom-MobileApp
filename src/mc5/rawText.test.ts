@@ -36,7 +36,7 @@ describe("the frames of the MCProxy fake node", () => {
   for (const c of PROXY) {
     it(`${c.dest}: same text and same message hash as the service`, () => {
       const raw = parseRawText(fromHex(c.hex));
-      expect(raw).toEqual({ msgId: c.id, sender: "DK5EN-98", dest: c.dest, text: c.text });
+      expect(raw).toMatchObject({ msgId: c.id, sender: "DK5EN-98", dest: c.dest, text: c.text });
       const { priority, text: body } = parseText((raw as { text: string }).text);
       expect(priority).toBe(c.prio);
       expect(body).toBe(c.hashed);

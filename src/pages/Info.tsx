@@ -31,6 +31,8 @@ import { inaReadings } from '../utils/Ina226';
 import { chargeInfo } from '../utils/BatteryCharge';
 import { sensorChips, SensorState } from '../utils/SensorChips';
 import LicenceNotice from '../components/LicenceNotice';
+import Mc5Store, { canUse } from '../store/Mc5Store';
+import { Feature } from '../mc5/types';
 
 
 
@@ -226,6 +228,8 @@ const Info: React.FC = () => {
   );
 
 
+  const showKeys = Mc5Store.useState(s => canUse(s.status, Feature.proof) || s.keys.own !== null || s.keys.known.length > 0);
+
   return (
     <IonPage>
       <IonHeader>
@@ -330,6 +334,12 @@ const Info: React.FC = () => {
           <div id="LogBtn">
             <IonButton className="mc-pill" fill='outline' color='primary' onClick={() => openLogWindow()}>Log</IonButton>
           </div>
+
+          {showKeys &&
+            <div className="mc-card" style={{ padding: "12px 16px" }}>
+              <p>Signatures show that a message really comes from the station it names.</p>
+              <IonButton fill="outline" shape="round" size="small" routerLink="/mc5keys">Signature keys</IonButton>
+            </div>}
 
           <div className="mc-card" style={{ padding: "12px 16px" }}>
             <LicenceNotice />

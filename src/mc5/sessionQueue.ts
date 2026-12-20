@@ -28,6 +28,8 @@ const OP_TX_DATA = 0x04;
 const OP_CANCEL = 0x05;
 const OP_RX_ACK = 0x06;
 const OP_RX_DONE = 0x07;
+const OP_PROOF_TX = 0x08;
+const OP_KEY_TX = 0x09;
 const OP_RX_HAVE = 0x0a;
 export const OP_QUERY = 0x01;
 
@@ -44,6 +46,8 @@ export const xidOfFrame = (f: Uint8Array): number => f[3] | (f[4] << 8);
 export const isTextFrame = (f: Uint8Array): boolean => f[2] === OP_SEND_TEXT;
 /** The reference of a SEND_TEXT frame. */
 export const refOfFrame = (f: Uint8Array): number => f[3] | (f[4] << 8);
+/** Frames of the signature: nobody repeats them, so their sender must know when one is lost. */
+export const isSignFrame = (f: Uint8Array): boolean => f[2] === OP_PROOF_TX || f[2] === OP_KEY_TX;
 export const isTxFrame = (f: Uint8Array): boolean => f[2] === OP_TX_START || f[2] === OP_TX_DATA;
 export const isCancelOut = (f: Uint8Array): boolean => f[2] === OP_CANCEL && f[5] === 0;
 
@@ -57,6 +61,7 @@ export class SendQueue {
   private token = 0;
   private startedAt = 0;
   private current: Item | null = null;
+  private writing: Uint8Array | null = null;
   private readonly firstSent = new Map<number, number>(); // reference of a text -> its first write
 
   constructor(
@@ -64,7 +69,20 @@ export class SendQueue {
     private readonly now: () => number,
     private readonly log: Log,
     private readonly max = QUEUE_MAX,
+    /** A frame that push() took and that was not written; `tried`: the write failed or hung, so it may have gone out. Must
+     *  not push() itself. */
+    private readonly lost: (frame: Uint8Array, tried: boolean) => void = () => undefined,
   ) {}
+
+  private tell(frames: Uint8Array[], tried = false): void {
+    for (const f of frames) {
+      try {
+        this.lost(f, tried);
+      } catch (e) {
+        this.log(4, `lost frame: ${reasonOf(e)}`);
+      }
+    }
+  }
 
   get length(): number {
     return this.size;
@@ -116,6 +134,7 @@ export class SendQueue {
         if (it.next > 0) continue;
         lane.splice(i, 1);
         this.size -= it.frames.length;
+        this.tell(it.frames);
         return true;
       }
     }
@@ -125,6 +144,7 @@ export class SendQueue {
   /** Removes the waiting frames for which `pred` is true (a half sent text loses its remaining pieces only if they match). */
   dropIf(pred: (f: Uint8Array) => boolean): number {
     let n = 0;
+    const out: Uint8Array[] = [];
     for (const lane of this.lanes) {
       for (let i = lane.length - 1; i >= 0; i -= 1) {
         const it = lane[i] as Item;
@@ -132,19 +152,23 @@ export class SendQueue {
         const gone = it.frames.length - keep.length;
         if (gone === 0) continue;
         n += gone;
+        out.push(...it.frames.filter((f) => !keep.includes(f)));
         this.size -= gone;
         if (keep.length === it.next) lane.splice(i, 1);
         else it.frames = keep;
       }
     }
+    this.tell(out);
     return n;
   }
 
   /** Link down: nothing that waits survives. The write in flight is not cancelled (see the top of the file). */
   clear(): void {
+    const out = this.lanes.flatMap((lane) => lane.flatMap((it) => it.frames.slice(it.next)));
     for (const lane of this.lanes) lane.length = 0;
     this.size = 0;
     this.current = null;
+    this.tell(out);
   }
 
   /** Called every second: frees a lane whose write hangs. */
@@ -155,6 +179,8 @@ export class SendQueue {
       this.log(4, "write took too long, lane freed");
       this.token += 1; // the late result is ignored
       this.busy = false;
+      if (this.writing !== null) this.tell([this.writing], true);
+      this.writing = null;
       this.abort(this.current);
     }
     this.pump();
@@ -167,6 +193,7 @@ export class SendQueue {
       if (i < 0) continue;
       this.size -= item.frames.length - item.next;
       lane.splice(i, 1);
+      this.tell(item.frames.slice(item.next));
     }
   }
 
@@ -213,6 +240,7 @@ export class SendQueue {
     const mine = this.token;
     this.startedAt = this.now();
     this.current = item;
+    this.writing = frame;
     let write: Promise<boolean>;
     try {
       write = Promise.resolve(this.send(frame));
@@ -231,8 +259,11 @@ export class SendQueue {
       return;
     }
     this.busy = false;
+    const frame = this.writing;
+    this.writing = null;
     if (!ok) {
       this.log(7, `write failed: ${why}`);
+      if (frame !== null) this.tell([frame], true);
       this.abort(item);
     }
     this.pump();

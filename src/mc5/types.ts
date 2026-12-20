@@ -104,16 +104,24 @@ export interface Proof { keyNumber: Uint8Array; utc: number; items: ProofItem[];
 export interface KeyBody { flags: number; created: number; publicKey: Uint8Array; signature: Uint8Array }
 
 export type ProofStateName = "not_signed" | "signed_unknown" | "confirmed" | "wrong_key";
+/** The evidence at one chat row, as it is stored. What it means is worked out from the keys when it is shown (judge.ts). */
 export interface ProofMark {
   // msgId with bits 10 and 11 cleared, hashHex: rowHash() of the chat row it stands at (one mark per part of a long text)
-  call: string; msgId: number; hashHex: string; state: ProofStateName; old: boolean; keyNumberHex: string; at: number;
+  call: string; msgId: number; hashHex: string;
+  state: "signed" | "signed_own" | "not_signed"; // by radio; by this phone; by this phone, but the proof did not go out
+  old: boolean; // the proof was old when it came
+  keyHex: string; // public key that signed (one mark per key and row), "" for the marks of this phone
+  at: number; // time of the chat row, ms
 }
+/** "signed": by this phone. */
+export interface ShownMark { call: string; state: ProofStateName | "signed"; old: boolean }
 
-export interface KeyInfo { call: string; fingerprint: string; created: number; confirmed: boolean; revoked: boolean }
+export interface KeyInfo { call: string; fingerprint: string; keyHex: string; created: number; confirmed: boolean; revoked: boolean }
 
 // Text of a 0x40 frame exactly as received, strict UTF-8. Never taken from the database.
 export interface RawText {
   msgId: number; sender: string; dest: string; text: string; // text with marker, part number and {123 still in it
+  at?: number | null; // time the node gives, ms; the chat row gets the same
 }
 
 // ---- session (src/mc5/session.ts) ----

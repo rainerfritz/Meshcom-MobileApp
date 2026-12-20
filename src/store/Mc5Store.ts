@@ -1,6 +1,11 @@
 import { Store } from "pullstate";
+import { judgeAll, replaces } from "../mc5/judge";
+import { NO_KEYS } from "../mc5/keyService";
+import type { KeysView } from "../mc5/keyService";
+import { maskId } from "../mc5/proof";
+import type { SignNotice } from "../mc5/signing";
 import { Feature, Reason } from "../mc5/types";
-import type { Direction, Mc5Status, StoredObject, TextEntry, TransferProgress } from "../mc5/types";
+import type { Direction, Mc5Status, ProofMark, ShownMark, StoredObject, TextEntry, TransferProgress } from "../mc5/types";
 
 // State of the MeshCom 5 functions for the user interface. All updaters are pure: (state, ...) => state, and they
 // return the SAME state object when nothing changes (progress frames come several times a second).
@@ -8,6 +13,7 @@ import type { Direction, Mc5Status, StoredObject, TextEntry, TransferProgress } 
 export const ENDED_KEEP_MS = 10 * 60 * 1000;
 export const ENDED_MAX = 20;
 export const OBJECTS_MAX = 500;
+export const MARKS_MAX = 2000;
 
 export interface TransferRow extends TransferProgress {
     key: string; // `${direction}:${xid}`
@@ -21,6 +27,11 @@ export interface Mc5State {
     texts: TextEntry[];
     objects: StoredObject[]; // newest first, at most OBJECTS_MAX, no data
     lastStored: StoredObject | null; // newest incoming object, for the notification
+    keys: KeysView;
+    marks: Record<string, ProofMark[]>; // `${call}|${id}` -> the marks of the rows with this id (ids repeat)
+    notices: (SignNotice & { id: number })[]; // what the user must know about the signature, oldest first
+    noticeSeq: number;
+    sign: boolean; // the switch "sign messages"
 }
 
 export const EMPTY_STATUS: Mc5Status = {
@@ -29,7 +40,8 @@ export const EMPTY_STATUS: Mc5Status = {
 };
 
 export const initialMc5State = (): Mc5State => ({
-    status: EMPTY_STATUS, transfers: [], texts: [], objects: [], lastStored: null
+    status: EMPTY_STATUS, transfers: [], texts: [], objects: [], lastStored: null,
+    keys: NO_KEYS, marks: {}, notices: [], noticeSeq: 0, sign: false
 });
 
 const Mc5Store = new Store<Mc5State>(initialMc5State());
@@ -110,6 +122,40 @@ export function markSeen(s: Mc5State, upToId: number): Mc5State {
     const unseen = (o: StoredObject): boolean => !o.seen && o.id <= upToId;
     return s.objects.some(unseen) ? { ...s, objects: s.objects.map(o => (unseen(o) ? { ...o, seen: true } : o)) } : s;
 }
+
+// ---- signature ----
+
+const markSlot = (call: string, msgId: number): string => `${call.toUpperCase()}|${maskId(msgId)}`;
+
+// the same rule as in the database (judge.ts); force: the marks of this phone
+export function putMark(s: Mc5State, m: ProofMark, force = false): Mc5State {
+    const slot = markSlot(m.call, m.msgId);
+    const have = s.marks[slot] ?? [];
+    const old = have.find(x => x.hashHex === m.hashHex && x.keyHex === m.keyHex);
+    if (old && !force && !replaces(m, old)) return s;
+    const marks = { ...s.marks, [slot]: [...have.filter(x => x !== old), m] };
+    const slots = Object.keys(marks);
+    for (const k of slots.slice(0, Math.max(0, slots.length - MARKS_MAX))) delete marks[k];
+    return { ...s, marks };
+}
+
+/** What one chat row shows; `hash` is called only when there is a mark for this id at all. */
+export function markOf(s: Pick<Mc5State, "marks" | "keys">, call: string, msgId: number, rowAt: number, hash: () => string): ShownMark | null {
+    const have = s.marks[markSlot(call, msgId)];
+    if (!have) return null;
+    const h = hash();
+    return judgeAll(have.filter(x => x.hashHex === h), rowAt, s.keys.known);
+}
+
+export const setKeys = (s: Mc5State, keys: KeysView): Mc5State => ({ ...s, keys });
+// one notice per kind and reason; messages without a signature are counted together until the user has seen it
+export function putNotice(s: Mc5State, n: SignNotice): Mc5State {
+    const same = s.notices.find(x => x.kind === n.kind && x.reason === n.reason);
+    const id = s.notices.reduce((a, x) => Math.max(a, x.id), s.noticeSeq) + 1;
+    const next = { ...n, count: n.count + (same?.count ?? 0), id };
+    return { ...s, noticeSeq: id, notices: [...s.notices.filter(x => x !== same), next] };
+}
+export const dropNotice = (s: Mc5State, id: number): Mc5State => ({ ...s, notices: s.notices.filter(x => x.id !== id) });
 
 // drop ended transfers older than ENDED_KEEP_MS, keep at most ENDED_MAX of the rest (the newest)
 export function tick(s: Mc5State, now: number): Mc5State {

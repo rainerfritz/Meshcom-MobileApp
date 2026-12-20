@@ -8,16 +8,30 @@ import type { ChatRow } from '../../mc5/chatMerge';
 import { errorText } from '../../mc5/errorText';
 import type { StartObjectParams } from '../../mc5/sessionTypes';
 import { shareObject, shownName } from '../../mc5/shareObject';
-import type { StoredObject, TextEntry } from '../../mc5/types';
+import { stripEmcom } from '../../mc5/rawText';
+import { rowHash } from '../../mc5/rowHash';
+import { Feature } from '../../mc5/types';
+import type { ShownMark, StoredObject, TextEntry } from '../../mc5/types';
 import { channelOfText } from '../../mc5/uiRules';
 import ChatSettingsStore from '../../store/ChatSettingsStore';
-import Mc5Store from '../../store/Mc5Store';
+import Mc5Store, { canUse, markOf } from '../../store/Mc5Store';
 import type { TransferRow } from '../../store/Mc5Store';
 import type { MsgType } from '../../utils/AppInterfaces';
 
 // the end of the direct messages is on the screen: their objects were seen too
 export const markObjectsSeen = (channel: string): void => {
   if (channel === "DM") mc5App().markSeen().catch(() => undefined);
+};
+
+// a row of the chat does not change; its hash is worked out once
+const rowHashes = new WeakMap<MsgType, string>();
+const hashOfRow = (m: MsgType): string => {
+  let h = rowHashes.get(m);
+  if (h === undefined) {
+    h = rowHash(m.toCall, m.msgTXT);
+    rowHashes.set(m, h);
+  }
+  return h;
 };
 
 interface Options {
@@ -34,7 +48,7 @@ interface Options {
 }
 
 export function useMc5Chat({ msgArr, activeChatFilter, groups, isSeen, notify, onUnseenObject, onError }: Options) {
-  const { status, objects, transfers, texts, lastStored } = Mc5Store.useState(s => s);
+  const { status, objects, transfers, texts, lastStored, marks, sign, keys } = Mc5Store.useState(s => s);
   // a blocked callsign: the lists are worked out again when the settings change
   const blockedCallsigns = ChatSettingsStore.useState(s => s.blockedCallsigns);
   const blocked = useCallback((call: string) => DatabaseService.isBlocked(call, "DM"), [blockedCallsigns]);
@@ -103,8 +117,15 @@ export function useMc5Chat({ msgArr, activeChatFilter, groups, isSeen, notify, o
     onCancel: (t: TransferRow) => now.current.cancel(t),
   }));
 
+  // "not signed" is worth a word only for a received EMCOM message, while the node can hear signatures
+  const hears = canUse(status, Feature.proof);
+  const hasKey = keys.own !== null;
+
   return {
     actions,
+    canSign: hears, hasKey, sign: hears && hasKey && sign,
+    markOf: (m: MsgType): ShownMark | null => markOf({ marks, keys }, m.fromCall, m.msgNr, m.timestamp, () => hashOfRow(m)),
+    unsignedOf: (m: MsgType): boolean => hears && m.fromCall !== status.call && stripEmcom(m.msgTXT).priority > 0,
     status, rows, incoming, transferOf, openTexts, load, sendObject,
     mergePreviews: (p: Record<string, MsgType | null>) => mergePreviews(p, objects, blocked),
     mergeUnseen: (c: Record<string, number>) => mergeUnseen(c, objects, blocked),

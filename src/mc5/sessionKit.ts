@@ -33,6 +33,8 @@ export function nodeBytes(f: NodeFrame): Uint8Array {
     case "rxData": op = 0x86; body = [...le(f.xid, 2), f.index, ...f.data]; break;
     case "rxState": op = 0x87; body = [...le(f.xid, 2), f.state, f.reason, f.done, f.total]; break;
     case "error": op = 0x8a; body = [f.operation, ...le(f.ref, 2), f.reason]; break;
+    case "proofRx": op = 0x88; body = [...str(f.sender), ...f.body]; break;
+    case "keyRx": op = 0x89; body = [...str(f.sender), ...f.body]; break;
     default: throw new Error("not needed in tests");
   }
   return Uint8Array.from([0x4d, 3 + body.length, op, ...body]);
@@ -206,15 +208,16 @@ export function queueRig(max?: number) {
   const logs: string[] = [];
   let open = 0;
   let overlap = 0;
+  const lost: string[] = [];
   const q = new SendQueue(
     (frame) => new Promise<boolean>((res, rej) => {
       open += 1;
       overlap = Math.max(overlap, open);
       writes.push({ frame, done: (ok) => { open -= 1; if (ok instanceof Error) rej(ok); else res(ok); } });
     }),
-    () => Date.now(), (l, m) => logs.push(`${l} ${m}`), max,
+    () => Date.now(), (l, m) => logs.push(`${l} ${m}`), max, (f, tried) => lost.push(`${f[2]}.${f[5]}${tried ? "?" : ""}`),
   );
   const finish = async (ok: boolean | Error = true): Promise<void> => { writes.at(-1)?.done(ok); await flush(); };
   const order = (): string[] => writes.map((w) => `${w.frame[2]}.${w.frame[5]}`);
-  return { q, writes, logs, finish, order, overlap: () => overlap };
+  return { q, writes, logs, lost, finish, order, overlap: () => overlap };
 }

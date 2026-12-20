@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-    addObject, canUse, dropText, emcomAvailable, EMPTY_STATUS, initialMc5State, markSeen, putText, putTransfer,
+    addObject, canUse, dropText, emcomAvailable, EMPTY_STATUS, initialMc5State, markOf, markSeen, MARKS_MAX, putMark, dropNotice, putNotice, putText, putTransfer,
     reasonText, removeObject, setObjects, setStatus, textsOf, tick, transfersOf, unseenOf, visibleObjects
 } from "./Mc5Store";
+import type { Mc5State } from "./Mc5Store";
 import { Feature } from "../mc5/types";
-import type { StoredObject, TextEntry, TransferProgress } from "../mc5/types";
+import type { KeyInfo, ProofMark, StoredObject, TextEntry, TransferProgress } from "../mc5/types";
 
 const prog = (over: Partial<TransferProgress> = {}): TransferProgress => ({
     direction: 1, xid: 1, peer: "DL1ABC-2", state: "in_progress", reason: 0, done: 1, total: 4, meta: null, ...over
@@ -93,5 +94,64 @@ describe("Mc5Store updaters", () => {
     it("reasonText", () => {
         for (let r = 0; r <= 12; r++) expect(reasonText(r)).not.toMatch(/^unknown/);
         expect(reasonText(77)).toBe("unknown (77)");
+    });
+});
+
+describe("marks", () => {
+    const A = "aa".repeat(32);
+    const B = "bb".repeat(32);
+    const m = (over: Partial<ProofMark> = {}): ProofMark => ({
+        call: "DK5EN-1", msgId: 0x1002a, hashHex: "aa", state: "signed", old: false, keyHex: A, at: 1000, ...over
+    });
+    const key = (keyHex: string, over: Partial<KeyInfo> = {}): KeyInfo =>
+        ({ call: "DK5EN-1", fingerprint: "", keyHex, created: 0, confirmed: false, revoked: false, ...over });
+    const trust = (s: Mc5State, ...known: KeyInfo[]): Mc5State => ({ ...s, keys: { ...s.keys, ready: true, known } });
+    const of = (s: Mc5State, hash = "aa", id = 0x1002a, at = 1000) => markOf(s, "dk5en-1", id, at, () => hash);
+
+    it("belongs to the words, not to the number alone; a repeat (bits 10 and 11) finds it", () => {
+        const s = putMark(initialMc5State(), m());
+        expect(of(s)?.state).toBe("signed_unknown");
+        expect(of(s, "bb")).toBeNull();
+        expect(of(s, "aa", 0x1002a | 0x400)?.state).toBe("signed_unknown");
+        const two = trust(putMark(s, m({ hashHex: "bb", keyHex: B })), key(A, { confirmed: true }));
+        expect([of(two)?.state, of(two, "bb")?.state]).toEqual(["confirmed", "wrong_key"]);
+    });
+    it("the verdict follows the keys of now, for every stored mark", () => {
+        const s = putMark(initialMc5State(), m());
+        expect(of(trust(s, key(A, { confirmed: true })))?.state).toBe("confirmed");
+        expect(of(trust(s, key(B, { confirmed: true })))?.state).toBe("wrong_key");
+        expect(of(trust(s, key(A, { confirmed: true, revoked: true })))?.state).toBe("wrong_key");
+        expect(of(trust(s, key(B, { confirmed: true, revoked: true })))?.state).toBe("signed_unknown");
+    });
+    it("a stranger cannot take a confirmation away, nor be shown as confirmed", () => {
+        const s = trust(putMark(putMark(initialMc5State(), m({ keyHex: B })), m()), key(A, { confirmed: true }));
+        expect(of(s)?.state).toBe("confirmed");
+        expect(putMark(s, m({ old: true }))).toBe(s);
+        expect(putMark(s, m())).toBe(s);
+    });
+    it("the same words played again much later are old, also those of this phone", () => {
+        const s = trust(putMark(initialMc5State(), m()), key(A, { confirmed: true }));
+        expect(of(s, "aa", 0x1002a, 1000 + 30 * 60_000)?.state).toBe("confirmed");
+        expect(of(s, "aa", 0x1002a, 1001 + 30 * 60_000)).toMatchObject({ state: "signed_unknown", old: true });
+        const own = putMark(initialMc5State(), m({ state: "signed_own", keyHex: "" }), true);
+        expect(of(own)?.state).toBe("signed");
+        expect(of(own, "aa", 0x1002a, 1001 + 30 * 60_000)).toMatchObject({ state: "signed_unknown", old: true });
+        expect(of(putMark(own, m({ state: "not_signed", keyHex: "" }), true))?.state).toBe("not_signed");
+    });
+    it("works out no hash for a message without a mark, and keeps a limited number", () => {
+        let s = initialMc5State();
+        expect(markOf(s, "DK5EN-1", 1, 0, () => { throw new Error("hashed"); })).toBeNull();
+        for (let i = 0; i <= MARKS_MAX; i++) s = putMark(s, m({ call: `X${i}` }));
+        expect(Object.keys(s.marks)).toHaveLength(MARKS_MAX);
+        expect(markOf(s, "X0", 0x1002a, 1000, () => "aa")).toBeNull();
+    });
+    it("notices: one kind and reason adds up, another one does not push it out", () => {
+        const n = { kind: "proof" as const, reason: 6, count: 1 };
+        let s = putNotice(putNotice(initialMc5State(), n), { kind: "key", reason: 12, count: 1 });
+        const first = s.notices[0].id;
+        s = putNotice(s, { ...n, count: 2 });
+        expect(s.notices.map(x => [x.kind, x.count])).toEqual([["key", 1], ["proof", 3]]);
+        expect(dropNotice(s, first)).toEqual(s); // the one that was closed has grown since: it stays
+        expect(dropNotice(s, s.notices[1].id).notices).toHaveLength(1);
     });
 });
