@@ -218,7 +218,7 @@ const Tab2: React.FC = () => {
   const ble_pairing_pin_ref = useRef<HTMLIonInputElement>(null);
   const [ble_pairing_pin_display, setBLEPairingPinDisplay] = useState<string>("000000");
 
-  // show hide user buttons
+  // show hide the Node Functions card
   const [shUserBtns, setShUserBtns] = useState<boolean>(false);
   const [shSensorSet, setShSensorSet] = useState<boolean>(false);
   const [shAprsSet, setShAprsSet] = useState<boolean>(false);
@@ -2147,7 +2147,7 @@ const Tab2: React.FC = () => {
     setShAlertCard(true);
   }
 
-  // AppLink user button. On: the node needs a password first. Off over the LAN: this very link ends, so ask first.
+  // AppLink button (Node Functions card). On: the node needs a password first. Off over the LAN: this very link ends, so ask first.
   const appLinkPressed = () => {
     if (wifiSettings_s.AL === 1) {
       if (TransportStore.getActive()?.kind === "lan") {
@@ -3247,7 +3247,7 @@ const Tab2: React.FC = () => {
           <div className='mc-fold'>
             <div className='mc-fold-head' onClick={() => setShUserBtns(!shUserBtns)}>
               <div className="mc-icon"><IonIcon icon={toggleOutline} /></div>
-              <div className="mc-card-title">User Buttons</div>
+              <div className="mc-card-title">Node Functions</div>
               <IonIcon className="mc-fold-chev" icon={shUserBtns ? chevronDown : chevronForward} />
             </div>
             {shUserBtns ? <>
