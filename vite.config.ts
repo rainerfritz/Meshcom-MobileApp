@@ -7,10 +7,10 @@ export default defineConfig({
   plugins: [
     react()
   ],
-  // dev server only: jeep-sqlite loads its own chunks at runtime, pre-bundling breaks their paths
+  // dev server only: both load their own files (chunks, wasm) at runtime, pre-bundling breaks the paths
   optimizeDeps: {
-    exclude: ['jeep-sqlite'],
-    include: ['jeep-sqlite > sql.js', 'jeep-sqlite > localforage', 'jeep-sqlite > jszip', 'jeep-sqlite > browser-fs-access']
+    exclude: ['jeep-sqlite', '@jsquash/webp'],
+    include: ['jeep-sqlite > sql.js', 'jeep-sqlite > localforage', 'jeep-sqlite > jszip', 'jeep-sqlite > browser-fs-access', '@jsquash/webp > wasm-feature-detect']
   },
   build: {
     // same floor as .browserslistrc; the Vite default would need iOS 16.4

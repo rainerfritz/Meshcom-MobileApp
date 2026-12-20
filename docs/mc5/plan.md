@@ -12,7 +12,8 @@ Status: reviewed by an independent critic (2026-12-20), approved 2026-12-20.
 | 0 | Done. App runs in Chrome against the simulated node, config sync completes, messages survive a reload |
 | S | Done. Chat.tsx 1,750 to 781 lines, MessageHandler.ts 1,432 to 103. Golden tests and 20,000 fuzz runs equal, both parts approved by the advisor |
 | D | Done. `npm audit` 0 (was 8). react-router 7.18, ESLint 9, TypeScript 6.0.3, Vite 8.4, Ionic 9.1.1 |
-| 1 | Next |
+| 1 | Done. Frames and signatures equal to McApp in both directions, transfer logic checked against the firmware, three review rounds. 1,111 tests. Real photos, a fake microphone and forged signatures tried in Chrome. Not tried: phones, real node |
+| 2 | Next |
 
 Start the bench: in `~/WebDev/MCProxy-mc5key` run `uv run --with websockets python scripts/mc5_fake_applink.py --port 8002
 --control-port 18082 --password test --listen 5`, in this repository `npx vite --host 127.0.0.1 --port 5180`. In the app: LAN, 127.0.0.1.
@@ -174,3 +175,39 @@ Fixed in wave 3 with a regression test, when `Chat.tsx` is touched anyway:
 
 Reported to the operator, not planned: text frames without `>` in the route throw or give a wrong callsign (`frames/textHeader.ts`); the relay
 path stays empty for the form `A>B,C:`.
+
+Also in McApp (`mc5/proof.py`), found by the review of wave 1, to fix in wave 5 with the key work:
+
+- A changed copy of a proof that arrives before the genuine one blocks it when the key is still unknown.
+- The signature state goes by message id only, so a forged message with the same id can be shown as confirmed.
+
+Voice needs Safari 15 and Chrome 85 (instructions used by the Codec2 wasm). The iOS app starts at 15.6. On an older Android web view the voice
+function says that it is not supported; the rest works.
+
+Wave 3 must add, or voice and camera fail without a way out for the user: `RECORD_AUDIO` and `MODIFY_AUDIO_SETTINGS` in AndroidManifest.xml
+(Capacitor asks for both and denies when one is missing), `NSMicrophoneUsageDescription` and `NSCameraUsageDescription` in Info.plist.
+
+For the operator's phone checklist: first recording right after the permission question (both systems), phone call during recording and playback,
+Bluetooth headset, photo from the iOS picker (HEIC), 48 megapixel photo on an old iPhone, time to shrink a photo on an old phone.
+
+Transfer facts read in the firmware (mc5fmt `4cd5c55f`) that the contract does not say clearly: an accepted TX_START gets no answer for minutes; a
+repeated TX_START of the running number gets ERROR 2; RX_DONE is ignored silently while a block is unconfirmed; ERROR and STATE can overtake TX_STATE
+and RX_STATE. Wave 2: the session sends QUERY when the transfer logic asks for it. Wave 5: check `mc5/transfer.py` in McApp for the same points,
+and `scripts/mc5_fake_applink.py` for the same answers.
+
+Wave 1, decided after the second review:
+
+- `ProofBook(utc, steady)`: wave 4 passes `performance.now() / 1000` as the second clock. `confirmKey` gets the whole key body that was on
+  the screen. A revoked key can be pushed out unless the user had confirmed it: anybody can make and revoke keys for a callsign.
+- Accepted: a key made to have the same 32-bit number as the genuine one (about 2^32 tries), heard first, makes proofs of the genuine key
+  drop until that key is heard. The contract asks for dropping what does not verify.
+- Each encode still blocks the main thread for 0.1 s on a Mac. Measure on an old phone before release; if it is above 1 s, move it to a worker.
+- HEIC cannot be read by Chrome and Android web views: wave 3 shows "this photo format is not supported here" instead of "not an image".
+- McApp (`mc5/proof.py`, wave 5): check the same points, above all revoked junk keys that fill the four places of a callsign.
+
+Wave 2, how to use the transfer logic: call `frameParts()` and `tickParts()` and apply each promise as soon as it settles, do not await one
+frame before passing the next; `tick` once a second also while the link is down; `linkLost()` on every disconnect. Storage rules stand at the top
+of `src/mc5/transferIn.ts`: `open()` of a finished object answers the full map, `finish()` the same id every time, put is safe to repeat;
+the consumer of `stored` tells objects apart by id. After a wait for the node (up to 10 minutes) the state shown is "waiting" with reason 0.
+
+The fake node in `transferNode.ts` is simpler than the firmware: no check phase after the last block, free at once after CANCEL.
