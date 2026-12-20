@@ -6,14 +6,14 @@ Status: reviewed by an independent critic (2026-12-20), approved 2026-12-20.
 
 ## State
 
-| Wave | State |
-| ---- | ----- |
-| L | Done, `6c2ad8b` |
-| 0 | Done. App runs in Chrome against the simulated node, config sync completes, messages survive a reload |
-| S | Done. Chat.tsx 1,750 to 781 lines, MessageHandler.ts 1,432 to 103. Golden tests and 20,000 fuzz runs equal, both parts approved by the advisor |
-| D | Done. `npm audit` 0 (was 8). react-router 7.18, ESLint 9, TypeScript 6.0.3, Vite 8.4, Ionic 9.1.1 |
-| 1 | Done. Frames and signatures equal to McApp in both directions, transfer logic checked against the firmware, three review rounds. 1,111 tests. Real photos, a fake microphone and forged signatures tried in Chrome. Not tried: phones, real node |
-| 2 | Next |
+| Wave | State                                                                                                                                                                                                                                                                                           |
+| ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L    | Done, `6c2ad8b`                                                                                                                                                                                                                                                                                 |
+| 0    | Done. App runs in Chrome against the simulated node, config sync completes, messages survive a reload                                                                                                                                                                                           |
+| S    | Done. Chat.tsx 1,750 to 781 lines, MessageHandler.ts 1,432 to 103. Golden tests and 20,000 fuzz runs equal, both parts approved by the advisor                                                                                                                                                  |
+| D    | Done. `npm audit` 0 (was 8). react-router 7.18, ESLint 9, TypeScript 6.0.3, Vite 8.4, Ionic 9.1.1                                                                                                                                                                                               |
+| 1    | Done. Frames and signatures equal to McApp in both directions, transfer logic checked against the firmware, three review rounds. 1,111 tests. Real photos, a fake microphone and forged signatures tried in Chrome. Not tried: phones, real node                                                |
+| 2    | Done. Storage, text sending, session and store wired to BLE and LAN. Against the simulated node in Chrome: texts in pieces, lost SENT, link drop in both directions with equal SHA-256, mode 5 to 4 and back, refused and failed transfers, app restart. Not tried: phones, real node, real BLE |
 
 Start the bench: in `~/WebDev/MCProxy-mc5key` run `uv run --with websockets python scripts/mc5_fake_applink.py --port 8002
 --control-port 18082 --password test --listen 5`, in this repository `npx vite --host 127.0.0.1 --port 5180`. In the app: LAN, 127.0.0.1.
@@ -52,48 +52,48 @@ Start the bench: in `~/WebDev/MCProxy-mc5key` run `uv run --with websockets pyth
 
 ## Waves
 
-| Wave | Content | Writers |
-| ---- | ------- | ------- |
-| L | All 106 lint problems fixed, own commit | 1 |
-| S | Split `Chat.tsx` and `MessageHandler.ts`, no change in behaviour. Parser tests that record today's behaviour come first | 2 |
-| 0 | Dependencies, build target iOS 14 / Chrome 79 as in `.browserslistrc`, `src/mc5/types.ts` with all signatures frozen; AppLink bridge to the simulated node; app in a desktop browser (jeep-sqlite, dev only) | orchestrator + 1 |
-| 1 | Pure building blocks: link frames, signature, transfer state machine, codec, capture and player, image resizer | 4, then 2 |
-| 2 | 2a storage and 2b text sender, then 2c session and 2d store; hook into receive, connect and reconnect; EMCOM exemption in the text filter | 2, then 2 |
-| 3 | UI: EMCOM composer and text states, send dialog for image/file, voice dialog and player, object bubbles and transfer rows | 4 |
-| 4 | 4a1 keys, 4a2 proofs, 4c key file, then 4b key page and proof marks | 3, then 1 |
-| 5 | McApp key export/import: MCProxy routes, webapp card | 2 |
-| 6 | Campaign-end review (finder fan-out, hostile-input lens, UI lens), fixes, docs, operator checklist | reviewers |
+| Wave | Content                                                                                                                                                                                                      | Writers          |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------- |
+| L    | All 106 lint problems fixed, own commit                                                                                                                                                                      | 1                |
+| S    | Split `Chat.tsx` and `MessageHandler.ts`, no change in behaviour. Parser tests that record today's behaviour come first                                                                                      | 2                |
+| 0    | Dependencies, build target iOS 14 / Chrome 79 as in `.browserslistrc`, `src/mc5/types.ts` with all signatures frozen; AppLink bridge to the simulated node; app in a desktop browser (jeep-sqlite, dev only) | orchestrator + 1 |
+| 1    | Pure building blocks: link frames, signature, transfer state machine, codec, capture and player, image resizer                                                                                               | 4, then 2        |
+| 2    | 2a storage and 2b text sender, then 2c session and 2d store; hook into receive, connect and reconnect; EMCOM exemption in the text filter                                                                    | 2, then 2        |
+| 3    | Next                                                                                                                                                                                                         |
+| 4    | 4a1 keys, 4a2 proofs, 4c key file, then 4b key page and proof marks                                                                                                                                          | 3, then 1        |
+| 5    | McApp key export/import: MCProxy routes, webapp card                                                                                                                                                         | 2                |
+| 6    | Campaign-end review (finder fan-out, hostile-input lens, UI lens), fixes, docs, operator checklist                                                                                                           | reviewers        |
 
 Writers: Sonnet medium. Advisor before each commit: Opus medium, fresh. Rework: Sonnet high, fresh.
 
 ## File ownership
 
-| Task | Exclusive files |
-| ---- | --------------- |
-| L | the 17 files with lint problems |
-| S1 | `src/pages/Chat.tsx`, new `src/components/chat/**` (message list, bubble, composer, chat list) and tests |
-| S2 | `src/hooks/MessageHandler.ts`, new `src/hooks/frames/**` (one module per frame type: text, ack, position, JSON) and tests |
-| 0a | MCProxy worktree `scripts/mc5_fake_applink.py`; app `src/dev/**` |
-| 1a | `src/mc5/link.ts`, `link.test.ts`, `src/mc5/testdata/vectors.txt` |
-| 1b | `src/mc5/proof.ts`, `proof.test.ts`, `src/mc5/testdata/proof_vectors.json` |
-| 1c | `src/mc5/transfer.ts`, `transfer.test.ts` |
-| 1d | `src/audio/codec2.ts` and test, `vendor/codec2/**`, `scripts/build-codec2.sh`, `public/assets/codec2.wasm` |
-| 1f | `src/audio/capture*`, `resample.ts`, `player.ts` and tests |
-| 1e | `src/mc5/image.ts`, `image.test.ts` |
-| 2a | `src/DBservices/Mc5Db.ts` and test (objects, parts, texts, keys, proofs, retention) |
-| 2b | `src/mc5/textSender.ts`, `rawText.ts` and tests |
-| 2c | `src/mc5/session.ts`, `keepAwake.ts` and tests |
-| 2d | `src/store/Mc5Store.ts`, `src/mc5/chatMerge.ts` and tests |
-| 3a | `src/components/mc5/EmcomPicker.tsx`, `TextStateRow.tsx` and tests |
-| 3b | `src/components/mc5/SendObjectDialog.tsx` and test |
-| 3c | `src/components/mc5/VoiceDialog.tsx`, `VoicePlayer.tsx` and tests |
-| 3d | `src/components/mc5/ObjectBubble.tsx`, `TransferRow.tsx` and tests |
-| 4a1 | `src/mc5/keyService.ts` and test |
-| 4a2 | `src/mc5/proofService.ts` and test |
-| 4b | `src/pages/Mc5Keys.tsx`, `src/components/mc5/ProofMark.tsx` and tests |
-| 4c | `src/mc5/keyFile.ts` and test, `src/mc5/testdata/key_file_vectors.json` |
-| 5a | MCProxy `src/mcapp/mc5/key_file.py`, `service_keys.py`, `sse_routes/mc5.py`, their suites |
-| 5b | webapp `src/components/settings/Mc5KeysCard.vue` and specs, `src/composables/useMc5Api.ts`, `src/stores/mc5.ts` |
+| Task | Exclusive files                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L    | the 17 files with lint problems                                                                                                                                                                                                                                                                                                                                                                                                              |
+| S1   | `src/pages/Chat.tsx`, new `src/components/chat/**` (message list, bubble, composer, chat list) and tests                                                                                                                                                                                                                                                                                                                                     |
+| S2   | `src/hooks/MessageHandler.ts`, new `src/hooks/frames/**` (one module per frame type: text, ack, position, JSON) and tests                                                                                                                                                                                                                                                                                                                    |
+| 0a   | MCProxy worktree `scripts/mc5_fake_applink.py`; app `src/dev/**`                                                                                                                                                                                                                                                                                                                                                                             |
+| 1a   | `src/mc5/link.ts`, `link.test.ts`, `src/mc5/testdata/vectors.txt`                                                                                                                                                                                                                                                                                                                                                                            |
+| 1b   | `src/mc5/proof.ts`, `proof.test.ts`, `src/mc5/testdata/proof_vectors.json`                                                                                                                                                                                                                                                                                                                                                                   |
+| 1c   | `src/mc5/transfer.ts`, `transfer.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                    |
+| 1d   | `src/audio/codec2.ts` and test, `vendor/codec2/**`, `scripts/build-codec2.sh`, `public/assets/codec2.wasm`                                                                                                                                                                                                                                                                                                                                   |
+| 1f   | `src/audio/capture*`, `resample.ts`, `player.ts` and tests                                                                                                                                                                                                                                                                                                                                                                                   |
+| 1e   | `src/mc5/image.ts`, `image.test.ts`                                                                                                                                                                                                                                                                                                                                                                                                          |
+| 2a   | `src/DBservices/Mc5Db.ts` and test (objects, parts, texts, keys, proofs, retention)                                                                                                                                                                                                                                                                                                                                                          |
+| 2b   | `src/mc5/textSender.ts`, `rawText.ts` and tests                                                                                                                                                                                                                                                                                                                                                                                              |
+| 2c   | `src/mc5/session.ts`, `keepAwake.ts` and tests                                                                                                                                                                                                                                                                                                                                                                                               |
+| 2d   | `src/store/Mc5Store.ts`, `src/mc5/chatMerge.ts` and tests                                                                                                                                                                                                                                                                                                                                                                                    |
+| 3a   | `src/components/mc5/EmcomPicker.tsx`, `TextStateRow.tsx` and tests                                                                                                                                                                                                                                                                                                                                                                           |
+| 3b   | `src/components/mc5/SendObjectDialog.tsx` and test                                                                                                                                                                                                                                                                                                                                                                                           |
+| 3c   | `src/components/mc5/VoiceDialog.tsx`, `VoicePlayer.tsx` and tests                                                                                                                                                                                                                                                                                                                                                                            |
+| 3d   | `src/components/mc5/ObjectBubble.tsx`, `TransferRow.tsx` and tests                                                                                                                                                                                                                                                                                                                                                                           |
+| 4a1  | `src/mc5/keyService.ts` and test                                                                                                                                                                                                                                                                                                                                                                                                             |
+| 4a2  | `src/mc5/proofService.ts` and test                                                                                                                                                                                                                                                                                                                                                                                                           |
+| 4b   | `src/pages/Mc5Keys.tsx`, `src/components/mc5/ProofMark.tsx` and tests                                                                                                                                                                                                                                                                                                                                                                        |
+| 4c   | `src/mc5/keyFile.ts` and test, `src/mc5/testdata/key_file_vectors.json`                                                                                                                                                                                                                                                                                                                                                                      |
+| 5a   | MCProxy `src/mcapp/mc5/key_file.py`, `service_keys.py`, `sse_routes/mc5.py`, their suites                                                                                                                                                                                                                                                                                                                                                    |
+| 5b   | webapp `src/components/settings/Mc5KeysCard.vue` and specs, `src/composables/useMc5Api.ts`, `src/stores/mc5.ts`                                                                                                                                                                                                                                                                                                                              |
 | orch | `src/mc5/types.ts`, `package*.json`, `MessageHandler.ts`, `BleHandler.ts`, `Connect.tsx`, `Chat.tsx`, `App.tsx`, `Info.tsx`, `SecretStore.ts`, `DataBaseService.ts`, `vite.config.ts`, `AndroidManifest.xml`, `Info.plist`, `main.tsx`, `AppInterfaces.ts`, `AppSettingKeys.ts`, `Chat.css`, `MsgFilter.ts`, Capacitor gradle files, `Podfile`, MCProxy `doc/mc5.md`, `docs/mc5/**`, all git. `Podfile.lock` comes from the operator's build |
 
 MCProxy and webapp: own worktrees from `development`, branch `feat/mc5-key-transfer`, created in wave 0. MCProxy also needs `2a4075a` from `mc5-app`. Their running checkouts stay untouched.
@@ -130,17 +130,17 @@ device in the LAN can fetch the key.
 
 ## Acceptance, one real check per wave
 
-| Wave | Check |
-| ---- | ----- |
-| L | eslint 0 problems, typecheck and 300 tests green, diff read for lost side effects |
-| S | Recorded frames give the same store and database calls before and after the split; chat screen in Chrome looks and works the same |
-| 0 | Chrome over AppLink: config sync completes, a chat message shows and is still there after a reload |
-| 1 | All given vectors pass, changed bytes fail. Codec2 output equals `ref.bit` / `ref_dec.raw`. Real photos (12 MP, portrait EXIF, PNG with alpha) land under 5, 10 and 25 kB |
-| 2 | Simulated node: STATE seen, mode 4 to 5 and back, long text in pieces, lost SENT, link dropped in the middle of a transfer in both directions, SHA-256 equal on both sides |
-| 3 | Chrome at 390 px: mode 4 shows nothing new; mode 5: send image, voice, file, cancel, refuse; receive and play; Chrome fake microphone |
-| 4 | Signature made by the app verifies in McApp code and the other way round; replay shows "old"; wrong key warns; junk proof leaves no mark |
-| 5 | Two running backends. Export in app, import in McApp, and back; wrong password refused; both sign as the same key |
-| 6 | Full gate, wave 3 run repeated on the production build, no dev code in `dist`, review findings closed (at most 4 finders) |
+| Wave | Check                                                                                                                                                                      |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| L    | eslint 0 problems, typecheck and 300 tests green, diff read for lost side effects                                                                                          |
+| S    | Recorded frames give the same store and database calls before and after the split; chat screen in Chrome looks and works the same                                          |
+| 0    | Chrome over AppLink: config sync completes, a chat message shows and is still there after a reload                                                                         |
+| 1    | All given vectors pass, changed bytes fail. Codec2 output equals `ref.bit` / `ref_dec.raw`. Real photos (12 MP, portrait EXIF, PNG with alpha) land under 5, 10 and 25 kB  |
+| 2    | Simulated node: STATE seen, mode 4 to 5 and back, long text in pieces, lost SENT, link dropped in the middle of a transfer in both directions, SHA-256 equal on both sides |
+| 3    | Next                                                                                                                                                                       |
+| 4    | Signature made by the app verifies in McApp code and the other way round; replay shows "old"; wrong key warns; junk proof leaves no mark                                   |
+| 5    | Two running backends. Export in app, import in McApp, and back; wrong password refused; both sign as the same key                                                          |
+| 6    | Full gate, wave 3 run repeated on the production build, no dev code in `dist`, review findings closed (at most 4 finders)                                                  |
 
 ## Gate
 
@@ -211,3 +211,27 @@ of `src/mc5/transferIn.ts`: `open()` of a finished object answers the full map, 
 the consumer of `stored` tells objects apart by id. After a wait for the node (up to 10 minutes) the state shown is "waiting" with reason 0.
 
 The fake node in `transferNode.ts` is simpler than the firmware: no check phase after the last block, free at once after CANCEL.
+
+Wave 2 map (line numbers as of `28083da`):
+
+- Storage is an own database file `meshcom_mc5`, not tables in the main database.
+- Link up: `markLinkUp` (Connect.tsx 1369), LAN resume sets `ble_connected` directly (1565). Link down: `markLinkDown` (1408), `lanLinkSoftDown`
+  (1577), `lanLinkEnd` (1593), `doDisco` (1829). One hook on `BLEconnStore.ble_connected` covers all of them. Config sync done: `BleConfigFinish`.
+- `sendDV` has no queue and no check for a connection; two callers can interleave. Nothing in the app asks for an MTU, it is only read (1190).
+- Own timers outside React: copy the singleton style of `TimeSyncService.ts`.
+- Chat: send in Chat.tsx ~266, unseen in `ChatUnseenStore`, notification from Connect.tsx 997 to Chat.tsx 396, selection in
+  `DatabaseService.applyFilters` (966), `isTextFiltered` (1181), `isBlocked(fromCall, channelKey)` (1089).
+- The app has one "DM" list for all peers, no chat per peer. Objects of all peers go into that list by time (`mergeChat`), each bubble names its
+  peer; opening the list marks all of them as seen. Wave 3 wires it: Chat.tsx 126/131 (preview, unseen), 402-418 (notification), 604-634 (seen),
+  725 and `MessageList.tsx` (rows instead of messages: `ackStates[i]` is indexed by message, `checkMidnight` takes a message).
+- Destination in `rawText.ts` is the byte string of the frame, as McApp hashes it, not the last part of a path.
+
+Notes for wave 3 (interface of wave 2):
+
+- The user interface uses only `mc5App()` from `src/mc5/app.ts` (`session.sendText`, `retryText`, `startObject`, `cancelObject`, `removeText`,
+  `removeObject`, `objectData`, `markSeen`) and reads `Mc5Store`. Errors carry `reason`: Mc5Error, TextError, TransferError.
+- Text states: waiting, sent, not_sent, not_confirmed (it may be on air: say so, offer "send again"). Reasons besides the numbers of the contract:
+  `no_answer`, `link_lost`, `app_restart`, `node_changed`, `too_late` (waited more than 10 minutes).
+- The firmware gives up an outgoing transfer after about 24 s without an answer of the app (8 times 3 s): a longer link loss ends it as failed,
+  offer to send it again.
+- A change of the dev server's files makes a second copy of `app.ts` for scripts in the browser console: restart the server before a check.

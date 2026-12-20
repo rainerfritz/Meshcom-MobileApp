@@ -64,6 +64,7 @@ import AutoReconnectManager, { ReconnectProbe, advertHits, trimAdvertTimes } fro
 import ReconnectStore from '../store/ReconnectStore';
 import { markConnected } from '../utils/ReconnectPersist';
 import PinPromptStore from '../store/PinPromptStore';
+import { mc5Frame, mc5HelloSent } from '../mc5/app';
 import { isPinRejectDrop, pinRejectText } from '../utils/PinReject';
 import { APP_SETTING_AUTO_RECONNECT, APP_SETTING_LAST_DEVICE } from '../utils/AppSettingKeys';
 
@@ -987,6 +988,7 @@ const Tab1: React.FC = () => {
   // One frame from the node, whatever link it came over: parse it, store messages and positions, update MHeard
   const onNodeFrame = (value: DataView) => {
     rxSinceHello.current = true;
+    if (mc5Frame(value)) return;
     parseMsg(value).then(async (res) => {
       if (res !== undefined && 'msgTXT' in res) {
         // escape all quotation marks
@@ -1264,6 +1266,7 @@ const Tab1: React.FC = () => {
         try{
           await sendDV(hello_view, devID);
           phase = "done";
+          mc5HelloSent();
           bleDiag("hello sent, setup complete");
         } catch (error) {
           bleDiag("sending hello failed: " + error);
@@ -1277,6 +1280,8 @@ const Tab1: React.FC = () => {
             setShLoadConf(false);
             // a reconnect cycle starts clean: the half set up link is dropped, the cycle tries again
             if (auto) doDisco(devID);
+          } else {
+            mc5HelloSent();
           }
           return;
         }
@@ -1568,6 +1573,7 @@ const Tab1: React.FC = () => {
     startConfigSyncWatch(link.id);
     try {
       await sendDV(await buildHello(link.id), link.id);
+      mc5HelloSent();
     } catch (error) {
       LogS.log(1, "[APPLINK] sending hello failed: " + error);
     }

@@ -14,6 +14,8 @@ import ConfigObject from "../utils/ConfigObject";
 import { PN_CORE_MASK, PN_DEDUP_WINDOW_MS, pnCore } from "../utils/PnRetry";
 import SecretStore, { migrateSecrets } from "./SecretStore";
 import { withConnLock } from "./ConnLock";
+import { closeStaleMc5InLock } from "./mc5/stale";
+import { stripEmcom } from "../mc5/rawText";
 
 // a single text filter entry: matches a message's text either exactly or as a substring
 export interface TextFilter {
@@ -34,6 +36,12 @@ interface ChatSettingsRow {
 class DatabaseService {
 
     static connection: SQLiteConnection | null = null;
+
+    // the one SQLiteConnection object of the app: a second one would make the plugin drop the databases of the first
+    static getConnection(): SQLiteConnection {
+        if (DatabaseService.connection === null) DatabaseService.connection = new SQLiteConnection(CapacitorSQLite);
+        return DatabaseService.connection;
+    }
     static db: SQLiteDBConnection | null = null;
     static dbName = 'meshcom.db';
     static isInit = false;
@@ -583,21 +591,17 @@ class DatabaseService {
     }
 
     private static async doCheckDbConn() {
-        // do we have a sqlite connection object?
-        if(DatabaseService.connection === null) {
-            LogS.log(0, 'DB - No connection object. Crating a new one');
-            const sqlite = new SQLiteConnection(CapacitorSQLite);
-            DatabaseService.connection = sqlite as SQLiteConnection; // Cast to SQLiteConnection
-        }
+        const connection = DatabaseService.getConnection();
         // the secrets database is set up first: making its key closes all connections of the plugin
-        await SecretStore.setup(DatabaseService.connection);
-        const connection = DatabaseService.connection;
+        await SecretStore.setup(connection);
         await withConnLock(() => DatabaseService.connectMainDb(connection));
     }
 
     // connection of the main database, under the connection lock: the consistency check below must not run while
     // the secrets database is making its connection (see ConnLock)
     private static async connectMainDb(connection: SQLiteConnection) {
+        // meshcom_mc5: a connection left by a web view that died in a transaction would be dropped open (once per run)
+        await closeStaleMc5InLock(connection);
         // check if we have connection
         const retCC = (await connection.checkConnectionsConsistency()).result;
         const conn = (await connection.isConnection(DatabaseService.dbName, false)).result;
@@ -1178,7 +1182,9 @@ class DatabaseService {
     }
 
     // check whether a message's text matches a text filter, globally or for a specific channel
+    // An emergency text (EMCOM marker at its start) is never hidden by a text filter; blocking a callsign still hides it.
     static isTextFiltered(msgTxt: string, channelKey: string): boolean {
+        if (stripEmcom(msgTxt).priority > 0) return false;
         const matches = (filters: TextFilter[]) => filters.some(f => f.matchType === 'exact' ? msgTxt === f.text : msgTxt.includes(f.text));
         const global = DatabaseService.textFilterCache['GLOBAL'] || [];
         if (matches(global)) return true;

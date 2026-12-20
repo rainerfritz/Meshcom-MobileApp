@@ -8,6 +8,7 @@ import { Capacitor } from "@capacitor/core";
 import { SQLiteConnection, SQLiteDBConnection } from "@capacitor-community/sqlite";
 import LogS from "../utils/LogService";
 import { withConnLock } from "./ConnLock";
+import { isConnGone } from "./ConnGone";
 
 export type SecretKind = "lan" | "pin";
 
@@ -89,7 +90,7 @@ class SecretStore {
         } catch (e) {
           // the JS side still lists it but the native side dropped it: createConnection makes it again and
           // replaces the stale JS entry
-          if (!String(e).includes("No available connection")) throw e;
+          if (!isConnGone(e)) throw e;
           LogS.log(0, "[SECRETS] the plugin dropped the connection, it is made again");
         }
       }
