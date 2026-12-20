@@ -10,7 +10,9 @@ Status: reviewed by an independent critic (2026-12-20), approved 2026-12-20.
 | ---- | ----- |
 | L | Done, `6c2ad8b` |
 | 0 | Done. App runs in Chrome against the simulated node, config sync completes, messages survive a reload |
-| S | Next |
+| S | Done. Chat.tsx 1,750 to 781 lines, MessageHandler.ts 1,432 to 103. Golden tests and 20,000 fuzz runs equal, both parts approved by the advisor |
+| D | Dependency update, next |
+| 1 | After D |
 
 Start the bench: in `~/WebDev/MCProxy-mc5key` run `uv run --with websockets python scripts/mc5_fake_applink.py --port 8002
 --control-port 18082 --password test --listen 5`, in this repository `npx vite --host 127.0.0.1 --port 5180`. In the app: LAN, 127.0.0.1.
@@ -30,6 +32,9 @@ Start the bench: in `~/WebDev/MCProxy-mc5key` run `uv run --with websockets pyth
 
 9. `Chat.tsx` (1,765 lines) and `MessageHandler.ts` (1,471) are split in an own wave before MeshCom 5. `Settings.tsx`, `Connect.tsx` and
    `DataBaseService.ts` are a later campaign.
+
+10. Dependency update after wave S, until `npm audit` reports 0: react-router 7, ESLint 9, minor updates. TypeScript goes to 6.0, not 7:
+    typescript-eslint 8.76 supports only versions below 6.1. Capacitor stays on 8, React on 18.
 
 ## Defaults chosen by the orchestrator
 
@@ -157,3 +162,15 @@ No CocoaPods, no Java, no Android SDK: no native build. Manifest, Info.plist and
 - Chrome comparison for wave S needs the browser setup of wave 0: 0a runs first, then S.
 - BLE writes are with response and go through one queue: blocks must not starve other frames, and the 3 s RX_ACK limit includes the database write.
 - The web view is paused in the background: Android keeps the link, but a transfer can time out.
+
+## Follow-ups: old bugs found on the way (in `main` too)
+
+Fixed in wave 3 with a regression test, when `Chat.tsx` is touched anyway:
+
+- Opening or closing the keyboard scrolls the chat down but never clears the unseen counter, and it also jumps while older messages are read.
+- The date panel disappears on the second render when all messages are from one earlier day.
+- A message with number 0 can leave a date panel without a bubble below it.
+- Message list without React keys on the outer fragment.
+
+Reported to the operator, not planned: text frames without `>` in the route throw or give a wrong callsign (`frames/textHeader.ts`); the relay
+path stays empty for the form `A>B,C:`.

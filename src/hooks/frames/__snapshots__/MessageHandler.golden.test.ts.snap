@@ -1,0 +1,2858 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`0x40 -- command answers > command answer --680 off 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.bme680_on: true -> false",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --680 on 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.bme680_on: false -> true",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --811 off 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.mcu811_on: true -> false",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --811 on 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.mcu811_on: false -> true",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --BAT 3.91 87 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.bat_perc: 0 -> 87",
+    "ConfigStore.config.bat_volt: 0 -> 3.91",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --BAT x y 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.bat_perc: 0 -> null",
+    "ConfigStore.config.bat_volt: 0 -> null",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --bme off 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.bme_on: true -> false",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --bme on 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.bme_on: false -> true",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --bmp off 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.bmp_on: true -> false",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --bmp on 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.bmp_on: false -> true",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --bmx off 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.bme_on: true -> false",
+    "ConfigStore.config.bmp_on: true -> false",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --bmx on 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.bmp_on: false -> true",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --button off 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.button_on: true -> false",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --button on 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.button_on: false -> true",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --display off 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.display_off: false -> true",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --display on 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.display_off: true -> false",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --gateway off 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.gw_on: true -> false",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --gateway on 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.gw_on: false -> true",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --gps off 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.gps_on: true -> false",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --gps on 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.gps_on: false -> true",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --lps33 off 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.lps33_on: true -> false",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --lps33 on 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.lps33_on: false -> true",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --mesh off 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.mesh_on: true -> false",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --mesh on 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.mesh_on: false -> true",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --onewire off 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.onewire_on: true -> false",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --onewire on 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.onewire_on: false -> true",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --track off 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.track_on: true -> false",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --track on 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.track_on: false -> true",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --txpower 0 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --txpower 22 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.tx_pwr: 0 -> 22",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --txpower 31 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --txpower abc 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --utcoff -15 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.node_utc_offset: 0 -> -15",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --utcoff -16 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --utcoff 2 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.node_utc_offset: 0 -> 2",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer --utcoff 31 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > command answer without value 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 -- command answers > unknown command answer is shown as text 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"OE1KFR-4","toCall":"","msgTXT":"--whatever 1","via":" ","ack":0,"ackCall":"","isDM":0,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 0x41 ack > ack from gateway with attribution call 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [
+    "ackTxtMsg [4660,2,"OE1KFR-1"]",
+  ],
+  "logs": [],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 0x41 ack > ack from node, old format (7 bytes) 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [
+    "ackTxtMsg [4660,1,""]",
+  ],
+  "logs": [],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 0x41 ack > ack with attribution length 0 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [
+    "ackTxtMsg [4660,2,""]",
+  ],
+  "logs": [],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 0x41 ack > ack with attribution longer than the frame 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [
+    "ackTxtMsg [4660,2,""]",
+  ],
+  "logs": [
+    "[1] Ack frame too short for claimed call length: msg_len=11, ack_call_len=9",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 0x41 ack > ack with invalid UTF-8 call 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [
+    "ackTxtMsg [4660,1,"��A"]",
+  ],
+  "logs": [],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 position > position 0.0 / 0.0 is discarded 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Pos Msg Trailer: MOD 3 FCS 0x15d5 FW 105 LastHW 182 FWSub ",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 position > position in a DM-shaped route 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Pos Msg Trailer: MOD 3 FCS 0x15d5 FW 105 LastHW 182 FWSub ",
+    "[0] Pos Msg from OE1KFR-4 via  : Lat 48.3947 Lon 16.5267 Alt 0m",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773570030000,"callSign":"OE1KFR-4","lat":48.3947,"lon":16.5267,"alt":0,"bat":"N.A.","hw":"HELTEC V2.1","pressure":0,"temperature":999,"humidity":0,"qnh":0,"comment":"","name":"","temp_2":999,"gas_res":0,"co2":0,"alt_press":0,"neighbour_count":0,"groups":"","symbol_table":"/","symbol":"&"}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 position > position not parsable is discarded 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Pos Msg Trailer: MOD 3 FCS 0x15d5 FW 105 LastHW 182 FWSub ",
+    "[1] Discarding Pos Msg! Could not parse position payload: garbage",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 position > position plain 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Pos Msg Trailer: MOD 3 FCS 0x15d5 FW 105 LastHW 182 FWSub ",
+    "[0] Pos Msg from OE1KFR-4 via  : Lat 48.3947 Lon 16.5267 Alt 0m",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773570030000,"callSign":"OE1KFR-4","lat":48.3947,"lon":16.5267,"alt":0,"bat":"N.A.","hw":"HELTEC V2.1","pressure":0,"temperature":999,"humidity":0,"qnh":0,"comment":"","name":"","temp_2":999,"gas_res":0,"co2":0,"alt_press":0,"neighbour_count":0,"groups":"","symbol_table":"/","symbol":"&"}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 position > position with a comment and a long trailer 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Pos Msg Trailer: MOD 3 FCS 0x15d5 FW 17 LastHW 9 FWSub A",
+    "[0] Pos Msg from OE1KFR-4 via  : Lat 47.1925 Lon 14.7433 Alt 747m",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773570030000,"callSign":"OE1KFR-4","lat":47.1925,"lon":14.7433,"alt":747,"bat":"89","hw":"HELTEC V2.1","pressure":0,"temperature":999,"humidity":0,"qnh":0,"comment":"MeshCom Zeltweg ","name":"","temp_2":999,"gas_res":0,"co2":0,"alt_press":0,"neighbour_count":0,"groups":"","symbol_table":"/","symbol":"_"}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 position > position with weather values 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Pos Msg Trailer: MOD 3 FCS 0x15d5 FW 105 LastHW 182 FWSub ",
+    "[0] Pos Msg from 9V1LH-1 via  9V1LH-1 > OE1KBC-12: Lat 1.3773 Lon 103.942 Alt 49m",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773570030000,"callSign":"9V1LH-1","lat":1.3773,"lon":103.942,"alt":49,"bat":"5","hw":"HELTEC V2.1","pressure":1004.9,"temperature":28.9,"humidity":40.2,"qnh":1005.4,"comment":"","name":"","temp_2":999,"gas_res":0,"co2":0,"alt_press":0,"neighbour_count":0,"groups":"","symbol_table":"/","symbol":"#"}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 position > position without trailer 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [],
+  "results": [
+    "rejected: RangeError: Offset is outside the bounds of the DataView",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > DM without a known own call (no node info yet) 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"OE1KFR-4","toCall":"OE1ABC-2","msgTXT":"before node info","via":" ","ack":0,"ackCall":"","isDM":1,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > I2C scan result goes to the scan store 1`] = `
+{
+  "changes": [
+    "ScanI2CStore.scanresult: "" -> "[I2C-1] 0x3c 0x76"",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > own echo of a broadcast keeps the {NNN suffix 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"DK5EN-99","toCall":"","msgTXT":"sent by me{123","via":" ","ack":0,"ackCall":"","isDM":0,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > own echo of a sent DM strips the {NNN suffix 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"DK5EN-99","toCall":"OE1ABC-2","msgTXT":"sent by me","via":" ","ack":0,"ackCall":"","isDM":1,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > same message id twice in parallel 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"OE1KFR-4","toCall":"","msgTXT":"a","via":" ","ack":0,"ackCall":"","isDM":0,"isGrpMsg":0,"grpNum":0,"notify":1}",
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"OE1KFR-4","toCall":"","msgTXT":"b","via":" ","ack":0,"ackCall":"","isDM":0,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text as DM to the own call 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"OE1KFR-4","toCall":"DK5EN-99","msgTXT":"private hello","via":" ","ack":0,"ackCall":"","isDM":1,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text as DM to the own call via a node 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"OE1KFR-4","toCall":"DK5EN-99","msgTXT":"private via","via":" ","ack":0,"ackCall":"","isDM":1,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text from "response" is not returned 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text from others with {123 ack request is kept 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"OE1KFR-4","toCall":"DK5EN-99","msgTXT":"ack me please{123","via":" ","ack":0,"ackCall":"","isDM":1,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text to a callsign (DM) of a third station is dropped 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+    "[0] Discarding DM not addressed to us: OE1KFR-4 > OE1ABC-2 (own DK5EN-99)",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text to a group 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"OE1KFR-4","toCall":"262","msgTXT":"group text","via":" ","ack":0,"ackCall":"","isDM":1,"isGrpMsg":1,"grpNum":262,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text to a group via a node 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"OE1KFR-7","toCall":"9","msgTXT":"group via","via":" ","ack":0,"ackCall":"","isDM":1,"isGrpMsg":1,"grpNum":9,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text to all (broadcast) 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"OE1KFR-4","toCall":"","msgTXT":"Hello mesh","via":" ","ack":0,"ackCall":"","isDM":0,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text to all with via route 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"OE1KFR-7","toCall":"","msgTXT":"via text","via":" ","ack":0,"ackCall":"","isDM":0,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text with { inside is kept for an own echo DM 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"DK5EN-99","toCall":"OE1ABC-2","msgTXT":"json {a} text","via":" ","ack":0,"ackCall":"","isDM":1,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text with app_offline flag (no notify) 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=true track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"OE1KFR-4","toCall":"","msgTXT":"replay","via":" ","ack":0,"ackCall":"","isDM":0,"isGrpMsg":0,"grpNum":0,"notify":0}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text with invalid UTF-8 bytes 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"OE1KFR-4","toCall":"","msgTXT":"H��i�(!","via":" ","ack":0,"ackCall":"","isDM":0,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text with node timestamp out of range falls back to now 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773570030000,"msgNr":152118,"msgTime":"10:20:30","fromCall":"OE1KFR-4","toCall":"","msgTXT":"old clock","via":" ","ack":0,"ackCall":"","isDM":0,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text with valid multibyte UTF-8 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"OE1KFR-4","toCall":"","msgTXT":"äö€","via":" ","ack":0,"ackCall":"","isDM":0,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text without node timestamp trailer 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773570030000,"msgNr":152118,"msgTime":"10:20:30","fromCall":"OE1KFR-4","toCall":"","msgTXT":"no ts","via":" ","ack":0,"ackCall":"","isDM":0,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > text without separator after the route 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "rejected: RangeError: Offset is outside the bounds of the DataView",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x40 text > timestamp message {CET} is discarded 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x44 JSON > AL applink status invalid 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] AppLink status received: {"TYP":"AL"}",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["AL",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > AL applink status valid 1`] = `
+{
+  "changes": [
+    "WifiSettingsStore.alStatus: null -> {"on":true,"ip":"10.0.0.5","port":8002,"pw":true,"ses":false,"at":1773570030000}",
+    "WifiSettingsStore.wifiSettings.AL: undefined -> 1",
+    "WifiSettingsStore.wifiSettings.ALPW: undefined -> 1",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] AppLink status received: {"TYP":"AL","ON":1,"IP":"10.0.0.5","PORT":8002,"PW":1,"SES":0}",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["AL",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > CONFFIN with watchdog not running sets the flag 1`] = `
+{
+  "changes": [
+    "BleConfigFinish.BleConfFin: 0 -> 1773570030000",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Config Finished received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["CONFFIN",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > CONFFIN with watchdog running leaves the flag to it 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Config Finished received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["CONFFIN",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > I node info 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.bat_perc: 0 -> 50",
+    "ConfigStore.config.bat_volt: 0 -> 3.91",
+    "ConfigStore.config.callSign: "xx" -> "DK5EN-99"",
+    "ConfigStore.config.fw_ver: "" -> "C 4.35 d"",
+    "ConfigStore.config.hw: "" -> "HELTEC V2.1"",
+    "NodeInfoStore.infoData.ATXT: undefined -> """,
+    "NodeInfoStore.infoData.BATP: 0 -> 50",
+    "NodeInfoStore.infoData.BATV: 0 -> 3.91",
+    "NodeInfoStore.infoData.BLE: "none" -> "short"",
+    "NodeInfoStore.infoData.CALL: "XX" -> "DK5EN-99"",
+    "NodeInfoStore.infoData.FWVER: "0.0.0" -> "C 4.35 d"",
+    "NodeInfoStore.infoData.HWID: 0 -> 10",
+    "NodeInfoStore.infoData.ID: "00" -> "3215539008"",
+    "NodeInfoStore.infoData.MAXV: 0 -> 4.24",
+  ],
+  "configObject": [
+    "conf.ATXT: undefined -> """,
+    "conf.BATP: 0 -> 50",
+    "conf.BATV: 0 -> 3.91",
+    "conf.BLE: "none" -> "short"",
+    "conf.CALL: "" -> "DK5EN-99"",
+    "conf.FWVER: "0.0.0" -> "C 4.35 d"",
+    "conf.HWID: 0 -> 10",
+    "conf.ID: "00" -> "3215539008"",
+    "conf.MAXV: 0 -> 4.24",
+  ],
+  "db": [],
+  "logs": [
+    "[1] JSON I incomplete, defaults used for: GCB0 missing, GCB1 missing, GCB2 missing, GCB3 missing, GCB4 missing, GCB5 missing, CTRY missing, BOOST missing, BPIN missing",
+    "[0] NodeInfo Data received!",
+    "[0] Node Callsign: DK5EN-99",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["I","C 4.35 d"]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > I node info with callsign not set 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.bat_perc: 0 -> 50",
+    "ConfigStore.config.bat_volt: 0 -> 3.91",
+    "ConfigStore.config.callSign: "xx" -> "XX0XXX-00"",
+    "ConfigStore.config.fw_ver: "" -> "C 4.35 d"",
+    "ConfigStore.config.hw: "" -> "HELTEC V2.1"",
+    "ShouldConfStore.shouldConf: false -> true",
+    "NodeInfoStore.infoData.ATXT: undefined -> """,
+    "NodeInfoStore.infoData.BATP: 0 -> 50",
+    "NodeInfoStore.infoData.BATV: 0 -> 3.91",
+    "NodeInfoStore.infoData.BLE: "none" -> "short"",
+    "NodeInfoStore.infoData.CALL: "XX" -> "XX0XXX-00"",
+    "NodeInfoStore.infoData.FWVER: "0.0.0" -> "C 4.35 d"",
+    "NodeInfoStore.infoData.HWID: 0 -> 10",
+    "NodeInfoStore.infoData.ID: "00" -> "3215539008"",
+    "NodeInfoStore.infoData.MAXV: 0 -> 4.24",
+  ],
+  "configObject": [
+    "conf.ATXT: undefined -> """,
+    "conf.BATP: 0 -> 50",
+    "conf.BATV: 0 -> 3.91",
+    "conf.BLE: "none" -> "short"",
+    "conf.CALL: "" -> "XX0XXX-00"",
+    "conf.FWVER: "0.0.0" -> "C 4.35 d"",
+    "conf.HWID: 0 -> 10",
+    "conf.ID: "00" -> "3215539008"",
+    "conf.MAXV: 0 -> 4.24",
+  ],
+  "db": [],
+  "logs": [
+    "[1] JSON I incomplete, defaults used for: GCB0 missing, GCB1 missing, GCB2 missing, GCB3 missing, GCB4 missing, GCB5 missing, CTRY missing, BOOST missing, BPIN missing",
+    "[0] NodeInfo Data received!",
+    "[0] Node Callsign: XX0XXX-00",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["I","C 4.35 d"]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > I node info with empty callsign 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.bat_perc: 0 -> 50",
+    "ConfigStore.config.bat_volt: 0 -> 3.91",
+    "ConfigStore.config.callSign: "xx" -> """,
+    "ConfigStore.config.fw_ver: "" -> "C 4.35 d"",
+    "ConfigStore.config.hw: "" -> "HELTEC V2.1"",
+    "ShouldConfStore.shouldConf: false -> true",
+    "NodeInfoStore.infoData.ATXT: undefined -> """,
+    "NodeInfoStore.infoData.BATP: 0 -> 50",
+    "NodeInfoStore.infoData.BATV: 0 -> 3.91",
+    "NodeInfoStore.infoData.BLE: "none" -> "short"",
+    "NodeInfoStore.infoData.CALL: "XX" -> """,
+    "NodeInfoStore.infoData.FWVER: "0.0.0" -> "C 4.35 d"",
+    "NodeInfoStore.infoData.HWID: 0 -> 10",
+    "NodeInfoStore.infoData.ID: "00" -> "3215539008"",
+    "NodeInfoStore.infoData.MAXV: 0 -> 4.24",
+  ],
+  "configObject": [
+    "conf.ATXT: undefined -> """,
+    "conf.BATP: 0 -> 50",
+    "conf.BATV: 0 -> 3.91",
+    "conf.BLE: "none" -> "short"",
+    "conf.FWVER: "0.0.0" -> "C 4.35 d"",
+    "conf.HWID: 0 -> 10",
+    "conf.ID: "00" -> "3215539008"",
+    "conf.MAXV: 0 -> 4.24",
+  ],
+  "db": [],
+  "logs": [
+    "[1] JSON I incomplete, defaults used for: GCB0 missing, GCB1 missing, GCB2 missing, GCB3 missing, GCB4 missing, GCB5 missing, CTRY missing, BOOST missing, BPIN missing",
+    "[0] NodeInfo Data received!",
+    "[0] Node Callsign: ",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["I","C 4.35 d"]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > I node info with missing fields gets defaults 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.callSign: "xx" -> "DK5EN-98"",
+    "ConfigStore.config.fw_ver: "" -> "0.0.0"",
+    "ConfigStore.config.hw: "" -> "Unknown"",
+    "NodeInfoStore.infoData.CALL: "XX" -> "DK5EN-98"",
+  ],
+  "configObject": [
+    "conf.CALL: "" -> "DK5EN-98"",
+  ],
+  "db": [],
+  "logs": [
+    "[1] JSON I incomplete, defaults used for: FWVER missing, ID missing, HWID missing, MAXV missing, BLE missing, BATP missing, BATV missing, GCB0 missing, GCB1 missing, GCB2 missing, GCB3 missing, GCB4 missing, GCB5 missing, CTRY missing, BOOST missing, BPIN missing",
+    "[0] NodeInfo Data received!",
+    "[0] Node Callsign: DK5EN-98",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["I","0.0.0"]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > IS1 build date 1`] = `
+{
+  "changes": [
+    "NodeInfoStoreS1.infoDataS1.BDATE: "" -> "20260925-110603"",
+    "NodeInfoStoreS1.infoDataS1.TYP: "" -> "IS1"",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] NodeInfo S1 Data received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["IS1",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > IS2 charge state 1`] = `
+{
+  "changes": [
+    "NodeInfoStoreS2.infoDataS2.CHG: "" -> "charging"",
+    "NodeInfoStoreS2.infoDataS2.CHGMA: undefined -> 312",
+    "NodeInfoStoreS2.infoDataS2.TYP: "" -> "IS2"",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] NodeInfo S2 Data received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["IS2",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > JSON TYP numeric 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[1] Json Type did not match: 5",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType [5,null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > JSON without TYP 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[1] Json Type did not match: undefined",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType [null,null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > S1 sensor settings S1 1`] = `
+{
+  "changes": [
+    "SensorSettingsS1Store.sensorSettingsS1.IMAX: 0 -> 3",
+    "SensorSettingsS1Store.sensorSettingsS1.INA226: false -> true",
+    "SensorSettingsS1Store.sensorSettingsS1.SAMP: 0 -> 16",
+    "SensorSettingsS1Store.sensorSettingsS1.SHUNT: 0 -> 0.1",
+    "SensorSettingsS1Store.sensorSettingsS1.TYP: "" -> "S1"",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[1] JSON S1 incomplete, defaults used for: 226 missing, SHT missing, SHTF missing, 226F missing",
+    "[0] Sensor Settings S1 received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["S1",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > S2 wifi settings 2 1`] = `
+{
+  "changes": [
+    "WifiSettingsStore2.wifiSettings2.EUDP: false -> true",
+    "WifiSettingsStore2.wifiSettings2.EUDPIP: "0.0.0.0" -> "10.0.0.9"",
+    "WifiSettingsStore2.wifiSettings2.OWNDNS: "0.0.0.0" -> "10.0.0.1"",
+    "WifiSettingsStore2.wifiSettings2.OWNGW: "0.0.0.0" -> "10.0.0.1"",
+    "WifiSettingsStore2.wifiSettings2.OWNIP: "0.0.0.0" -> "10.0.0.2"",
+    "WifiSettingsStore2.wifiSettings2.TXPOW: 0 -> 14",
+    "WifiSettingsStore2.wifiSettings2.TYP: "SW2" -> "S2"",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[1] JSON S2 incomplete, defaults used for: OWNNTP missing",
+    "[0] Wifi Settings 2 received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["S2",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > SA aprs settings with alternate table 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.aprs_pri_sec: " " -> "\\\\"",
+    "ConfigStore.config.aprs_symbol: " " -> "#"",
+    "AprsSettingsStore.aprsSettings.ATXT: "" -> "none"",
+    "AprsSettingsStore.aprsSettings.NAME: "" -> "Stn"",
+    "AprsSettingsStore.aprsSettings.SYMCD: "" -> "#"",
+    "AprsSettingsStore.aprsSettings.SYMID: "" -> "\\\\"",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] APRS Settings received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["SA",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > SA aprs settings with known symbol 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.aprs_pri_sec: " " -> "/"",
+    "ConfigStore.config.aprs_symbol: " " -> "Star"",
+    "AprsSettingsStore.aprsSettings.ATXT: "" -> "none"",
+    "AprsSettingsStore.aprsSettings.NAME: "" -> "Stn"",
+    "AprsSettingsStore.aprsSettings.SYMCD: "" -> "#"",
+    "AprsSettingsStore.aprsSettings.SYMID: "" -> "/"",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] APRS Settings received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["SA",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > SA aprs settings with other table id 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.aprs_pri_sec: " " -> "X"",
+    "ConfigStore.config.aprs_symbol: " " -> "#"",
+    "AprsSettingsStore.aprsSettings.ATXT: "" -> "none"",
+    "AprsSettingsStore.aprsSettings.NAME: "" -> "Stn"",
+    "AprsSettingsStore.aprsSettings.SYMCD: "" -> "#"",
+    "AprsSettingsStore.aprsSettings.SYMID: "" -> "X"",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] APRS Settings received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["SA",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > SA aprs settings with unknown symbol 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.aprs_pri_sec: " " -> "/"",
+    "ConfigStore.config.aprs_symbol: " " -> """,
+    "AprsSettingsStore.aprsSettings.ATXT: "" -> "none"",
+    "AprsSettingsStore.aprsSettings.NAME: "" -> "Stn"",
+    "AprsSettingsStore.aprsSettings.SYMCD: "" -> """,
+    "AprsSettingsStore.aprsSettings.SYMID: "" -> "/"",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] APRS Settings received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["SA",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > SE sensor settings 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.bme680_on: false -> true",
+    "ConfigStore.config.bme_on: false -> true",
+    "ConfigStore.config.lps33_on: false -> true",
+    "ConfigStore.config.onewire_on: false -> true",
+    "ConfigStore.config.onewire_pin: 0 -> 4",
+    "SensorSettingsStore.sensorSettings.680: false -> true",
+    "SensorSettingsStore.sensorSettings.BME: false -> true",
+    "SensorSettingsStore.sensorSettings.LPS33: false -> true",
+    "SensorSettingsStore.sensorSettings.OW: false -> true",
+    "SensorSettingsStore.sensorSettings.OWPIN: 0 -> 4",
+    "SensorSettingsStore.sensorSettings.TYP: "" -> "SE"",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[1] JSON SE incomplete, defaults used for: BMP3 missing, BMP3F missing, AHT missing, AHTF missing, BMXF missing, 680F missing, 811F missing, SS missing, OWF missing, USERPIN missing",
+    "[0] Sensor Settings received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["SE",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > SN node settings 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.display_off: false -> true",
+    "ConfigStore.config.frequency: 0 -> 433.175",
+    "ConfigStore.config.gw_on: false -> true",
+    "ConfigStore.config.node_utc_offset: 0 -> 28.3",
+    "ConfigStore.config.tx_pwr: 0 -> 22",
+    "NodeSettingsStore.nodeSettings.GW: false -> true",
+    "NodeSettingsStore.nodeSettings.MBW: 0 -> 250",
+    "NodeSettingsStore.nodeSettings.MCR: 0 -> 6",
+    "NodeSettingsStore.nodeSettings.MQRG: 0 -> 433.175",
+    "NodeSettingsStore.nodeSettings.MSF: 0 -> 11",
+    "NodeSettingsStore.nodeSettings.TXP: 0 -> 22",
+    "NodeSettingsStore.nodeSettings.UTCOF: 0 -> 28.273",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[1] JSON SN incomplete, defaults used for: WS missing, NOALL missing, GWS missing",
+    "[0] Node Settings received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["SN",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > SN1 node settings S1 1`] = `
+{
+  "changes": [
+    "NodeSettingsStoreS1.nodeSettingsS1.TYP: "" -> "SN1"",
+    "NodeSettingsStoreS1.nodeSettingsS1.TZ: undefined -> "CET-1CEST,M3.5.0,M10.5.0/3"",
+    "NodeSettingsStoreS1.nodeSettingsS1.VIA: false -> true",
+    "NodeSettingsStoreS1.nodeSettingsS1.VIACALL: "" -> "OE1KFR-12"",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Node Settings S1 received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["SN1",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > SN2 merged into SN and SN1 1`] = `
+{
+  "changes": [
+    "NodeSettingsStore.nodeSettings.BLED: undefined -> true",
+    "NodeSettingsStore.nodeSettings.CHGLED: undefined -> true",
+    "NodeSettingsStoreS1.nodeSettingsS1.BEEP: undefined -> false",
+    "NodeSettingsStoreS1.nodeSettingsS1.BLEDS: undefined -> false",
+    "NodeSettingsStoreS1.nodeSettingsS1.KISS: undefined -> 0",
+    "NodeSettingsStoreS1.nodeSettingsS1.NCON: undefined -> false",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Node Settings S2 received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["SN2",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > SW wifi settings 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.wifi_ssid: " " -> "mynet"",
+    "WifiSettingsStore.wifiSettings.DNS: "0.0.0.0" -> "192.168.1.1"",
+    "WifiSettingsStore.wifiSettings.GW: "0.0.0.0" -> "192.168.1.1"",
+    "WifiSettingsStore.wifiSettings.IP: "0.0.0.0" -> "192.168.1.123"",
+    "WifiSettingsStore.wifiSettings.SSID: "" -> "mynet"",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] Wifi Settings received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["SW",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON > unknown JSON TYP 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[1] Json Type did not match: ZZ",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["ZZ",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON G / W / MH with database > G gps, database read fails 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.alt: 0 -> 244",
+    "ConfigStore.config.lat: 0 -> 48.238",
+    "ConfigStore.config.lon: 0 -> 16.3167",
+  ],
+  "configObject": [
+    "own_position.ALT: 0 -> 244",
+    "own_position.DATE: "" -> "2024-01-28 19:50:21"",
+    "own_position.HDOP: 0 -> 1",
+    "own_position.LAT: 0 -> 48.23804855",
+    "own_position.LON: 0 -> 16.31670952",
+    "own_position.NEXT: 0 -> 1049",
+    "own_position.RATE: 0 -> 1200",
+    "own_position.SAT: 0 -> 7",
+    "own_position.SFIX: false -> true",
+  ],
+  "db": [
+    "getPos DK5EN-99",
+  ],
+  "logs": [
+    "[0] GPS Data received!",
+  ],
+  "results": [
+    "rejected: Error: db down",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["G",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON G / W / MH with database > G gps, no node info yet (empty call reference) 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.alt: 0 -> 244",
+    "ConfigStore.config.lat: 0 -> 48.238",
+    "ConfigStore.config.lon: 0 -> 16.3167",
+    "GpsDataStore.gpsData.ALT: 0 -> 244",
+    "GpsDataStore.gpsData.DATE: "" -> "2024-01-28 19:50:21"",
+    "GpsDataStore.gpsData.HDOP: 0 -> 1",
+    "GpsDataStore.gpsData.LAT: 0 -> 48.23804855",
+    "GpsDataStore.gpsData.LON: 0 -> 16.31670952",
+    "GpsDataStore.gpsData.NEXT: 0 -> 1049",
+    "GpsDataStore.gpsData.RATE: 0 -> 1200",
+    "GpsDataStore.gpsData.SAT: 0 -> 7",
+    "GpsDataStore.gpsData.SFIX: false -> true",
+  ],
+  "configObject": [
+    "own_position.ALT: 0 -> 244",
+    "own_position.DATE: "" -> "2024-01-28 19:50:21"",
+    "own_position.HDOP: 0 -> 1",
+    "own_position.LAT: 0 -> 48.23804855",
+    "own_position.LON: 0 -> 16.31670952",
+    "own_position.NEXT: 0 -> 1049",
+    "own_position.RATE: 0 -> 1200",
+    "own_position.SAT: 0 -> 7",
+    "own_position.SFIX: false -> true",
+  ],
+  "db": [
+    "getPos ",
+  ],
+  "logs": [
+    "[0] GPS Data received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["G",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON G / W / MH with database > G gps, node call not set (no DB write) 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.alt: 0 -> 244",
+    "ConfigStore.config.lat: 0 -> 48.238",
+    "ConfigStore.config.lon: 0 -> 16.3167",
+    "GpsDataStore.gpsData.ALT: 0 -> 244",
+    "GpsDataStore.gpsData.DATE: "" -> "2024-01-28 19:50:21"",
+    "GpsDataStore.gpsData.HDOP: 0 -> 1",
+    "GpsDataStore.gpsData.LAT: 0 -> 48.23804855",
+    "GpsDataStore.gpsData.LON: 0 -> 16.31670952",
+    "GpsDataStore.gpsData.NEXT: 0 -> 1049",
+    "GpsDataStore.gpsData.RATE: 0 -> 1200",
+    "GpsDataStore.gpsData.SAT: 0 -> 7",
+    "GpsDataStore.gpsData.SFIX: false -> true",
+  ],
+  "configObject": [
+    "own_position.ALT: 0 -> 244",
+    "own_position.DATE: "" -> "2024-01-28 19:50:21"",
+    "own_position.HDOP: 0 -> 1",
+    "own_position.LAT: 0 -> 48.23804855",
+    "own_position.LON: 0 -> 16.31670952",
+    "own_position.NEXT: 0 -> 1049",
+    "own_position.RATE: 0 -> 1200",
+    "own_position.SAT: 0 -> 7",
+    "own_position.SFIX: false -> true",
+  ],
+  "db": [
+    "getPos XX0XXX-00",
+  ],
+  "logs": [
+    "[0] GPS Data received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["G",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON G / W / MH with database > G gps, own call known, position in DB 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.alt: 0 -> 244",
+    "ConfigStore.config.lat: 0 -> 48.238",
+    "ConfigStore.config.lon: 0 -> 16.3167",
+    "GpsDataStore.gpsData.ALT: 0 -> 244",
+    "GpsDataStore.gpsData.DATE: "" -> "2024-01-28 19:50:21"",
+    "GpsDataStore.gpsData.HDOP: 0 -> 1",
+    "GpsDataStore.gpsData.LAT: 0 -> 48.23804855",
+    "GpsDataStore.gpsData.LON: 0 -> 16.31670952",
+    "GpsDataStore.gpsData.NEXT: 0 -> 1049",
+    "GpsDataStore.gpsData.RATE: 0 -> 1200",
+    "GpsDataStore.gpsData.SAT: 0 -> 7",
+    "GpsDataStore.gpsData.SFIX: false -> true",
+  ],
+  "configObject": [
+    "own_position.ALT: 0 -> 244",
+    "own_position.DATE: "" -> "2024-01-28 19:50:21"",
+    "own_position.HDOP: 0 -> 1",
+    "own_position.LAT: 0 -> 48.23804855",
+    "own_position.LON: 0 -> 16.31670952",
+    "own_position.NEXT: 0 -> 1049",
+    "own_position.RATE: 0 -> 1200",
+    "own_position.SAT: 0 -> 7",
+    "own_position.SFIX: false -> true",
+  ],
+  "db": [
+    "getPos DK5EN-99",
+    "writePos {"timestamp":1,"callSign":"DK5EN-99","lat":48.238,"lon":16.3167,"alt":244,"bat":"50","hw":"TLORA","pressure":0,"temperature":0,"humidity":0,"qnh":0,"comment":"c","temp_2":0,"co2":0,"alt_press":0,"gas_res":0,"neighbour_count":0,"groups":" ","symbol_table":"/","symbol":"#"}",
+  ],
+  "logs": [
+    "[0] GPS Data received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["G",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON G / W / MH with database > G gps, own call known, position not in DB 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.alt: 0 -> 244",
+    "ConfigStore.config.lat: 0 -> 48.238",
+    "ConfigStore.config.lon: 0 -> 16.3167",
+    "GpsDataStore.gpsData.ALT: 0 -> 244",
+    "GpsDataStore.gpsData.DATE: "" -> "2024-01-28 19:50:21"",
+    "GpsDataStore.gpsData.HDOP: 0 -> 1",
+    "GpsDataStore.gpsData.LAT: 0 -> 48.23804855",
+    "GpsDataStore.gpsData.LON: 0 -> 16.31670952",
+    "GpsDataStore.gpsData.NEXT: 0 -> 1049",
+    "GpsDataStore.gpsData.RATE: 0 -> 1200",
+    "GpsDataStore.gpsData.SAT: 0 -> 7",
+    "GpsDataStore.gpsData.SFIX: false -> true",
+  ],
+  "configObject": [
+    "own_position.ALT: 0 -> 244",
+    "own_position.DATE: "" -> "2024-01-28 19:50:21"",
+    "own_position.HDOP: 0 -> 1",
+    "own_position.LAT: 0 -> 48.23804855",
+    "own_position.LON: 0 -> 16.31670952",
+    "own_position.NEXT: 0 -> 1049",
+    "own_position.RATE: 0 -> 1200",
+    "own_position.SAT: 0 -> 7",
+    "own_position.SFIX: false -> true",
+  ],
+  "db": [
+    "getPos DK5EN-99",
+    "writePos {"timestamp":1773570030000,"callSign":"DK5EN-99","lat":48.238,"lon":16.3167,"alt":244,"bat":"0","hw":"0","pressure":0,"temperature":0,"humidity":0,"qnh":0,"comment":" ","temp_2":0,"co2":0,"alt_press":0,"gas_res":0,"neighbour_count":0,"groups":" ","symbol_table":"","symbol":""}",
+  ],
+  "logs": [
+    "[0] GPS Data received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["G",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON G / W / MH with database > G then W then I started without awaiting (overlap) 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.alt: 0 -> 244",
+    "ConfigStore.config.bat_perc: 0 -> 50",
+    "ConfigStore.config.bat_volt: 0 -> 3.91",
+    "ConfigStore.config.callSign: "xx" -> "DK5EN-99"",
+    "ConfigStore.config.fw_ver: "" -> "C 4.35 d"",
+    "ConfigStore.config.hw: "" -> "HELTEC V2.1"",
+    "ConfigStore.config.lat: 0 -> 48.238",
+    "ConfigStore.config.lon: 0 -> 16.3167",
+    "GpsDataStore.gpsData.ALT: 0 -> 244",
+    "GpsDataStore.gpsData.DATE: "" -> "2024-01-28 19:50:21"",
+    "GpsDataStore.gpsData.HDOP: 0 -> 1",
+    "GpsDataStore.gpsData.LAT: 0 -> 48.23804855",
+    "GpsDataStore.gpsData.LON: 0 -> 16.31670952",
+    "GpsDataStore.gpsData.NEXT: 0 -> 1049",
+    "GpsDataStore.gpsData.RATE: 0 -> 1200",
+    "GpsDataStore.gpsData.SAT: 0 -> 7",
+    "GpsDataStore.gpsData.SFIX: false -> true",
+    "WxDataStore.wxData.ALT: 0 -> 49",
+    "WxDataStore.wxData.CO2: 0 -> 3",
+    "WxDataStore.wxData.GAS: 0 -> 41.37799835",
+    "WxDataStore.wxData.HUM: 0 -> 52.65787888",
+    "WxDataStore.wxData.PRES: 0 -> 1007.27002",
+    "WxDataStore.wxData.QNH: 0 -> 1036.137817",
+    "WxDataStore.wxData.TEMP: 0 -> 21.5437355",
+    "WxDataStore.wxData.TOUT: 0 -> 19.9375",
+    "NodeInfoStore.infoData.ATXT: undefined -> """,
+    "NodeInfoStore.infoData.BATP: 0 -> 50",
+    "NodeInfoStore.infoData.BATV: 0 -> 3.91",
+    "NodeInfoStore.infoData.BLE: "none" -> "short"",
+    "NodeInfoStore.infoData.CALL: "XX" -> "DK5EN-99"",
+    "NodeInfoStore.infoData.FWVER: "0.0.0" -> "C 4.35 d"",
+    "NodeInfoStore.infoData.HWID: 0 -> 10",
+    "NodeInfoStore.infoData.ID: "00" -> "3215539008"",
+    "NodeInfoStore.infoData.MAXV: 0 -> 4.24",
+  ],
+  "configObject": [
+    "conf.ATXT: undefined -> """,
+    "conf.BATP: 0 -> 50",
+    "conf.BATV: 0 -> 3.91",
+    "conf.BLE: "none" -> "short"",
+    "conf.CALL: "" -> "DK5EN-99"",
+    "conf.FWVER: "0.0.0" -> "C 4.35 d"",
+    "conf.HWID: 0 -> 10",
+    "conf.ID: "00" -> "3215539008"",
+    "conf.MAXV: 0 -> 4.24",
+    "own_position.ALT: 0 -> 244",
+    "own_position.DATE: "" -> "2024-01-28 19:50:21"",
+    "own_position.HDOP: 0 -> 1",
+    "own_position.LAT: 0 -> 48.23804855",
+    "own_position.LON: 0 -> 16.31670952",
+    "own_position.NEXT: 0 -> 1049",
+    "own_position.RATE: 0 -> 1200",
+    "own_position.SAT: 0 -> 7",
+    "own_position.SFIX: false -> true",
+  ],
+  "db": [
+    "getPos ",
+    "getPos ",
+    "writePos {"timestamp":1,"callSign":"DK5EN-99","lat":48.238,"lon":16.3167,"alt":244,"bat":"50","hw":"TLORA","pressure":0,"temperature":0,"humidity":0,"qnh":0,"comment":"c","temp_2":0,"co2":0,"alt_press":0,"gas_res":0,"neighbour_count":0,"groups":" ","symbol_table":"/","symbol":"#"}",
+    "writePos {"timestamp":1,"callSign":"DK5EN-99","lat":1,"lon":2,"alt":3,"bat":"50","hw":"TLORA","pressure":1007.27,"temperature":21.5,"humidity":52.7,"qnh":1036.14,"comment":"c","temp_2":0,"co2":3,"alt_press":49,"gas_res":41.4,"neighbour_count":0,"groups":" ","symbol_table":"/","symbol":"#"}",
+  ],
+  "logs": [
+    "[0] GPS Data received!",
+    "[1] JSON W incomplete, defaults used for: TOFFI missing, TOFFO missing, VBUS missing, VSHUNT missing, VAMP missing, VPOW missing",
+    "[0] WX Data received!",
+    "[1] JSON I incomplete, defaults used for: GCB0 missing, GCB1 missing, GCB2 missing, GCB3 missing, GCB4 missing, GCB5 missing, CTRY missing, BOOST missing, BPIN missing",
+    "[0] NodeInfo Data received!",
+    "[0] Node Callsign: DK5EN-99",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+    "resolved: "<undefined>"",
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteActivity",
+    "noteActivity",
+    "noteType ["G",null]",
+    "noteType ["W",null]",
+    "noteType ["I","C 4.35 d"]",
+  ],
+}
+`;
+
+exports[`0x44 JSON G / W / MH with database > I then G then W started without awaiting (overlap) 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.alt: 0 -> 244",
+    "ConfigStore.config.bat_perc: 0 -> 50",
+    "ConfigStore.config.bat_volt: 0 -> 3.91",
+    "ConfigStore.config.callSign: "xx" -> "DK5EN-99"",
+    "ConfigStore.config.fw_ver: "" -> "C 4.35 d"",
+    "ConfigStore.config.hw: "" -> "HELTEC V2.1"",
+    "ConfigStore.config.lat: 0 -> 48.238",
+    "ConfigStore.config.lon: 0 -> 16.3167",
+    "GpsDataStore.gpsData.ALT: 0 -> 244",
+    "GpsDataStore.gpsData.DATE: "" -> "2024-01-28 19:50:21"",
+    "GpsDataStore.gpsData.HDOP: 0 -> 1",
+    "GpsDataStore.gpsData.LAT: 0 -> 48.23804855",
+    "GpsDataStore.gpsData.LON: 0 -> 16.31670952",
+    "GpsDataStore.gpsData.NEXT: 0 -> 1049",
+    "GpsDataStore.gpsData.RATE: 0 -> 1200",
+    "GpsDataStore.gpsData.SAT: 0 -> 7",
+    "GpsDataStore.gpsData.SFIX: false -> true",
+    "WxDataStore.wxData.ALT: 0 -> 49",
+    "WxDataStore.wxData.CO2: 0 -> 3",
+    "WxDataStore.wxData.GAS: 0 -> 41.37799835",
+    "WxDataStore.wxData.HUM: 0 -> 52.65787888",
+    "WxDataStore.wxData.PRES: 0 -> 1007.27002",
+    "WxDataStore.wxData.QNH: 0 -> 1036.137817",
+    "WxDataStore.wxData.TEMP: 0 -> 21.5437355",
+    "WxDataStore.wxData.TOUT: 0 -> 19.9375",
+    "NodeInfoStore.infoData.ATXT: undefined -> """,
+    "NodeInfoStore.infoData.BATP: 0 -> 50",
+    "NodeInfoStore.infoData.BATV: 0 -> 3.91",
+    "NodeInfoStore.infoData.BLE: "none" -> "short"",
+    "NodeInfoStore.infoData.CALL: "XX" -> "DK5EN-99"",
+    "NodeInfoStore.infoData.FWVER: "0.0.0" -> "C 4.35 d"",
+    "NodeInfoStore.infoData.HWID: 0 -> 10",
+    "NodeInfoStore.infoData.ID: "00" -> "3215539008"",
+    "NodeInfoStore.infoData.MAXV: 0 -> 4.24",
+  ],
+  "configObject": [
+    "conf.ATXT: undefined -> """,
+    "conf.BATP: 0 -> 50",
+    "conf.BATV: 0 -> 3.91",
+    "conf.BLE: "none" -> "short"",
+    "conf.CALL: "" -> "DK5EN-99"",
+    "conf.FWVER: "0.0.0" -> "C 4.35 d"",
+    "conf.HWID: 0 -> 10",
+    "conf.ID: "00" -> "3215539008"",
+    "conf.MAXV: 0 -> 4.24",
+    "own_position.ALT: 0 -> 244",
+    "own_position.DATE: "" -> "2024-01-28 19:50:21"",
+    "own_position.HDOP: 0 -> 1",
+    "own_position.LAT: 0 -> 48.23804855",
+    "own_position.LON: 0 -> 16.31670952",
+    "own_position.NEXT: 0 -> 1049",
+    "own_position.RATE: 0 -> 1200",
+    "own_position.SAT: 0 -> 7",
+    "own_position.SFIX: false -> true",
+  ],
+  "db": [
+    "getPos DK5EN-99",
+    "getPos DK5EN-99",
+    "writePos {"timestamp":1,"callSign":"DK5EN-99","lat":48.238,"lon":16.3167,"alt":244,"bat":"50","hw":"TLORA","pressure":0,"temperature":0,"humidity":0,"qnh":0,"comment":"c","temp_2":0,"co2":0,"alt_press":0,"gas_res":0,"neighbour_count":0,"groups":" ","symbol_table":"/","symbol":"#"}",
+    "writePos {"timestamp":1,"callSign":"DK5EN-99","lat":1,"lon":2,"alt":3,"bat":"50","hw":"TLORA","pressure":1007.27,"temperature":21.5,"humidity":52.7,"qnh":1036.14,"comment":"c","temp_2":0,"co2":3,"alt_press":49,"gas_res":41.4,"neighbour_count":0,"groups":" ","symbol_table":"/","symbol":"#"}",
+  ],
+  "logs": [
+    "[1] JSON I incomplete, defaults used for: GCB0 missing, GCB1 missing, GCB2 missing, GCB3 missing, GCB4 missing, GCB5 missing, CTRY missing, BOOST missing, BPIN missing",
+    "[0] NodeInfo Data received!",
+    "[0] Node Callsign: DK5EN-99",
+    "[0] GPS Data received!",
+    "[1] JSON W incomplete, defaults used for: TOFFI missing, TOFFO missing, VBUS missing, VSHUNT missing, VAMP missing, VPOW missing",
+    "[0] WX Data received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+    "resolved: "<undefined>"",
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteActivity",
+    "noteActivity",
+    "noteType ["I","C 4.35 d"]",
+    "noteType ["G",null]",
+    "noteType ["W",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON G / W / MH with database > MH mheard before node call is known 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["MH",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON G / W / MH with database > MH mheard from XX0XXX-00 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["MH",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON G / W / MH with database > MH mheard is the own node 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["MH",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON G / W / MH with database > MH mheard normal 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [],
+  "results": [
+    "resolved: {"mh_timestamp":1773570030000,"mh_nodecall":"DK5EN-99","mh_callSign":"OE1KFR-2","mh_date":"2023-01-01","mh_time":"00:00:41","mh_rssi":-44,"mh_snr":6,"mh_hw":"HELTEC V2.1","mh_distance":-1,"mh_pl":0,"mh_mesh":0,"mh_ncnt":0,"mh_hm":-999,"mh_gw":0,"mh_role":"","mh_ex":0,"mh_nb":0}",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["MH",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON G / W / MH with database > MH mheard with missing fields 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [],
+  "results": [
+    "resolved: {"mh_timestamp":1773570030000,"mh_nodecall":"DK5EN-99","mh_callSign":"OE1KFR-2","mh_rssi":-999,"mh_snr":-999,"mh_hw":"Unknown (undefined)","mh_distance":-1,"mh_pl":0,"mh_mesh":0,"mh_ncnt":0,"mh_hm":-999,"mh_gw":0,"mh_role":"","mh_ex":0,"mh_nb":0}",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["MH",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON G / W / MH with database > W weather, position in DB 1`] = `
+{
+  "changes": [
+    "WxDataStore.wxData.ALT: 0 -> 49",
+    "WxDataStore.wxData.CO2: 0 -> 3",
+    "WxDataStore.wxData.GAS: 0 -> 41.37799835",
+    "WxDataStore.wxData.HUM: 0 -> 52.65787888",
+    "WxDataStore.wxData.PRES: 0 -> 1007.27002",
+    "WxDataStore.wxData.QNH: 0 -> 1036.137817",
+    "WxDataStore.wxData.TEMP: 0 -> 21.5437355",
+    "WxDataStore.wxData.TOUT: 0 -> 19.9375",
+  ],
+  "configObject": [],
+  "db": [
+    "getPos DK5EN-99",
+    "writePos {"timestamp":1,"callSign":"DK5EN-99","lat":1,"lon":2,"alt":3,"bat":"50","hw":"TLORA","pressure":1007.27,"temperature":21.5,"humidity":52.7,"qnh":1036.14,"comment":"c","temp_2":0,"co2":3,"alt_press":49,"gas_res":41.4,"neighbour_count":0,"groups":" ","symbol_table":"/","symbol":"#"}",
+  ],
+  "logs": [
+    "[1] JSON W incomplete, defaults used for: TOFFI missing, TOFFO missing, VBUS missing, VSHUNT missing, VAMP missing, VPOW missing",
+    "[0] WX Data received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["W",null]",
+  ],
+}
+`;
+
+exports[`0x44 JSON G / W / MH with database > W weather, position not in DB 1`] = `
+{
+  "changes": [
+    "WxDataStore.wxData.ALT: 0 -> 49",
+    "WxDataStore.wxData.CO2: 0 -> 3",
+    "WxDataStore.wxData.GAS: 0 -> 41.37799835",
+    "WxDataStore.wxData.HUM: 0 -> 52.65787888",
+    "WxDataStore.wxData.PRES: 0 -> 1007.27002",
+    "WxDataStore.wxData.QNH: 0 -> 1036.137817",
+    "WxDataStore.wxData.TEMP: 0 -> 21.5437355",
+    "WxDataStore.wxData.TOUT: 0 -> 19.9375",
+  ],
+  "configObject": [],
+  "db": [
+    "getPos DK5EN-99",
+  ],
+  "logs": [
+    "[1] JSON W incomplete, defaults used for: TOFFI missing, TOFFO missing, VBUS missing, VSHUNT missing, VAMP missing, VPOW missing",
+    "[0] WX Data received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["W",null]",
+  ],
+}
+`;
+
+exports[`0x44 broken JSON > JSON empty object 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[1] Json Type did not match: undefined",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType [null,null]",
+  ],
+}
+`;
+
+exports[`0x44 broken JSON > JSON not ending with } 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] ERROR: JSON String does not end with }",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x44 broken JSON > JSON only brace 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] ERROR: JSON String does not end with }",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x44 broken JSON > JSON truncated by a zero byte 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[0] ERROR: JSON String does not end with }",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x44 broken JSON > JSON with a field of the wrong type 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.display_off: false -> true",
+    "ConfigStore.config.gw_on: false -> true",
+    "ConfigStore.config.tx_pwr: 0 -> 22",
+    "NodeSettingsStore.nodeSettings.GW: false -> true",
+    "NodeSettingsStore.nodeSettings.TXP: 0 -> 22",
+  ],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[1] JSON SN incomplete, defaults used for: WS missing, DISP missing, BTN missing, MSH missing, GPS missing, TRACK missing, UTCOF="x", MQRG missing, MSF missing, MCR missing, MBW missing, GWNPOS missing, NOALL missing, GWS missing",
+    "[0] Node Settings received!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["SN",null]",
+  ],
+}
+`;
+
+exports[`0x44 broken JSON > JSON with a syntax error 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[1] ERROR: JSON parse failed: SyntaxError: Expected double-quoted property name in JSON at position 11 (line 1 column 12) - {"TYP":"G",}",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`0x44 broken JSON > JSON with invalid UTF-8 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.callSign: "xx" -> "A�"",
+    "ConfigStore.config.fw_ver: "" -> "0.0.0"",
+    "ConfigStore.config.hw: "" -> "Unknown"",
+    "NodeInfoStore.infoData.CALL: "XX" -> "A�"",
+  ],
+  "configObject": [
+    "conf.CALL: "" -> "A�"",
+  ],
+  "db": [],
+  "logs": [
+    "[1] JSON I incomplete, defaults used for: FWVER missing, ID missing, HWID missing, MAXV missing, BLE missing, BATP missing, BATV missing, GCB0 missing, GCB1 missing, GCB2 missing, GCB3 missing, GCB4 missing, GCB5 missing, CTRY missing, BOOST missing, BPIN missing",
+    "[0] NodeInfo Data received!",
+    "[0] Node Callsign: A�",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteType ["I","0.0.0"]",
+  ],
+}
+`;
+
+exports[`hook surface > convSTRtoARR and convBARRtoStr 1`] = `
+{
+  "ascii": "Hi",
+  "empty": "",
+  "invalid": "H�i",
+  "over255": "A�",
+  "toArr": [
+    65,
+    45,
+    122,
+    32,
+    48,
+    228,
+  ],
+  "utf8": "ä",
+}
+`;
+
+exports[`hook surface > each hook instance has its own node call reference 1`] = `
+{
+  "ra": "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"DK5EN-99","toCall":"OE1ABC-2","msgTXT":"echo","via":" ","ack":0,"ackCall":"","isDM":1,"isGrpMsg":0,"grpNum":0,"notify":1}",
+  "rb": "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"DK5EN-99","toCall":"OE1ABC-2","msgTXT":"echo{9","via":" ","ack":0,"ackCall":"","isDM":1,"isGrpMsg":0,"grpNum":0,"notify":1}",
+}
+`;
+
+exports[`hook surface > node call reference is kept across renders of the same hook 1`] = `"resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"DK5EN-99","toCall":"OE1ABC-2","msgTXT":"echo","via":" ","ack":0,"ackCall":"","isDM":1,"isGrpMsg":0,"grpNum":0,"notify":1}"`;
+
+exports[`hook surface > resetNodeCall forgets the own call 1`] = `
+{
+  "changes": [
+    "ConfigStore.config.alt: 0 -> 244",
+    "ConfigStore.config.lat: 0 -> 48.238",
+    "ConfigStore.config.lon: 0 -> 16.3167",
+    "GpsDataStore.gpsData.ALT: 0 -> 244",
+    "GpsDataStore.gpsData.DATE: "" -> "2024-01-28 19:50:21"",
+    "GpsDataStore.gpsData.HDOP: 0 -> 1",
+    "GpsDataStore.gpsData.LAT: 0 -> 48.23804855",
+    "GpsDataStore.gpsData.LON: 0 -> 16.31670952",
+    "GpsDataStore.gpsData.NEXT: 0 -> 1049",
+    "GpsDataStore.gpsData.RATE: 0 -> 1200",
+    "GpsDataStore.gpsData.SAT: 0 -> 7",
+    "GpsDataStore.gpsData.SFIX: false -> true",
+  ],
+  "configObject": [
+    "own_position.ALT: 0 -> 244",
+    "own_position.DATE: "" -> "2024-01-28 19:50:21"",
+    "own_position.HDOP: 0 -> 1",
+    "own_position.LAT: 0 -> 48.23804855",
+    "own_position.LON: 0 -> 16.31670952",
+    "own_position.NEXT: 0 -> 1049",
+    "own_position.RATE: 0 -> 1200",
+    "own_position.SAT: 0 -> 7",
+    "own_position.SFIX: false -> true",
+  ],
+  "db": [
+    "getPos ",
+    "writePos {"timestamp":1773570030000,"callSign":"","lat":48.238,"lon":16.3167,"alt":244,"bat":"0","hw":"0","pressure":0,"temperature":0,"humidity":0,"qnh":0,"comment":" ","temp_2":0,"co2":0,"alt_press":0,"gas_res":0,"neighbour_count":0,"groups":" ","symbol_table":"","symbol":""}",
+  ],
+  "logs": [
+    "[0] Frame Flags: maxHop=5 mesh=false appOffline=false track=false server=false",
+    "[0] GPS Data received!",
+  ],
+  "results": [
+    "resolved: {"timestamp":1773568800000,"msgNr":152118,"msgTime":"10:00:00","fromCall":"OE1KFR-4","toCall":"DK5EN-99","msgTXT":"private after reset","via":" ","ack":0,"ackCall":"","isDM":1,"isGrpMsg":0,"grpNum":0,"notify":1}",
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+    "noteActivity",
+    "noteType ["G",null]",
+  ],
+}
+`;
+
+exports[`hook surface > returns parseMsg, convSTRtoARR, convBARRtoStr and resetNodeCall 1`] = `
+[
+  "convBARRtoStr",
+  "convSTRtoARR",
+  "parseMsg",
+  "resetNodeCall",
+]
+`;
+
+exports[`other flags and broken frames > 0x40 text frame too short for the call 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [],
+  "results": [
+    "rejected: RangeError: Offset is outside the bounds of the DataView",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`other flags and broken frames > 0x40 text without > in the callsign 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [],
+  "results": [
+    "rejected: RangeError: Offset is outside the bounds of the DataView",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`other flags and broken frames > 0x40 with unknown msg type byte 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`other flags and broken frames > 0x41 ack frame shorter than 7 bytes 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [],
+  "results": [
+    "rejected: RangeError: Offset is outside the bounds of the DataView",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`other flags and broken frames > 0x44 with unknown data type byte 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[1] Data Msg Type did not match: Z",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`other flags and broken frames > 0x80 config frame is ignored 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`other flags and broken frames > 0x91 flag byte is not handled 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[1] Msg Flag did not match!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`other flags and broken frames > empty frame 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [],
+  "results": [
+    "rejected: RangeError: Offset is outside the bounds of the DataView",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`other flags and broken frames > one byte 0x40 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [],
+  "results": [
+    "rejected: RangeError: Offset is outside the bounds of the DataView",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`other flags and broken frames > one byte 0x44 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [],
+  "results": [
+    "rejected: RangeError: Offset is outside the bounds of the DataView",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`other flags and broken frames > two bytes 0x40 text 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [],
+  "results": [
+    "rejected: RangeError: Offset is outside the bounds of the DataView",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
+
+exports[`other flags and broken frames > unknown flag byte 1`] = `
+{
+  "changes": [],
+  "configObject": [],
+  "db": [],
+  "logs": [
+    "[1] Msg Flag did not match!",
+  ],
+  "results": [
+    "resolved: "<undefined>"",
+  ],
+  "watchdog": [
+    "noteActivity",
+  ],
+}
+`;
