@@ -65,4 +65,23 @@ describe("normalizeNodeJson", () => {
     expect(normalizeNodeJson(mh).data).toBe(mh);
     expect(normalizeNodeJson({ TYP: "AL", ON: 1 }).fixed).toEqual([]);
   });
+
+  it("does not turn missing validity keys of W into 0 and keeps them when sent", () => {
+    const old = normalizeNodeJson({ TYP: "W", TEMP: 21.5, QNH: 1000 });
+    expect("VOK" in old.data).toBe(false);
+    expect("VBAD" in old.data).toBe(false);
+    expect("UVI" in old.data).toBe(false);
+    const nw = normalizeNodeJson({ TYP: "W", TEMP: 21.5, VOK: 1, VBAD: 4, UVI: 0 });
+    expect(nw.data.VOK).toBe(1);
+    expect(nw.data.VBAD).toBe(4);
+    expect(nw.data.UVI).toBe(0);
+  });
+
+  it("does not add the INA226 keys to an S1 of a node without INA226", () => {
+    const { data } = normalizeNodeJson({ TYP: "S1", SHT: false, SHTF: false });
+    for (const k of ["226", "INA226", "SHUNT", "IMAX", "SAMP", "226F"]) expect(k in data).toBe(false);
+    const withIna = normalizeNodeJson({ TYP: "S1", SHT: false, SHTF: false, "226F": false, "226": true });
+    expect(withIna.data.INA226).toBe(false);
+    expect(withIna.data.SHUNT).toBe(0);
+  });
 });

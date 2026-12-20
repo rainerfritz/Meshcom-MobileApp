@@ -160,7 +160,10 @@ export interface WxData {
     // live values, only while the sensor is on and has a sample (fw 4.41a): absent = no value
     UVI?: number,   // UV index mean (LTR390, --uv on)
     WSPD?: number,  // wind speed mean in km/h (--wind on)
-    WGST?: number   // wind gust in km/h (--wind on)
+    WGST?: number,  // wind gust in km/h (--wind on)
+    // validity bit masks of newer firmware, see utils/SensorValid.ts. Absent on older firmware
+    VOK?: number,
+    VBAD?: number
 }
 
 

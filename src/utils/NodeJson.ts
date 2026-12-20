@@ -34,6 +34,13 @@ const DEFAULTS: Record<string, object> = {
     SA: defaultAprsSettings,
 };
 
+// Keys of a part the node has only in some builds (S1: INA226). The part is judged by its marker key: a node that
+// does not send the marker has no such part, so its keys are not filled with defaults (the Settings page offers the
+// INA226 section by the presence of the key). A node that sends the marker gets the usual defaults for a missing key.
+const OPTIONAL_PARTS: Record<string, { marker: string, keys: string[] }> = {
+    S1: { marker: "226F", keys: ["226", "INA226", "SHUNT", "IMAX", "SAMP", "226F"] },
+};
+
 export interface NormalizedJson {
     data: JsonObj,
     fixed: string[]     // fields that got their default, for the log
@@ -74,8 +81,10 @@ export const normalizeNodeJson = (json: JsonObj): NormalizedJson => {
 
     const data: JsonObj = { ...json };
     const fixed: string[] = [];
+    const part = OPTIONAL_PARTS[typ];
+    const skip = part !== undefined && !(part.marker in json) ? part.keys : [];
     for (const key of Object.keys(defaults)) {
-        if (key === "TYP") continue;
+        if (key === "TYP" || skip.includes(key)) continue;
         const def = defaults[key];
         const val = coerce(json[key], def);
         if (val === undefined) {
