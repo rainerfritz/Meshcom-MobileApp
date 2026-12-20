@@ -17,6 +17,7 @@ const MAX_RECENT = 16;
 const MAX_RETIRED = 64;
 const LOAD_CHUNK = 25;
 const KNOWN_AGAIN_TICKS = 5;
+const DEAD_AGAIN_TICKS = 10;
 const REVOKE_DONE_TICKS = 330; // seconds with the link up
 
 export interface SecretBackend { read(): Promise<string | null>; write(value: string): Promise<boolean> }
@@ -110,6 +111,8 @@ export class KeyService {
   private readonly hidden = new Set<string>(); // removed by the user, not shown any more
   private readonly lastPut = new Map<string, number>();
   private recent: Recent[] = [];
+  private readonly dead = new Set<string>(); // own public keys heard as declared invalid
+  private deadWait = 0;
   private knownAgain = 0; // seconds until the keys of the others are read once more; 0: not needed
   private quiet = 0; // seconds since the last revocation was handed over or the link was lost
   private wait: { ref: number; fail(e: KeyError): void } | null = null;
@@ -196,6 +199,7 @@ export class KeyService {
     } catch (e) {
       this.d.log(3, `load failed: ${reasonOf(e)}`);
     }
+    this.findDead();
     this.ready = true;
     this.emit();
     const early = this.early;
@@ -221,13 +225,29 @@ export class KeyService {
     for (const k of this.d.book.takeDroppedKeys()) await this.dropPub(k.call, k.publicKey);
   }
 
+  /** What was heard while the database did not answer: new keys, and above all revocations of keys it has as valid. */
+  private async writeHeard(): Promise<void> {
+    const rows = await this.d.keys.list();
+    for (const call of Array.from(this.calls)) {
+      const conf = this.d.book.confirmedKey(call);
+      for (const k of this.visible(call)) {
+        const old = rows.filter((r) => r.call === call && sameBytes(r.body.subarray(5, 37), k.publicKey));
+        if (old.some((r) => isRevoked(parseKeyBody(r.body)) === isRevoked(k))) continue;
+        const body = encode(k);
+        await this.d.keys.put(call, body, this.lastPut.get(slot(call, toHex(k.publicKey))) ?? this.d.now());
+        if (conf !== null && sameBytes(conf, k.publicKey)) await this.d.keys.setConfirmed(call, body, true);
+        for (const r of old) await this.d.keys.remove(call, r.body);
+      }
+    }
+  }
+
   /** The database did not answer at the start: without the confirmed keys a foreign signature would look harmless. */
   private knownOnceMore(): void {
     if (this.knownAgain === 0) return;
     this.knownAgain -= 1;
     if (this.knownAgain > 0) return;
-    this.dbTask(() => this.loadKnown(false)).then(
-      () => { this.emit(); this.hook("learned", () => this.d.learned()); },
+    this.dbTask(async () => { await this.loadKnown(false); await this.writeHeard(); }).then(
+      () => { this.findDead(); this.emit(); this.hook("learned", () => this.d.learned()); },
       (e: unknown) => { this.knownAgain = KNOWN_AGAIN_TICKS; this.d.log(3, `load keys failed: ${reasonOf(e)}`); });
   }
 
@@ -246,13 +266,34 @@ export class KeyService {
   /** Another device with the same key (McApp) has declared it invalid: nothing is signed with it any more. */
   private ownDeclaredInvalid(call: string, key: KeyBody, hex: string): void {
     if (this.own === null || toHex(this.own.pair.publicKey) !== hex || !isRevoked(key) || this.ownRevoked() || !verifyKeyBody(call, key)) return;
-    this.serial(async () => {
-      const o = this.own;
-      if (o !== null && toHex(o.pair.publicKey) === hex) await this.commit({ ...o, retired: [...o.retired, hex].slice(-MAX_RETIRED) });
-    }).catch((x: unknown) => this.d.log(4, `revocation of the own key not kept: ${reasonOf(x)}`));
+    this.dead.add(hex); // from now on, whatever the store does
+    this.keepDead();
+    this.emit();
   }
 
-  private ownRevoked(): boolean { return this.own !== null && this.own.retired.includes(toHex(this.own.pair.publicKey)); }
+  private ownRevoked(): boolean {
+    const hex = this.own === null ? "" : toHex(this.own.pair.publicKey);
+    return this.own !== null && (this.dead.has(hex) || this.own.retired.includes(hex));
+  }
+
+  /** The heard keys say that our own one is invalid, but the place of the own key does not know it yet. */
+  private findDead(): void {
+    if (this.own === null) return;
+    const hex = toHex(this.own.pair.publicKey);
+    for (const c of Array.from(this.calls)) if (this.d.book.knownKeys(c).some((k) => isRevoked(k) && toHex(k.publicKey) === hex)) this.dead.add(hex);
+  }
+
+  /** Written down until it worked: after a restart nobody may hear the revocation again. */
+  private keepDead(): void {
+    const hex = this.own === null ? "" : toHex(this.own.pair.publicKey);
+    if (!this.storeOk || !this.dead.has(hex) || this.own?.retired.includes(hex) !== false) return;
+    if (this.deadWait > 0) { this.deadWait -= 1; return; }
+    this.deadWait = DEAD_AGAIN_TICKS;
+    this.serial(async () => {
+      const o = this.own;
+      if (o !== null && toHex(o.pair.publicKey) === hex && !o.retired.includes(hex)) await this.commit({ ...o, retired: [...o.retired, hex].slice(-MAX_RETIRED) });
+    }).catch((x: unknown) => this.d.log(4, `revocation of the own key not kept: ${reasonOf(x)}`));
+  }
 
   private handle(f: KeyRxFrame): void {
     const call = f.sender;
@@ -488,6 +529,7 @@ export class KeyService {
    *  link is up: after that time a revocation without a complaint is done. */
   tick(): void {
     this.knownOnceMore();
+    this.keepDead();
     if (this.own === null || !this.own.revoke.some((r) => r.at > 0)) return;
     this.quiet += 1; // counted, not read from a clock: an app that slept heard no complaint
     if (this.quiet <= REVOKE_DONE_TICKS) return;
@@ -545,6 +587,7 @@ export class KeyService {
       if (!this.ready) throw new KeyError("not_ready");
       if (this.storeOk) return;
       await this.readOwn();
+      this.findDead();
       this.emit();
       if (!this.storeOk) throw new KeyError("no_store");
     });

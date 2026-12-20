@@ -490,6 +490,51 @@ describe("sendOwn", () => {
     expect(keys.rows).toHaveLength(1);
   });
 
+  it("a revocation heard while the database did not answer is in it later, the key stays the confirmed one", async () => {
+    const keys = new Keys();
+    const pair = makeKeyPair();
+    keys.rows.push({ call: "DL1ABC", body: buildKeyBody(pair, "DL1ABC", 1_700_000_000), heardAt: T0, confirmed: true });
+    keys.failList = true;
+    const r = await ready({ keys });
+    const put = keys.put.bind(keys);
+    keys.put = async () => { throw new Error("db"); };
+    r.svc.onKey({ op: "keyRx", sender: "DL1ABC", body: buildKeyBody(pair, "DL1ABC", 1_700_000_000, true) });
+    r.svc.onKey({ op: "keyRx", sender: "DL2XYZ", body: buildKeyBody(makeKeyPair(), "DL2XYZ", 1) });
+    await flush();
+    keys.put = put;
+    keys.failList = false;
+    for (let i = 0; i < 6; i += 1) r.svc.tick();
+    await flush(); await flush();
+    const again = await ready({ keys });
+    expect(again.svc.view().known.map((k) => [k.call, k.confirmed, k.revoked])).toEqual([["DL1ABC", true, true], ["DL2XYZ", false, false]]);
+  });
+
+  it("own key declared invalid while the place of the keys cannot be written or read: no signature, written down later", async () => {
+    const secret = new Secret();
+    const r = await ready({ secret });
+    const pair = makeKeyPair();
+    await r.svc.importOwn(pair, 1_700_000_000, false, NODE);
+    secret.writeMode = "false";
+    r.svc.onKey({ op: "keyRx", sender: "DK5EN-7", body: buildKeyBody(pair, "DK5EN-7", 1_700_000_000, true) });
+    await flush();
+    expect(r.svc.signPair()).toBeNull();
+    secret.writeMode = "ok";
+    for (let i = 0; i < 12; i += 1) r.svc.tick();
+    await flush();
+    expect((await ready({ secret })).svc.signPair()).toBeNull();
+
+    const locked = new Secret();
+    const first = await ready({ secret: locked });
+    await first.svc.importOwn(pair, 1_700_000_000, false, NODE);
+    locked.readFails = true;
+    const s = await ready({ secret: locked });
+    s.svc.onKey({ op: "keyRx", sender: "DK5EN-7", body: buildKeyBody(pair, "DK5EN-7", 1_700_000_000, true) });
+    locked.readFails = false;
+    await s.svc.retryStore();
+    expect(s.svc.view().own?.revoked).toBe(true);
+    expect(s.svc.signPair()).toBeNull();
+  });
+
   it("a link lost while the revocation is being noted as sent is not missed", async () => {
     const r = await ready();
     await r.svc.createOwn();

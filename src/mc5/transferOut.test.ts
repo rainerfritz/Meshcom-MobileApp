@@ -315,3 +315,14 @@ describe("effects stay plain", () => {
     expect(e.every((x) => x.type === "send" || x.type === "progress")).toBe(true);
   });
 });
+
+describe("TX_START late in the busy time", () => {
+  it("gets its own 10 minutes, and the time without a link does not count", async () => {
+    const s = await beginOut();
+    await s.tr.onFrame(err(TX_START, s.xid, 2));
+    await secs(s, 595);
+    expect(opsOf(await s.tr.onFrame(stateFrame({ txXid: 0 })))).toEqual([TX_START]);
+    expect(opsOf(await secs(s, 30))).not.toContain(CANCEL);
+    expect(s.tr.active()).toHaveLength(1);
+  });
+});

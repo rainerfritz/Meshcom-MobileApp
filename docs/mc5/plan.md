@@ -16,6 +16,8 @@ Status: reviewed by an independent critic (2026-12-20), approved 2026-12-20.
 | 2    | Done. Storage, text sending, session and store wired to BLE and LAN. Against the simulated node in Chrome: texts in pieces, lost SENT, link drop in both directions with equal SHA-256, mode 5 to 4 and back, refused and failed transfers, app restart. Not tried: phones, real node, real BLE |
 | 3    | Done. "+" menu with photo, picture, voice and file, EMCOM levels, objects and unsent texts in the chat, sharing, licence texts. Checked in Chrome at 390 and 320 px, light and dark; one review round, 16 points fixed. Not tried: phones, real node                                            |
 | 4    | Done. Own key with export, import and replacement, keys of other stations, marks in the chat, signed sending. Checked in Chrome: all mark states, own signed message, new key with revocation first, mode 5 to 4 and back, node restart; two review rounds. Not tried: phones, real node        |
+| 5    | Done on the local branches `feat/mc5-key-transfer` of MCProxy and webapp. Key file in both directions, export by command and web page, marks judged per text and key, revocations kept in the database, outgoing transfer as in the app. Full gates, end-to-end script 68 of 68                 |
+| 6    | Done. Three end reviews (old nodes and UI, hostile input, the fixes themselves), every point fixed with a test that fails without the fix. Open: everything in `operator-checklist.md`                                                                                                          |
 
 Start the bench: in `~/WebDev/MCProxy-mc5key` run `uv run --with websockets python scripts/mc5_fake_applink.py --port 8002
 --control-port 18082 --password test --listen 5`, in this repository `npx vite --host 127.0.0.1 --port 5180`. In the app: LAN, 127.0.0.1.
@@ -222,8 +224,9 @@ Wave 4, how signatures are shown:
   without an error of the node. Only the node with the same callsign can send it; the key page says where it is still waiting.
 - The node takes 3 keys per hour. A refused key is shown, not tried again by itself.
 
-- The signature covers the words, not where a long text was cut. `splitRule.ts` takes only a cut that the firmware rule gives for a part length of
-  100 to 160 bytes; the test table comes from the firmware code. Without it, "evacuate" out of a signed "Do not evacuate" could get a mark.
+- The signature covers the words, not where a long text was cut. `splitRule.ts` takes only a cut that the firmware makes for this sender and
+  this destination (its length limit depends on both); the test table comes from the firmware code. Without it, "evacuate" out of a signed "Do
+  not evacuate" could get a mark. When the firmware changes `ltPartBudget` or `ltCut`, this file and `split_rule.py` in McApp must follow.
 - Accepted: when the app is killed within the 5 minutes in which the node still looks for a gap, and the node then drops the proof, the own message
   keeps "signed". The same for a text whose echo had not come back yet when the app was killed: it goes without a signature and without a notice.
 - An offer of an object counts for the daily limit of a station only with its first block: offers alone can be forged at no cost.

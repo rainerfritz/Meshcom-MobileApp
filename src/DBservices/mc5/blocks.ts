@@ -81,18 +81,18 @@ export class Mc5Blocks implements BlockStore {
     const seen = await tx.query(
       "SELECT 1 AS n FROM ledger WHERE sender = ? AND xid = ? AND digest = ? AND size = ? AND at > ?",
       [...keyParams(key), meta.size, now - DAY_MS]);
-    if (seen.length === 0) {
-      const mine = (await tx.query(
-        "SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM ledger WHERE sender = ? AND at > ?",
-        [key.sender, now - DAY_MS]))[0];
-      const n = intOf(mine?.n) ?? 0;
-      const bytes = intOf(mine?.bytes) ?? 0;
-      if (n >= lim.perSenderObjects || bytes + meta.size > lim.perSenderBytes) return false;
-    }
+    if (seen.length === 0 && (await this.dayFull(tx, key.sender, meta.size, now))) return false;
     if (!(await mayOpen(tx, meta.size, lim))) return false;
     // an offer without a block costs a forger nothing: it counts for nobody, only the newest of a sender stay
     await dropEmptyParts(tx, key.sender, lim.perSenderObjects - 1, now);
     return true;
+  }
+
+  private async dayFull(tx: Mc5Tx, sender: string, size: number, now: number): Promise<boolean> {
+    const mine = (await tx.query(
+      "SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS bytes FROM ledger WHERE sender = ? AND at > ?", [sender, now - DAY_MS]))[0];
+    const lim = this.core.limits;
+    return (intOf(mine?.n) ?? 0) >= lim.perSenderObjects || (intOf(mine?.bytes) ?? 0) + size > lim.perSenderBytes;
   }
 
   private async map(tx: Mc5Tx, key: ObjectKey, total: number): Promise<Uint8Array> {
@@ -120,9 +120,11 @@ export class Mc5Blocks implements BlockStore {
         throw new Error("block has the wrong length");
       }
       const now = this.core.now();
-      await tx.run("INSERT INTO ledger (sender, xid, digest, size, at) SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS "
-        + "(SELECT 1 FROM ledger WHERE sender = ? AND xid = ? AND digest = ? AND size = ? AND at > ?)",
-        [...keyParams(key), part.size, now, ...keyParams(key), part.size, now - DAY_MS]); // the first block: now it counts
+      const counted = await tx.query("SELECT 1 AS n FROM ledger WHERE sender = ? AND xid = ? AND digest = ? AND size = ?", [...keyParams(key), part.size]);
+      if (counted.length === 0) { // the first block: now it counts. Many offers may have been opened before any of them did
+        if (await this.dayFull(tx, key.sender, part.size, now)) throw new Error("daily limit of the sender");
+        await tx.run("INSERT INTO ledger (sender, xid, digest, size, at) VALUES (?, ?, ?, ?, ?)", [...keyParams(key), part.size, now]);
+      }
       await tx.run("INSERT OR REPLACE INTO part_blocks (sender, xid, digest, idx, data) VALUES (?, ?, ?, ?, ?)",
         [...keyParams(key), index, bytesToB64(data)]);
       await tx.run("UPDATE parts SET touched = ? WHERE sender = ? AND xid = ? AND digest = ?",

@@ -6,7 +6,7 @@ import { buildProofBody, maskId, messageHash, toHex } from "./proof";
 import type { ProofBook } from "./proofBook";
 import { Assembler, OwnTexts, ProofBatch } from "./proofTexts";
 import type { Row, Signed, WholeText } from "./proofTexts";
-import type { Piece } from "./splitRule";
+import type { CutRule } from "./splitRule";
 import type { Mc5Marks } from "../DBservices/mc5/marks";
 import { Reason } from "./types";
 import type { ErrorFrame, KeyPair, ProofItem, ProofMark, ProofRxFrame, RawText, TextEntry } from "./types";
@@ -27,7 +27,7 @@ const FOLLOW_MS = 30 * 60_000;
 export interface ProofServiceDeps {
   book: ProofBook; marks: Pick<Mc5Marks, "upsert" | "recent">;
   pair(): KeyPair | null;
-  genuine?: (pieces: readonly Piece[]) => boolean; // tests only: other rule for the cuts of long texts
+  genuine?: CutRule; // tests only: other rule for the cuts of long texts
   node(): { call: string; canSign: boolean };
   send(frame: Uint8Array): boolean; // false: not queued
   ref(): number;

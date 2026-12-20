@@ -57,6 +57,8 @@ interface Run {
   announced: boolean; // "waiting" shown for a link that is down
 }
 
+const STARTS_MAX = 20; // after that the time of a busy node is not extended any more
+
 export class Outgoing {
   blockLength = MAX_BLOCK;
   private run: Run | null = null;
@@ -217,6 +219,7 @@ export class Outgoing {
       r.announced = false;
       r.since = now;
       r.incidentAt = null;
+      if (r.busySince !== null) r.busySince = r.busyAt = now; // the time the link was down does not count
     }
     r.heard = now;
     if (r.starts === 0) return [this.startNow(r, now)]; // the start that waited for the link
@@ -232,6 +235,7 @@ export class Outgoing {
       if (f.txXid !== 0) return [];
       r.takenStart = r.lastStart = r.since = now; // ERROR 2 refused the ones before
       r.starts += 1;
+      if (r.starts <= STARTS_MAX) r.busySince = r.busyAt = now; // this one gets its full time
       return [{ type: "send", frame: this.startFrame(r) }];
     }
     this.incident(r, now);

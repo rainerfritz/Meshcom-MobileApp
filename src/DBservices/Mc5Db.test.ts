@@ -242,6 +242,15 @@ describe("limits", () => {
     expect(parts()).toBe(2); // the one with a block and the new one
   });
 
+  it("many offers opened before the first block: the limit of the day holds at the first block", async () => {
+    const { db } = rig();
+    for (let i = 0; i < 9; i += 1) await begin(db, obj(100, { xid: i + 1, seed: i + 100 }));
+    const late = Array.from({ length: 5 }, (_, i) => obj(100, { xid: i + 50, seed: i + 200 }));
+    for (const o of late) expect(await db.blocks.open(o.key, o.meta)).not.toBeNull();
+    await db.blocks.put(late[0].key, 0, blockOf(late[0], 0));
+    for (const o of late.slice(1)) await expect(db.blocks.put(o.key, 0, blockOf(o, 0))).rejects.toThrow(/daily limit/);
+  });
+
   it("finished objects count for the day as well", async () => {
     const { db } = rig({ limits: { perSenderObjects: 100, perSenderBytes: 1000 } });
     const a = obj(600, { xid: 1, seed: 1 });

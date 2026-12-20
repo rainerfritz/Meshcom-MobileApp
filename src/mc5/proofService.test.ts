@@ -377,17 +377,14 @@ describe("received texts", () => {
     expect(x.w.marks.map((m) => m.hashHex)).toEqual([rowHash("20", text)]);
   });
 
-  it("a long text as the node cuts it gets its marks, also when another possible cut of it came first", () => {
+  it("a long text as the node cuts it gets its marks", () => {
     const x = world(true);
     const s = stranger(x);
-    const cut = (budget: number): string[] => (vectors.find((v) => v.budget === budget && (v.parts[0] as string).startsWith("[EMCOM] ")) as { parts: string[] }).parts;
-    const text = cut(149).map((p) => p.replace(/^\[EMCOM\] \(\d\/\d\) /, "")).join("");
-    x.svc.onProof(proofRx(s.proofOf(300, text)));
-    for (const b of [149, 160]) {
-      cut(b).forEach((p, i) => x.svc.onRaw(raw(300 + i, p, OTHER)));
-      const have = new Set(x.w.marks.map((m) => m.hashHex));
-      for (const p of cut(b)) expect(have.has(rowHash("20", p))).toBe(true);
-    }
+    const v = vectors.find((c) => c.sender === OTHER && (c.parts[0] as string).startsWith("[EMCOM] ")) as (typeof vectors)[number];
+    const text = v.parts.map((p) => p.replace(/^\[EMCOM\] \(\d\/\d\) /, "")).join("");
+    x.svc.onProof(proofRx(s.proofOf(300, text, T0 / 1000, 1, v.dest)));
+    v.parts.forEach((p, i) => x.svc.onRaw(raw(300 + i, p, OTHER, v.dest)));
+    expect(x.w.marks.map((m) => m.hashHex).sort()).toEqual(v.parts.map((p) => rowHash(v.dest, p)).sort());
   });
 
   it("after the messages were cleared the same frames give their marks again", () => {

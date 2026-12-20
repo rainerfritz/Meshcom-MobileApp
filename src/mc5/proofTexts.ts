@@ -5,7 +5,7 @@ import { messageHash, toHex } from "./proof";
 import { parseText } from "./rawText";
 import { rowHash } from "./rowHash";
 import { isNodeCut } from "./splitRule";
-import type { Piece } from "./splitRule";
+import type { CutRule } from "./splitRule";
 import type { Priority, ProofItem, RawText } from "./types";
 
 export const WINDOW_MS = 30 * 60_000;
@@ -53,7 +53,7 @@ export class Assembler {
   private readonly whole = new Map<string, { at: number; dest: string; parts: Part[] }>(); // sender and message hash -> text
 
   /** `genuine`: could one node have cut a text into these parts? */
-  constructor(private readonly steady: () => number, private readonly genuine: (p: readonly Piece[]) => boolean = isNodeCut) {}
+  constructor(private readonly steady: () => number, private readonly genuine: CutRule = isNodeCut) {}
 
   private expire(): number {
     const now = this.steady();
@@ -92,7 +92,7 @@ export class Assembler {
         const c = group.parts.get(k) as Part[];
         all.push(k === p.part ? mine : c[newest ? c.length - 1 : 0] as Part);
       }
-      if (!this.genuine(all)) continue;
+      if (!this.genuine(all, call, raw.dest)) continue;
       const w = join(call, raw.dest, all);
       if (!out.some((o) => o.text === w.text && o.priority === w.priority && o.msgId === w.msgId)) out.push(w);
     }
@@ -117,7 +117,7 @@ export class Assembler {
     const at: number[] = new Array<number>(total).fill(0); // which text of each part, counted up like a number
     for (let tries = 0; tries < TRIES_MAX; tries++) {
       const parts = at.map((v, k) => of(k + 1)[v] as Part);
-      if (this.genuine(parts)) {
+      if (this.genuine(parts, call, dest)) {
         const w = join(call, dest, parts);
         this.whole.set(`${call}\u0000${toHex(messageHash(call, w.msgId, w.priority, dest, w.text))}`, { at: this.steady(), dest, parts });
       }
