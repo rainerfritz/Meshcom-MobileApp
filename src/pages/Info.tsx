@@ -29,6 +29,8 @@ import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { inaReadings } from '../utils/Ina226';
 import { chargeInfo } from '../utils/BatteryCharge';
+import { wxLiveRows } from '../utils/WxLive';
+import { altInfoText } from '../utils/Altitude';
 import { sensorChips, SensorState } from '../utils/SensorChips';
 import LicenceNotice from '../components/LicenceNotice';
 import Mc5Store, { canUse } from '../store/Mc5Store';
@@ -282,7 +284,7 @@ const Info: React.FC = () => {
             <div className="mc-rows">
               {row("Latitude", gps_s.LAT.toFixed(4) + "°")}
               {row("Longitude", gps_s.LON.toFixed(4) + "°")}
-              {row("Altitude", gps_s.ALT + " m")}
+              {row("Altitude", altInfoText(gps_s.ALT))}
               {nodeSettings_s.GPS && row("Satellites", gps_s.SAT)}
               {nodeSettings_s.GPS && row("HDOP", gps_s.HDOP)}
               {row("Next POS", fmtNextPos(gps_s.NEXT))}
@@ -303,6 +305,7 @@ const Info: React.FC = () => {
               {wx_s.HUM !== 0 && row("Humidity", wx_s.HUM.toFixed(1) + " %")}
               {wx_s.PRES !== 0 && row("Press", wx_s.PRES.toFixed(1) + " hPa")}
               {wx_s.QNH !== 0 && row("QNH", wx_s.QNH.toFixed(1) + " hPa")}
+              {wxLiveRows(wx_s).map((r) => <Fragment key={r.label}>{row(r.label, r.value)}</Fragment>)}
               {wx_s.GAS !== 0 && row("GasRes", wx_s.GAS.toFixed(1) + " kΩ")}
               {wx_s.CO2 !== 0 && row("eCO2", wx_s.CO2.toFixed(0) + " ppm")}
               {wx_s.PRES !== 0 && row("Alt Press", wx_s.ALT.toFixed(0) + " m")}
@@ -368,6 +371,8 @@ const Info: React.FC = () => {
               ))}
             </IonList>
           </IonContent>
+          {/* the modal has no footer: keep the list above the Android navigation bar (edge-to-edge) */}
+          <div className="log-safe-bottom" />
           <IonToast
             isOpen={copyToastMsg !== ""}
             message={copyToastMsg}

@@ -156,7 +156,11 @@ export interface WxData {
     VBUS: number,
     VSHUNT: number,
     VAMP: number,
-    VPOW: number
+    VPOW: number,
+    // live values, only while the sensor is on and has a sample (fw 4.41a): absent = no value
+    UVI?: number,   // UV index mean (LTR390, --uv on)
+    WSPD?: number,  // wind speed mean in km/h (--wind on)
+    WGST?: number   // wind gust in km/h (--wind on)
 }
 
 
@@ -300,7 +304,10 @@ export interface SensorSettingsS1 {
     UV?: boolean,    // --uv on/off
     UVF?: boolean,   // UV sensor found
     WIND?: boolean,  // --wind on/off
-    WINDP?: number   // GPIO of the anemometer (--windpin), 0 = none
+    WINDP?: number,  // GPIO of the anemometer (--windpin), 0 = none
+    WINDC?: number,  // anemometer calibration in km/h per Hz (--windcal), fw 4.41a
+    // INA226 values in the position beacon (--ina226 tx), only builds with the INA226, fw 4.41a
+    "226TX"?: boolean
 }
 
 // wifi settings interface
@@ -421,7 +428,8 @@ export interface NodeSettingsS1 {
     MWAKE?: boolean, // a message wakes a display that is switched off (--msgwake), missing = older firmware
     LEDNF?: string, // LEDs not fitted, e.g. "CHGLED". Not used, SN leaves out BLED / CHGLED for them anyway
     BLEDS?: boolean, // board LED mode while BLED is on: true = steady, false = flash, missing = unknown / no board LED
-    BEEP?: boolean  // beeper on (--beep on/off), missing = board without beeper
+    BEEP?: boolean, // beeper on (--beep on/off), missing = board without beeper
+    POSPRE?: number // position precision, enum of --posprec (utils/PosPrecision.ts), only from SN2 (fw 4.41a)
 }
 
 // Third node settings json (fw 4.41a). Repeats keys of SN and SN1 that may be dropped there when SN / SN1
@@ -437,7 +445,8 @@ export interface NodeSettingsS2 {
     LEDNF?: string,
     NCON?: boolean,
     KISS?: number,
-    BEEP?: boolean
+    BEEP?: boolean,
+    POSPRE?: number // position precision (--posprec), enum, 0 = exact
 }
 
 // APRS Settings interface 
