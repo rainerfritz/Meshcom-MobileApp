@@ -11,11 +11,14 @@
 // A write that does not settle within WRITE_LIMIT_MS frees the lane. What the late result does: nothing. The frame counts
 // as lost, the modules repeat what matters; a late "false" or error is only logged at debug level. clear() (link down) empties the
 // waiting items but keeps the lane busy until the write in flight settles or times out: a new write must not overlap it.
+import { REPEAT_WINDOW_MS } from "./textSender";
 import type { Log } from "./sessionGuard";
 import { reasonOf } from "./sessionGuard";
 
 export const WRITE_LIMIT_MS = 10_000;
 export const QUEUE_MAX = 256; // frames
+export const TEXT_WAIT_MS = REPEAT_WINDOW_MS;
+const FIRST_KEEP_MS = 10 * 60_000;
 
 export type FrameClass = 0 | 1 | 2 | 3;
 
@@ -44,7 +47,7 @@ export const refOfFrame = (f: Uint8Array): number => f[3] | (f[4] << 8);
 export const isTxFrame = (f: Uint8Array): boolean => f[2] === OP_TX_START || f[2] === OP_TX_DATA;
 export const isCancelOut = (f: Uint8Array): boolean => f[2] === OP_CANCEL && f[5] === 0;
 
-interface Item { frames: Uint8Array[]; next: number }
+interface Item { frames: Uint8Array[]; next: number; at: number }
 
 export class SendQueue {
   private readonly lanes: Item[][] = [[], [], [], []];
@@ -54,6 +57,7 @@ export class SendQueue {
   private token = 0;
   private startedAt = 0;
   private current: Item | null = null;
+  private readonly firstSent = new Map<number, number>(); // reference of a text -> its first write
 
   constructor(
     private readonly send: (frame: Uint8Array) => Promise<boolean>,
@@ -86,7 +90,8 @@ export class SendQueue {
       this.log(4, "send queue full, frame dropped");
       return false;
     }
-    this.lanes[cls].push({ frames, next: 0 });
+    const first = isTextFrame(only) ? this.firstSent.get(refOfFrame(only)) : undefined; // a repeat: the node counts from the first one
+    this.lanes[cls].push({ frames, next: 0, at: first ?? this.now() });
     this.size += frames.length;
     this.pump();
     return true;
@@ -176,11 +181,28 @@ export class SendQueue {
     return first(1) ?? first(2) ?? first(3);
   }
 
+  /** The app was frozen: a text that waited longer than the node remembers it must not go out, it could be on air already. */
+  private dropLateTexts(): void {
+    const now = this.now();
+    for (const [ref, at] of Array.from(this.firstSent)) {
+      if (at > now) this.firstSent.set(ref, now);
+      else if (now - at > FIRST_KEEP_MS) this.firstSent.delete(ref);
+    }
+    for (const lane of [this.lanes[1], this.lanes[3]]) {
+      for (const it of lane.slice()) {
+        it.at = Math.min(it.at, now);
+        if (now - it.at >= TEXT_WAIT_MS && isTextFrame(it.frames[0] as Uint8Array)) this.abort(it);
+      }
+    }
+  }
+
   private pump(): void {
     if (this.busy) return;
+    this.dropLateTexts();
     const item = this.pick();
     if (item === null) return;
     const frame = item.frames[item.next] as Uint8Array;
+    if (isTextFrame(frame) && !this.firstSent.has(refOfFrame(frame))) this.firstSent.set(refOfFrame(frame), this.now());
     item.next += 1;
     this.size -= 1;
     if (item.next >= item.frames.length) {

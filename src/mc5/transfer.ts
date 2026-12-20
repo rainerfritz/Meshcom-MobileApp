@@ -134,9 +134,14 @@ export class Transfers {
     throw new TransferError("busy"); // no free number found: try again a little later
   }
 
-  /** Ends the running outgoing transfer as failed without a frame (the node it ran on is gone). */
-  abortOut(reason: number): Promise<TransferEffect[]> {
-    return this.outQ.run(() => this.outJob(() => this.out.abort(reason)));
+  /** Ends this outgoing transfer as failed without a frame (the node it ran on is gone). */
+  abortOut(xid: number, reason: number): Promise<TransferEffect[]> {
+    return this.outQ.run(() => this.outJob(() => this.out.abort(xid, reason)));
+  }
+
+  /** The same for what comes in; the stored parts stay. */
+  abortIn(reason: number): Promise<TransferEffect[]> {
+    return this.inQ.run(async () => this.inc.abort(reason));
   }
 
   cancel(direction: Direction, xid: number): Promise<TransferEffect[]> {

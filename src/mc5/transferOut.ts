@@ -136,8 +136,8 @@ export class Outgoing {
   }
 
   /** The node is another one now: the running transfer has failed, and the new node gets no CANCEL for it. */
-  abort(reason: number): TransferEffect[] {
-    return this.run === null ? [] : this.fail(this.run, reason);
+  abort(xid: number, reason: number): TransferEffect[] {
+    return this.run?.xid === xid ? this.fail(this.run, reason) : [];
   }
 
   onNeed(f: TxNeedFrame): TransferEffect[] {

@@ -40,12 +40,16 @@ export class TextPipe {
 
   /** After an app start: texts from the database. A text that was "waiting" is "not_confirmed" now (TextSender.restore). */
   async load(): Promise<void> {
-    let list: TextEntry[] = [];
+    const read = (async () => this.restored(await this.o.store.load()))(); // also when the answer comes late
     try {
-      list = await guarded(() => this.o.store.load());
+      await guarded(() => read);
     } catch (e) {
       this.o.log(4, `texts not loaded: ${reasonOf(e)}`);
+      read.catch(() => undefined);
     }
+  }
+
+  private restored(list: TextEntry[]): void {
     for (const old of list) this.saved.set(old.id, entryKey(old));
     this.o.sender.restore(list);
     for (const e of this.o.sender.entries()) this.change(e);

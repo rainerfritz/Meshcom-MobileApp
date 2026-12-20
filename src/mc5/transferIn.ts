@@ -338,6 +338,14 @@ export class Incoming {
     return [this.cancelFrame(xid), this.show(r, "cancelled", Reason.stoppedByUser)];
   }
 
+  /** The node is another one now: the parts stay, so the object can go on when its node is back. Nothing is sent. */
+  abort(reason: number): TransferEffect[] {
+    this.closed.clear();
+    const r = this.run;
+    this.run = null;
+    return r === null ? [] : [this.show(r, "failed", reason)];
+  }
+
   /** The user blocked the sender while its object comes in. */
   async dropBlocked(): Promise<TransferEffect[]> {
     const r = this.run;

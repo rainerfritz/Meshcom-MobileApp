@@ -109,6 +109,9 @@ describe("mode 4 and errors", () => {
     await expect(k.s.sendText({ text: "x", dst: "DL1ABC", priority: 1, sign: false })).rejects.toMatchObject({ reason: "feature_missing" });
     await expect(k.s.sendText({ text: "x".repeat(21), dst: "DL1ABC", priority: 0, sign: false })).rejects.toMatchObject({ reason: "too_big" });
     await expect(k.s.sendText({ text: "", dst: "DL1ABC", priority: 0, sign: false })).rejects.toBeInstanceOf(TextError);
+    k.s.onFrame(stateBytes({ features: 1, textMax: 20 })); // EMCOM without signatures
+    await expect(k.s.sendText({ text: "x", dst: "DL1ABC", priority: 1, sign: true })).rejects.toMatchObject({ reason: "feature_missing" });
+    k.s.onFrame(stateBytes({ features: 4, textMax: 20, imageLimit: 100 }));
     const o = { dest: "DL1ABC", format: 0, name: "a" };
     await expect(k.s.startObject({ ...o, kind: Kind.voice, data: sample(10) })).rejects.toMatchObject({ reason: "feature_missing" });
     await expect(k.s.startObject({ ...o, kind: Kind.image, data: sample(101) })).rejects.toMatchObject({ reason: "too_big" });

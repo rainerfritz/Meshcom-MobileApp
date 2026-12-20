@@ -37,20 +37,30 @@ export class SentObjects {
     };
     this.recs.set(o.xid, rec);
     try {
-      rec.id = await guarded(() => this.store.addSent(o));
+      const stored = this.store.addSent(o);
+      stored.then((id) => this.storedLate(o.xid, rec, id), () => undefined);
+      rec.id = await guarded(() => stored);
     } catch (e) {
       this.log(4, `object not stored: ${reasonOf(e)}`);
-      rec.id = null;
     }
     rec.adding = false;
     this.flush(o.xid, rec);
     return rec.id;
   }
 
+  /** The database answered after the time limit: the row exists, so it gets its state. */
+  private storedLate(xid: number, rec: Rec, id: number): void {
+    if (rec.adding || rec.id !== null) return; // in time
+    rec.id = id;
+    if (!this.recs.has(xid)) this.recs.set(xid, rec);
+    this.flush(xid, rec);
+  }
+
   /** An outgoing progress: the id of its object (null when it has none), and the state is written. */
   progress(p: TransferProgress): number | null {
     const rec = this.recs.get(p.xid);
     if (rec === undefined) return null;
+    if (TERMINAL.has(p.state)) rec.tries = 0; // the state that matters gets all its tries
     rec.last = { state: p.state, reason: p.reason };
     this.flush(p.xid, rec);
     return rec.id;
@@ -69,7 +79,8 @@ export class SentObjects {
     const now = this.now();
     for (const [xid, rec] of this.recs) {
       if (rec.failedAt === null || rec.inflight > 0) continue;
-      if (now - rec.failedAt >= RETRY_MS || now < rec.failedAt) this.flush(xid, rec);
+      rec.failedAt = Math.min(rec.failedAt, now);
+      this.flush(xid, rec);
     }
   }
 
@@ -82,6 +93,7 @@ export class SentObjects {
     }
     const key = keyOf(last);
     if (key === rec.queued) return;
+    if (rec.failedAt !== null && this.now() - rec.failedAt < RETRY_MS) return; // tick() tries again
     rec.queued = key;
     rec.failedAt = null;
     this.write(xid, rec, rec.id, last, key);
@@ -113,7 +125,7 @@ export class SentObjects {
   private settle(xid: number, rec: Rec): void {
     if (rec.inflight > 0 || rec.last === null) return;
     if (TERMINAL.has(rec.last.state) && rec.saved === keyOf(rec.last)) this.recs.delete(xid);
-    else if (rec.tries >= RETRIES_MAX) {
+    else if (TERMINAL.has(rec.last.state) && rec.tries >= RETRIES_MAX) {
       this.log(4, "object state given up");
       this.recs.delete(xid);
     }

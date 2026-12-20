@@ -169,7 +169,7 @@ describe("another node", () => {
     const n = k.sent.length;
     k.s.onFrame(stateBytes({ call: "OE1XYZ-9" }));
     await adv(30_000);
-    expect(k.progress.filter((x) => x.p.direction === 1).at(-1)?.p.state).toBe("cancelled");
+    expect(k.progress.filter((x) => x.p.direction === 1).at(-1)?.p.state).toBe("failed");
     expect(k.sent.slice(n)).toEqual([]);
   });
 

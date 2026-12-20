@@ -24,7 +24,7 @@ import type { Mc5SessionDeps, SendTextParams, StartObjectParams } from "./sessio
 import { TextSender } from "./textSender";
 import { Transfers } from "./transfer";
 import { Feature, Kind, Reason } from "./types";
-import type { Direction, Mc5Status, NodeFrame, StateFrame, TextEntry } from "./types";
+import type { Direction, Mc5Status, NodeFrame, StateFrame, TextEntry, TransferEffect } from "./types";
 
 export const QUERY_EVERY_MS = 3_000;
 export const QUERIES_MAX = 3;
@@ -55,7 +55,6 @@ export class Mc5Session {
   private textDown = false;
   private timer: ReturnType<typeof setInterval> | null = null;
   private running = false;
-  private gen = 0; // counts start() calls: a start that was overtaken by stop() and start() does nothing more
   private stopped = false;
   private loading: Promise<void> | null = null;
   private nodeGen = 0; // counts changes of the node
@@ -80,16 +79,12 @@ export class Mc5Session {
   async start(): Promise<void> {
     if (this.running) return;
     this.running = true;
-    this.gen += 1;
-    const gen = this.gen;
     this.queue.open();
     if (this.stopped && this.up) this.askAgain(); // the link may have come up while stopped: its QUERY was refused
     this.stopped = false;
+    this.timer = setInterval(() => this.tick(), TICK_MS); // stop() has cleared the old one
     this.loading ??= this.load();
-    await this.loading;
-    if (!this.running || gen !== this.gen) return; // stopped (and maybe started again) while the database worked
-    if (this.timer !== null) clearInterval(this.timer);
-    this.timer = setInterval(() => this.tick(), TICK_MS);
+    await this.loading; // only for the caller: the link works before the database has answered
   }
 
   private async load(): Promise<void> {
@@ -202,13 +197,13 @@ export class Mc5Session {
     this.epoch += 1; // effects of the old node that are still on their way are void
     this.queue.clear();
     this.pipe.nodeChanged();
-    for (const p of this.transfers.active()) void this.endOld(p.direction, p.xid);
+    for (const p of this.transfers.active()) if (p.direction === 0) void this.endOld(this.transfers.abortOut(p.xid, Reason.noWay));
+    void this.endOld(this.transfers.abortIn(Reason.noWay));
   }
 
-  private endOld(direction: Direction, xid: number): Promise<void> {
-    const ended = direction === 0 ? this.transfers.abortOut(Reason.noWay) : this.transfers.cancel(direction, xid);
+  private endOld(ended: Promise<TransferEffect[]>): Promise<void> {
     return ended.then(
-      (effects) => this.fx.apply(effects.filter((e) => e.type !== "send"), this.epoch, true), // no CANCEL to the new node
+      (effects) => this.fx.apply(effects, this.epoch, true),
       (e: unknown) => this.log(4, `transfer not ended: ${reasonOf(e)}`),
     );
   }
@@ -307,7 +302,7 @@ export class Mc5Session {
 
   private async stillRunning(xid: number, node: number): Promise<boolean> {
     if (node !== this.nodeGen) {
-      await this.endOld(0, xid); // begun on the old node, after the change was seen
+      await this.endOld(this.transfers.abortOut(xid, Reason.noWay)); // begun on the old node, after the change was seen
       return false;
     }
     return this.transfers.active().some((a) => a.direction === 0 && a.xid === xid);
@@ -321,7 +316,7 @@ export class Mc5Session {
 
   /** Errors: Mc5Error (not_available, feature_missing, too_big) or TextError. Priority 0 needs mode 5 as well. */
   async sendText(p: SendTextParams): Promise<TextEntry> {
-    const st = this.require(p.priority > 0 ? Feature.prio : 0);
+    const st = this.require((p.priority > 0 ? Feature.prio : 0) | (p.sign ? Feature.proof : 0));
     if (new TextEncoder().encode(p.text).length > st.textMax) throw new Mc5Error("too_big");
     return this.pipe.send(p, st.textMax);
   }
@@ -337,7 +332,7 @@ export class Mc5Session {
 
   private require(feature: number): Mc5Status {
     if (!this.running || !this.up || !this.st.available) throw new Mc5Error("not_available");
-    if (feature !== 0 && (this.st.features & feature) === 0) throw new Mc5Error("feature_missing");
+    if (feature !== 0 && (this.st.features & feature) !== feature) throw new Mc5Error("feature_missing");
     return this.st;
   }
 

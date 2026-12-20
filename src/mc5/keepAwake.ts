@@ -59,6 +59,7 @@ export class KeepAwakeGuard {
   /** Once a second: the passing of time (link down, silence) and the next try of a failed call. */
   tick(): void {
     this.update();
+    this.retryAt = Math.min(this.retryAt, this.now() + RETRY_LAST_MS);
     if (this.busy || this.want === this.on || this.now() < this.retryAt) return;
     if (this.stopped && this.fails >= GIVE_UP_AFTER_STOP) return;
     this.done = this.drain();
@@ -101,6 +102,9 @@ export class KeepAwakeGuard {
 
   private wished(): boolean {
     const t = this.now();
+    // a clock that was set back: the limits start anew instead of growing by the step
+    if (this.downSince !== null) this.downSince = Math.min(this.downSince, t);
+    for (const [key, heard] of this.running) if (heard > t) this.running.set(key, t);
     if (this.downSince !== null) return this.running.size > 0 && t - this.downSince < LINK_DOWN_MS;
     for (const [key, heard] of this.running) if (t - heard >= SILENT_MS) this.running.delete(key);
     return this.running.size > 0;
