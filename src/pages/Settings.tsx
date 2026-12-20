@@ -446,7 +446,9 @@ const Tab2: React.FC = () => {
     "IT": "Italy-IT",
     "HC": "Germany Hamnet-HC",
     "HB": "Switzerland-HB",
-    "SP": "Poland-SP"};
+    "SP": "Poland-SP",
+    // HAMNET only, the firmware has no internet address for it
+    "PA": "Netherlands Hamnet-PA"};
   const gw_srv_list = Object.keys(gw_srv_table);
   const setGwServerNode = (gw_ev:string) => {
     console.log("Setting Gateway Server: " + gw_ev);
