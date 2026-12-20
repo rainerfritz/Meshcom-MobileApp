@@ -10,7 +10,7 @@ import { getDevID, getBLEconnStore, getConfigStore, getScanResult } from '../sto
 import ConfigStore from '../store/ConfStore';
 import { ConfType, InfoData, SensorSettings,WifiSettings, NodeSettings, SensorSettingsS1, WifiSettings2, NodeSettingsS1 } from '../utils/AppInterfaces';
 import { iosTransitionAnimation, RangeValue } from '@ionic/core';
-import { chevronDown, chevronForward, eyeOutline, eyeOffOutline, checkmarkCircle, idCardOutline, wifiOutline, mapOutline, chatboxOutline, pricetagOutline, bluetoothOutline, timeOutline, locationOutline, globeOutline, peopleOutline, toggleOutline, flashOutline, serverOutline, hardwareChipOutline, thermometerOutline, gitNetworkOutline, swapHorizontalOutline, gitBranchOutline, keyOutline, terminalOutline, constructOutline, listOutline, bulbOutline, desktopOutline, sunnyOutline, lockClosedOutline, volumeHighOutline, navigateOutline } from 'ionicons/icons';
+import { chevronDown, chevronForward, eyeOutline, eyeOffOutline, checkmarkCircle, idCardOutline, wifiOutline, mapOutline, chatboxOutline, pricetagOutline, bluetoothOutline, timeOutline, locationOutline, globeOutline, peopleOutline, toggleOutline, flashOutline, serverOutline, hardwareChipOutline, thermometerOutline, gitNetworkOutline, swapHorizontalOutline, gitBranchOutline, keyOutline, terminalOutline, constructOutline, listOutline, bulbOutline, desktopOutline, sunnyOutline, lockClosedOutline, volumeHighOutline, navigateOutline, radioOutline } from 'ionicons/icons';
 import {aprs_char_table, aprs_pri_symbols} from '../store/AprsSymbols';
 import AlertCard from '../components/AlertCard';
 import { PhonePosResult, phonePosText } from '../utils/GeoError';
@@ -341,6 +341,8 @@ const Tab2: React.FC = () => {
 
   // ext. UDP Interface Settings
   const [shExtUdp, setShExtUdp] = useState<boolean>(false);
+  // KISS Interface card
+  const [shKiss, setShKiss] = useState<boolean>(false);
 
   const [shDisplaySet, setShDisplaySet] = useState<boolean>(false);
 
@@ -3307,27 +3309,6 @@ const Tab2: React.FC = () => {
 
               </div>
 
-              {nodeSettingsS1_s.KISS !== undefined && <>
-                <div className="mc-section-title">KISS Interface</div>
-                <div className='settings_btns'>
-                  <div className='settings_btns_l'>
-                    <div>
-                      <IonButton expand="block" fill={(nodeSettingsS1_s.KISS & 1) ? 'solid' : 'outline'} slot='start' onClick={() => sendNetToggle("kiss", !!(nodeSettingsS1_s.KISS! & 1))}>KISS</IonButton>
-                    </div>
-                    <div>
-                      <IonButton expand="block" fill={(nodeSettingsS1_s.KISS & 2) ? 'solid' : 'outline'} slot='start' onClick={() => sendNetToggle("kiss tx", !!(nodeSettingsS1_s.KISS! & 2))}>TX</IonButton>
-                    </div>
-                  </div>
-                  <div className='settings_btns_r'>
-                    <div>
-                      <IonButton expand="block" fill={(nodeSettingsS1_s.KISS & 4) ? 'solid' : 'outline'} slot='start' onClick={() => sendNetToggle("kiss meta", !!(nodeSettingsS1_s.KISS! & 4))}>RxMeta</IonButton>
-                    </div>
-                    <div>
-                      <IonButton expand="block" fill={(nodeSettingsS1_s.KISS & 8) ? 'solid' : 'outline'} slot='start' onClick={() => kissAuthPressed(!!(nodeSettingsS1_s.KISS! & 8))}>Auth</IonButton>
-                    </div>
-                  </div>
-                </div>
-              </>}
             </> : <></>}
           </div>
 
@@ -3891,6 +3872,35 @@ const Tab2: React.FC = () => {
               </div>
             </>}
           </div>
+
+          {/*KISS/TCP interface: bit mask KISS (1 on, 2 TX, 4 RxMeta, 8 Auth), only when the firmware sends it*/}
+          {nodeSettingsS1_s.KISS !== undefined && <div className='mc-fold'>
+            <div className='mc-fold-head' onClick={() => setShKiss(!shKiss)}>
+              <div className="mc-icon"><IonIcon icon={radioOutline} /></div>
+              <div className="mc-card-title">KISS Interface</div>
+              <IonIcon className="mc-fold-chev" icon={shKiss ? chevronDown : chevronForward} />
+            </div>
+            {shKiss && nodeSettingsS1_s.KISS !== undefined &&
+              <div className='settings_btns'>
+                <div className='settings_btns_l'>
+                  <div>
+                    <IonButton expand="block" fill={(nodeSettingsS1_s.KISS & 1) ? 'solid' : 'outline'} slot='start' onClick={() => sendNetToggle("kiss", !!(nodeSettingsS1_s.KISS! & 1))}>KISS</IonButton>
+                  </div>
+                  <div>
+                    <IonButton expand="block" fill={(nodeSettingsS1_s.KISS & 2) ? 'solid' : 'outline'} slot='start' onClick={() => sendNetToggle("kiss tx", !!(nodeSettingsS1_s.KISS! & 2))}>TX</IonButton>
+                  </div>
+                </div>
+                <div className='settings_btns_r'>
+                  <div>
+                    <IonButton expand="block" fill={(nodeSettingsS1_s.KISS & 4) ? 'solid' : 'outline'} slot='start' onClick={() => sendNetToggle("kiss meta", !!(nodeSettingsS1_s.KISS! & 4))}>RxMeta</IonButton>
+                  </div>
+                  <div>
+                    <IonButton expand="block" fill={(nodeSettingsS1_s.KISS & 8) ? 'solid' : 'outline'} slot='start' onClick={() => kissAuthPressed(!!(nodeSettingsS1_s.KISS! & 8))}>Auth</IonButton>
+                  </div>
+                </div>
+              </div>
+            }
+          </div>}
 
           {nodeSettingsS1_s.NCON !== undefined && <div className='mc-fold'>
             <div className='mc-fold-head' onClick={() => setShNetcon(!shNetcon)}>
