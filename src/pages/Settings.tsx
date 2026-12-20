@@ -86,6 +86,8 @@ const Tab2: React.FC = () => {
 
   // WiFi TX power, absent with older firmware
   const [wifiTxPowSel, setWifiTxPowSel] = useState<number | undefined>(undefined);
+  // WiFi TX power sub-section in the WiFi Settings card, collapsed by default
+  const [shWifiTxPow, setShWifiTxPow] = useState<boolean>(false);
   useEffect(() => {
     setWifiTxPowSel(wifiTxPowerOption(wifiSettings2_s.TXPOW));
   }, [wifiSettings2_s]);
@@ -2920,19 +2922,26 @@ const Tab2: React.FC = () => {
               <IonIcon slot='end' icon={shWifiPwd ? eyeOffOutline : eyeOutline} onClick={() => setShWifiPwd(!shWifiPwd)}></IonIcon>
             </IonItem>
             {hasWifi(nodeInfo_s.HWID) && wifiSettings2_s.TYP === "S2" && wifiSettings2_s.TXPOW !== undefined && <>
-              <div className="mc-card-head mc-split" style={{ marginTop: 16 }}>
-                <div className="mc-field-label">WiFi TX Power:</div>
-                <IonButton size="small" fill="outline" color='success' disabled={wifiTxPowSel === undefined} onClick={() => setWifiTxPower()}>
-                  <IonIcon icon={checkmarkCircle} ></IonIcon>
-                </IonButton>
+              {/*collapsible sub-section: header toggles, the set button sits with the select*/}
+              <div className="mc-subfold-head" onClick={() => setShWifiTxPow(!shWifiTxPow)}>
+                <span>WiFi TX Power</span>
+                <IonIcon className="mc-fold-chev" icon={shWifiTxPow ? chevronDown : chevronForward} />
               </div>
-              <IonItem>
-                <IonSelect value={wifiTxPowSel} interface="action-sheet" interfaceOptions={customActionSheetOptions} aria-label="WiFi TX Power" placeholder="Node default" onIonChange={(ev) => setWifiTxPowSel(+ev.detail.value)}>
-                  {WIFI_TXPOWER_OPTIONS.map((o) => (
-                    <IonSelectOption key={o.dbm} value={o.dbm}>{o.label}</IonSelectOption>
-                  ))}
-                </IonSelect>
-              </IonItem>
+              {shWifiTxPow && <>
+                <div className="mc-card-head mc-split">
+                  <div className="mc-field-label">TX Power:</div>
+                  <IonButton size="small" fill="outline" color='success' disabled={wifiTxPowSel === undefined} onClick={() => setWifiTxPower()}>
+                    <IonIcon icon={checkmarkCircle} ></IonIcon>
+                  </IonButton>
+                </div>
+                <IonItem>
+                  <IonSelect value={wifiTxPowSel} interface="action-sheet" interfaceOptions={customActionSheetOptions} aria-label="WiFi TX Power" placeholder="Node default" onIonChange={(ev) => setWifiTxPowSel(+ev.detail.value)}>
+                    {WIFI_TXPOWER_OPTIONS.map((o) => (
+                      <IonSelectOption key={o.dbm} value={o.dbm}>{o.label}</IonSelectOption>
+                    ))}
+                  </IonSelect>
+                </IonItem>
+              </>}
             </>}
           </div>
 
