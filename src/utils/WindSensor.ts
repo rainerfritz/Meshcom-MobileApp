@@ -1,15 +1,12 @@
 // Anemometer pin of the node (--windpin). The firmware takes 0..48 (0 = none) and additionally refuses
 // pins its board uses for something else.
 
+import { parsePin } from "./PinInput";
+
 export const WIND_PIN_MAX = 48;
 
 // pin as typed, null for anything that is not a whole number in range
-export const parseWindPin = (text: string): number | null => {
-  const t = text.trim();
-  if (!/^\d{1,2}$/.test(t)) return null;
-  const pin = +t;
-  return pin <= WIND_PIN_MAX ? pin : null;
-};
+export const parseWindPin = (text: string): number | null => parsePin(text, WIND_PIN_MAX);
 
 // Anemometer calibration in km/h per Hz of reed pulses (--windcal). The firmware takes 0.1 .. 100 inclusive
 // and refuses anything else without an S1 answer.

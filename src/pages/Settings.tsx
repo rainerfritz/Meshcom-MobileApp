@@ -35,11 +35,12 @@ import MheardStaticStore from '../utils/MheardStaticStore';
 import AprsSettingsStore from '../store/AprSettingsStore';
 import { usePhoneGps } from '../utils/PhoneGps';
 import { normalizeCallsignSsid } from '../utils/Callsign';
-import { checkIna226, inaNumText, inaSampleLabel, INA_SAMPLES, INA_SHUNT_MIN, INA_SHUNT_MAX, INA_IMAX_MIN, inaImaxLimit } from '../utils/Ina226';
+import { checkIna226, inaNumText, inaSampleLabel, INA_SAMPLES, INA_SHUNT_MIN, INA_SHUNT_MAX, INA_IMAX_MIN, inaImaxLimit, toNum } from '../utils/Ina226';
 import { ledSettings, chargeLedChoice, chargeLedCmd, ChargeLedChoice, boardLedCmd } from '../utils/NodeLeds';
 import { POSPRE_OPTIONS, posPrecOption, posPrecCmd } from '../utils/PosPrecision';
 import { altFieldText, parseAltInput, ALT_MIN, ALT_MAX } from '../utils/Altitude';
 import { parseWindPin, WIND_PIN_MAX, parseWindCal, fmtWindCal, WIND_CAL_MIN, WIND_CAL_MAX } from '../utils/WindSensor';
+import { parsePin, RAK_ONEWIRE_PIN_MIN } from '../utils/PinInput';
 import { checkNetPassword, MAX_NET_PWD_CHARS } from '../utils/NetPassword';
 import { checkMaxVoltage, isSingleCellMaxV, MAXV_MIN, MAXV_MAX } from '../utils/MaxVoltage';
 import { checkManualCommand, MAX_MANUAL_CMD_BYTES } from '../utils/ManualCommand';
@@ -401,7 +402,7 @@ const Tab2: React.FC = () => {
   useEffect(() => {
     setInaShuntText(inaNumText(sensorSettingsS1_s.SHUNT));
     setInaImaxText(inaNumText(sensorSettingsS1_s.IMAX));
-    setInaSampSel(sensorSettingsS1_s.SAMP);
+    setInaSampSel(sensorSettingsS1_s.SAMP ?? 0);
   }, [sensorSettingsS1_s.SHUNT, sensorSettingsS1_s.IMAX, sensorSettingsS1_s.SAMP]);
   useEffect(() => {
     if (nodeSettingsS1_s.MHOP !== undefined) setMaxHopSel(nodeSettingsS1_s.MHOP);
@@ -1057,16 +1058,15 @@ const Tab2: React.FC = () => {
       case "owpin": {
         console.log("Setting Onewire Pin!");
 
-        // if the client is RAK4631 check if pin is in range 0-7 except pin 2 which is powering the sensor baords
+        // RAK4631: the node refuses pins up to 2 (pin 2 powers the sensor boards), nothing is sent for them
         if (config_s.hw === "RAK4631") {
-          if (owPinNr.current >= 1 && owPinNr.current <= MAX_PIN_NUM && owPinNr.current !== 2) {
+          if (owPinNr.current >= RAK_ONEWIRE_PIN_MIN && owPinNr.current <= MAX_PIN_NUM) {
             // set pin
             cmd_ = "--onewire gpio " + owPinNr.current.toString();
           } else {
-            owPinNr.current = 4;
             // show alert card
             setAlHeader("Wrong Onewire Pin Number!");
-            setAlMsg("Setting Pin to 4!");
+            setAlMsg("Pin Nr not in Range! RAK4631 takes pins " + RAK_ONEWIRE_PIN_MIN + " to " + MAX_PIN_NUM + ".");
             setShAlertCard(true);
           }
         } else {
@@ -1692,12 +1692,18 @@ const Tab2: React.FC = () => {
   const setOnewirePin = () => {
 
     if (owPinInputRef.current!.value !== undefined && owPinInputRef.current!.value !== null) {
-      const pin_str = owPinInputRef.current!.value.toString();
-      const pin_nr = +pin_str;
+      // empty, a decimal or text is no pin (a plain + would make it 0 or 1.5)
+      const pin_nr = parsePin(owPinInputRef.current!.value, MAX_PIN_NUM);
+      const rakRefuses = config_s.hw === "RAK4631" && pin_nr !== null && pin_nr < RAK_ONEWIRE_PIN_MIN;
 
       console.log("Setting Onewire Pin: " + pin_nr);
 
-      if (pin_nr >= 0 && pin_nr <= MAX_PIN_NUM) {
+      if (rakRefuses) {
+        // the node refuses it: show only that, nothing is sent
+        setAlHeader("Wrong Onewire Pin Number!");
+        setAlMsg("Pin Nr not in Range! RAK4631 takes pins " + RAK_ONEWIRE_PIN_MIN + " to " + MAX_PIN_NUM + ".");
+        setShAlertCard(true);
+      } else if (pin_nr !== null) {
           owPinNr.current = pin_nr;
           sendTxtCmd("owpin");
           setAlHeader("Onewire Pin set!");
@@ -1718,12 +1724,11 @@ const Tab2: React.FC = () => {
   const setUserButtonPin = async () => {
 
     if (userBtnInputRef.current!.value !== undefined && userBtnInputRef.current!.value !== null) {
-      const pin_str = userBtnInputRef.current!.value.toString();
-      const pin_nr = +pin_str;
+      const pin_nr = parsePin(userBtnInputRef.current!.value, MAX_USER_BTN_NUM);
 
       console.log("Setting Userbutton Pin: " + pin_nr);
 
-      if (pin_nr >= 0 && pin_nr <= MAX_USER_BTN_NUM) {
+      if (pin_nr !== null) {
           userBtnNr.current = pin_nr;
           sendTxtCmd("userButtonPin");
           setAlHeader("User Button Pin set!");
@@ -1817,17 +1822,15 @@ const Tab2: React.FC = () => {
     // set the temperature offset 
   const setTempOffset = () => {
     if (temp_offset_ref.current !== null && temp_offset_ref.current !== undefined && temp_ow_offset_ref.current !== null && temp_ow_offset_ref.current !== undefined) {
-      const temp_offset_ = temp_offset_ref.current.value!.toString();
-      const temp_offset_ow_ = temp_ow_offset_ref.current.value!.toString();
-      // check if the offset is a number
-      const temp_offset_nr = +temp_offset_;
-      const temp_offset_ow_nr = +temp_offset_ow_;
+      // check if the offset is a number: empty is none, a decimal comma is fine (as in the INA226 fields)
+      const temp_offset_nr = toNum((temp_offset_ref.current.value ?? "").toString());
+      const temp_offset_ow_nr = toNum((temp_ow_offset_ref.current.value ?? "").toString());
       if (!isNaN(temp_offset_nr) && !isNaN(temp_offset_ow_nr)) {
         console.log("Setting Temperature Offset: " + temp_offset_nr + " and Onewire Offset: " + temp_offset_ow_nr);
         // check if the offset is in range -50 to 50
         if (temp_offset_nr >= -50 && temp_offset_nr <= 50 && temp_offset_ow_nr >= -50 && temp_offset_ow_nr <= 50) {
           // set the offsets
-          temp_offset_str.current = "--tempoff in " + temp_offset_ + " --tempoff out " + temp_offset_ow_;
+          temp_offset_str.current = "--tempoff in " + temp_offset_nr + " --tempoff out " + temp_offset_ow_nr;
           sendTxtCmd("setTempOffset");
           setAlHeader("Temperature Offset set!");
           setAlMsg("Setting saved to node!");
@@ -3490,7 +3493,7 @@ const Tab2: React.FC = () => {
             {shTempOffset &&
               <div className='mc-card'>
                 <div className="mc-card-head mc-split">
-                  <div className="mc-title"><span className="mc-card-title">BME/BMP Offset</span></div>
+                  <div className="mc-title"><span className="mc-card-title">BME/BMP Offset (°C)</span></div>
                   <div>
                     <IonButton size="small" fill="outline" color='success' onClick={() => setTempOffset()}>
                       <IonIcon icon={checkmarkCircle} ></IonIcon>
@@ -3500,7 +3503,7 @@ const Tab2: React.FC = () => {
                 <IonItem>
                   <IonInput value={wxData_s.TOFFI} ref={temp_offset_ref} label='Set BME/BMP Offset' labelPlacement="floating" type='text' maxlength={5} inputmode="text"></IonInput>
                 </IonItem>
-                <div className="mc-field-label">Onewire Offset</div>
+                <div className="mc-field-label">Onewire Offset (°C)</div>
                     <IonItem>
                       <IonInput value={wxData_s.TOFFO} ref={temp_ow_offset_ref} label='Set Onewire Offset' labelPlacement="floating" type='text' maxlength={5} inputmode="text"></IonInput>
                     </IonItem>

@@ -10,7 +10,7 @@ Facts:
 
 - DK5EN has only read access to the upstream repository. Rainer creates `dk5en-dev` from `main`, or gives write access.
 - Remotes: `origin` is upstream, `fork` is `DK5EN/Meshcom-MobileApp`. Push only to `fork`.
-- `feat/mc5-dev` contains upstream `main` up to `e635f17`.
+- `feat/mc5-dev` contains upstream `main` up to `755b25a` (with pull request 11, sensors).
 - Decided: one pull request for everything, the single commits stay, `docs/mc5/plan.md` stays as decision record.
 
 Start: the operator says that the branch exists. That is the go for steps 1 to 5.
@@ -28,8 +28,6 @@ The description is in German and made from `CHANGELOG.md`. It must name:
 - what is not tested: phones, native builds, a real node, radio (`docs/mc5/operator-checklist.md`)
 - the open question of the Codec2 licence (LGPL 2.1), to be settled before a store release
 - that lint fixes, the split of `Chat.tsx` and `MessageHandler.ts` and the dependency updates are part of it, because MeshCom 5 builds on them
-
-Watch out: pull request 11 (sensors, `app-sens` to `main`) conflicts with this branch in `Info.tsx` and `Settings.tsx`. When it is merged first and `dk5en-dev` contains it, step 2 has to solve that.
 
 ## 2. Tests on phones and radio
 

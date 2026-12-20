@@ -169,6 +169,13 @@ ion-toolbar.mc-toolbar {
   min-width: 0;
 }
 
+.mc-value .mc-note {
+  display: block;
+  font-size: 0.8em;
+  font-weight: 400;
+  color: var(--mc-text-2);
+}
+
 .mc-value.is-good { color: var(--mc-good); }
 .mc-value.is-warn { color: var(--mc-warn); }
 .mc-value.is-bad { color: var(--mc-bad); }

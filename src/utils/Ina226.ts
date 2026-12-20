@@ -15,7 +15,7 @@ export const inaSampleLabel = (v: number): string =>
   v + (SAMPLE_COUNT[v] !== undefined ? " (" + SAMPLE_COUNT[v] + " samples)" : "");
 
 // number as typed, a decimal comma is fine. NaN for anything else
-const toNum = (t: string): number => {
+export const toNum = (t: string): number => {
   const s = t.trim().replace(",", ".");
   return s === "" ? NaN : +s;
 };

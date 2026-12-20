@@ -1623,6 +1623,8 @@ exports[`0x44 JSON > JSON without TYP 1`] = `
 exports[`0x44 JSON > S1 sensor settings S1 1`] = `
 {
   "changes": [
+    "SensorSettingsS1Store.sensorSettingsS1.226: false -> undefined",
+    "SensorSettingsS1Store.sensorSettingsS1.226F: false -> undefined",
     "SensorSettingsS1Store.sensorSettingsS1.IMAX: 0 -> 3",
     "SensorSettingsS1Store.sensorSettingsS1.INA226: false -> true",
     "SensorSettingsS1Store.sensorSettingsS1.SAMP: 0 -> 16",
@@ -1632,7 +1634,7 @@ exports[`0x44 JSON > S1 sensor settings S1 1`] = `
   "configObject": [],
   "db": [],
   "logs": [
-    "[1] JSON S1 incomplete, defaults used for: 226 missing, SHT missing, SHTF missing, 226F missing",
+    "[1] JSON S1 incomplete, defaults used for: SHT missing, SHTF missing",
     "[0] Sensor Settings S1 received!",
   ],
   "results": [
