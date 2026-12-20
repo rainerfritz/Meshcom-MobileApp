@@ -11,8 +11,8 @@ Status: reviewed by an independent critic (2026-12-20), approved 2026-12-20.
 | L | Done, `6c2ad8b` |
 | 0 | Done. App runs in Chrome against the simulated node, config sync completes, messages survive a reload |
 | S | Done. Chat.tsx 1,750 to 781 lines, MessageHandler.ts 1,432 to 103. Golden tests and 20,000 fuzz runs equal, both parts approved by the advisor |
-| D | Dependency update, next |
-| 1 | After D |
+| D | Done. `npm audit` 0 (was 8). react-router 7.18, ESLint 9, TypeScript 6.0.3, Vite 8.4, Ionic 9.1.1 |
+| 1 | Next |
 
 Start the bench: in `~/WebDev/MCProxy-mc5key` run `uv run --with websockets python scripts/mc5_fake_applink.py --port 8002
 --control-port 18082 --password test --listen 5`, in this repository `npx vite --host 127.0.0.1 --port 5180`. In the app: LAN, 127.0.0.1.

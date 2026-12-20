@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test.e2e": "cypress run",
     "test.unit": "vitest",
-    "lint": "eslint src --ext .ts,.tsx",
+    "lint": "eslint src",
     "postinstall": "patch-package"
   },
   "dependencies": {
@@ -31,9 +31,9 @@
     "@capacitor/share": "8.0.3",
     "@capacitor/status-bar": "8.0.4",
     "@capawesome-team/capacitor-android-foreground-service": "^8.1.0",
-    "@ionic/core": "^9.1.0",
-    "@ionic/react": "^9.1.0",
-    "@ionic/react-router": "^9.1.0",
+    "@ionic/core": "^9.1.1",
+    "@ionic/react": "^9.1.1",
+    "@ionic/react-router": "^9.1.1",
     "@jsquash/webp": "1.5.0",
     "@noble/curves": "2.5.1",
     "@noble/hashes": "2.5.1",
@@ -46,11 +46,12 @@
     "pullstate": "^1.25.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
-    "react-router-dom": "^6.30.6",
+    "react-router-dom": "^7.18.8",
     "reselect": "5.3.0"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.7.1",
+    "@eslint/js": "^9.39.5",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "6.9.1",
     "@testing-library/react": "16.3.3",
@@ -61,13 +62,14 @@
     "@typescript-eslint/parser": "^8.76.0",
     "@vitejs/plugin-react": "^6.3.1",
     "cypress": "15.21.2",
-    "eslint": "^8.57.1",
+    "eslint": "^9.39.5",
     "eslint-plugin-react": "7.37.5",
+    "globals": "^17.15.0",
     "jsdom": "^22.1.0",
     "patch-package": "^8.0.1",
     "terser": "5.51.4",
-    "typescript": "^5.9.3",
-    "vite": "8.1.7",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.4",
     "vitest": "4.1.12"
   },
   "description": "An Ionic project"
