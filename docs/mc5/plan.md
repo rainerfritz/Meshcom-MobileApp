@@ -222,6 +222,12 @@ Wave 4, how signatures are shown:
   without an error of the node. Only the node with the same callsign can send it; the key page says where it is still waiting.
 - The node takes 3 keys per hour. A refused key is shown, not tried again by itself.
 
+- The signature covers the words, not where a long text was cut. `splitRule.ts` takes only a cut that the firmware rule gives for a part length of
+  100 to 160 bytes; the test table comes from the firmware code. Without it, "evacuate" out of a signed "Do not evacuate" could get a mark.
+- Accepted: when the app is killed within the 5 minutes in which the node still looks for a gap, and the node then drops the proof, the own message
+  keeps "signed". The same for a text whose echo had not come back yet when the app was killed: it goes without a signature and without a notice.
+- An offer of an object counts for the daily limit of a station only with its first block: offers alone can be forged at no cost.
+
 The fake node in `transferNode.ts` is simpler than the firmware: no check phase after the last block, free at once after CANCEL.
 
 Wave 2 map (line numbers as of `28083da`):

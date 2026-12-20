@@ -7,7 +7,7 @@ import "./KeysContent.css";
 
 export interface KeyActions {
   retryStore(): Promise<void>; createOwn(): Promise<void>; replaceOwn(): Promise<boolean>; sendOwn(): Promise<void>;
-  exportKey(password: string): Promise<void>; // writes the file and opens the share sheet
+  exportKey(password: string): Promise<boolean>; // writes the file and opens the share sheet; false: closed without saving
   importKey(text: string, password: string, replace: boolean): Promise<"same" | "stored">;
   confirm(call: string, fingerprint: string): Promise<void>; unconfirm(call: string): Promise<void>; remove(call: string, fingerprint: string): Promise<void>;
 }

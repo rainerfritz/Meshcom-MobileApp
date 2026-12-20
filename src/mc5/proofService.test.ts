@@ -4,6 +4,7 @@ import { ProofBook } from "./proofBook";
 import { judgeAll } from "./judge";
 import { ProofService } from "./proofService";
 import { rowHash } from "./rowHash";
+import vectors from "./testdata/split_vectors.json";
 import type { KeyInfo, KeyPair, ProofMark, TextEntry } from "./types";
 
 const CALL = "DK5EN-1";
@@ -11,7 +12,7 @@ const OTHER = "OE1ABC-1";
 const T0 = 1_800_000_000_000;
 const SENDS = 3;
 
-function world() {
+function world(realCuts = false) {
   const w = {
     ms: T0, st: 0, pair: makeKeyPair() as KeyPair | null, node: { call: CALL, canSign: true }, accept: true, ref: 0,
     sent: [] as Uint8Array[], marks: [] as ProofMark[], stored: [] as { m: ProofMark; force: boolean }[],
@@ -19,7 +20,7 @@ function world() {
   };
   const book = new ProofBook(() => w.ms / 1000, () => w.st / 1000);
   const svc = new ProofService({
-    book,
+    book, genuine: realCuts ? undefined : () => true, // short parts in most tests
     marks: {
       upsert: async (m, force = false) => {
         if (w.dbFail) throw new Error("disk full");
@@ -361,6 +362,32 @@ describe("received texts", () => {
     const proof = buildProofBody(s.pair, OTHER, T0 / 1000, [{ msgId: 300, hash }]);
     forged(x, 300, [[1, "X"], [1, "a"], [2, "b"], [2, "Y"], [3, "c"]], proofAt, proof);
     expect(x.w.marks.map((m) => m.hashHex).sort()).toEqual(["(1/3) a", "(2/3) b", "(3/3) c"].map((t) => rowHash("20", t)).sort());
+  });
+
+  it("the words of a signed message sent again in other pieces get no mark, the genuine row does", () => {
+    const x = world(true);
+    const s = stranger(x);
+    const text = "Exercise only: evacuate the school now";
+    x.svc.onRaw(raw(300, "(1/2) Exercise only: ", OTHER));
+    x.svc.onRaw(raw(301, "[EMCOM!] (2/2) evacuate the school now", OTHER));
+    x.svc.onRaw(raw(301, "(2/2) evacuate the school now", OTHER));
+    x.svc.onProof(proofRx(s.proofOf(300, text, T0 / 1000, 0)));
+    expect(x.w.marks).toHaveLength(0);
+    x.svc.onRaw(raw(300, text, OTHER));
+    expect(x.w.marks.map((m) => m.hashHex)).toEqual([rowHash("20", text)]);
+  });
+
+  it("a long text as the node cuts it gets its marks, also when another possible cut of it came first", () => {
+    const x = world(true);
+    const s = stranger(x);
+    const cut = (budget: number): string[] => (vectors.find((v) => v.budget === budget && (v.parts[0] as string).startsWith("[EMCOM] ")) as { parts: string[] }).parts;
+    const text = cut(149).map((p) => p.replace(/^\[EMCOM\] \(\d\/\d\) /, "")).join("");
+    x.svc.onProof(proofRx(s.proofOf(300, text)));
+    for (const b of [149, 160]) {
+      cut(b).forEach((p, i) => x.svc.onRaw(raw(300 + i, p, OTHER)));
+      const have = new Set(x.w.marks.map((m) => m.hashHex));
+      for (const p of cut(b)) expect(have.has(rowHash("20", p))).toBe(true);
+    }
   });
 
   it("after the messages were cleared the same frames give their marks again", () => {

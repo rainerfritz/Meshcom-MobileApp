@@ -43,7 +43,7 @@ export class Signing {
     const shared = { book, node, ref, send: (f: Uint8Array) => d.send(f), now: () => d.now(), log: (l: number, m: string) => d.log(l, m) };
     this.proofs = new ProofService({
       ...shared, marks: d.db.marks, steady: () => d.steady(),
-      pair: () => this.keys.pair(),
+      pair: () => this.keys.signPair(),
       mark: (m, force) => d.mark(m, force),
       notice: (reason, count) => d.notice({ kind: "proof", reason, count }),
     });

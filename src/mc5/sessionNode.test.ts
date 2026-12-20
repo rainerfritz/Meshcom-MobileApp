@@ -230,8 +230,8 @@ describe("start and stop", () => {
     await up(k);
     k.s.stop();
     const n = k.sent.length;
-    await expect(k.s.sendText(textParams("x"))).rejects.toMatchObject({ reason: "not_available" });
-    await expect(k.s.startObject(objParams())).rejects.toMatchObject({ reason: "not_available" });
+    await expect(k.s.sendText(textParams("x"))).rejects.toMatchObject({ reason: "not_connected" });
+    await expect(k.s.startObject(objParams())).rejects.toMatchObject({ reason: "not_connected" });
     expect(k.s.sendFrame(Uint8Array.from([5, 0x4d, 8, 0, 0]))).toBe(false);
     await adv(10_000);
     expect(k.sent.length).toBe(n);

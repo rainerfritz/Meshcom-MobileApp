@@ -31,7 +31,7 @@ const keyFile = (text = "GOOD", size?: number) => {
 };
 
 function setup(over: Partial<KeyFileDialogProps> = {}) {
-  const actions = { exportKey: vi.fn().mockResolvedValue(undefined), importKey: vi.fn().mockResolvedValue("stored") };
+  const actions = { exportKey: vi.fn().mockResolvedValue(true), importKey: vi.fn().mockResolvedValue("stored") };
   const props: KeyFileDialogProps = { mode: "import", file: keyFile(), hasOwn: false, nodeCall: "DK5EN-1", actions, onClose: vi.fn(), ...over };
   const r = render(<KeyFileDialog {...props} />);
   return { props, actions, ...r, again: (o: Partial<KeyFileDialogProps>) => r.rerender(<KeyFileDialog {...props} {...o} />) };
@@ -64,17 +64,25 @@ describe("KeyFileDialog export", () => {
   });
 
   it("exports once, says so and takes no second tap", async () => {
-    let finish: () => void = () => {};
-    const exportKey = vi.fn(() => new Promise<void>((r) => { finish = r; }));
+    let finish: (saved: boolean) => void = () => {};
+    const exportKey = vi.fn(() => new Promise<boolean>((r) => { finish = r; }));
     open({ actions: { exportKey, importKey: vi.fn() } });
     type("Password", GOOD_PW); type("Password again", GOOD_PW);
     const btn = screen.getByRole("button", { name: "Export key file" });
     fireEvent.click(btn); fireEvent.click(btn);
     expect(exportKey).toHaveBeenCalledTimes(1);
     expect(exportKey).toHaveBeenCalledWith(GOOD_PW);
-    await act(async () => { finish(); });
+    await act(async () => { finish(true); });
     expect(screen.getByRole("status").textContent).toMatch(/key file is ready/);
     expect(document.body.innerHTML).not.toContain(GOOD_PW);
+  });
+
+  it("share sheet closed without saving: says that there is no file", async () => {
+    open({ actions: { exportKey: vi.fn().mockResolvedValue(false), importKey: vi.fn() } });
+    type("Password", GOOD_PW); type("Password again", GOOD_PW);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Export key file" })); });
+    expect(document.body.textContent).toContain("The key file was not saved.");
+    expect(document.body.textContent).not.toContain("key file is ready");
   });
 
   it("shows a failure in words without the password and clears the fields", async () => {

@@ -87,11 +87,11 @@ export async function shareObject(o: StoredObject, data: Uint8Array, deps: Share
   await shareBytes(name, bytes, sniffed ? mimeOf({ kind: o.kind, format: sniffed.format }) : "application/octet-stream", deps);
 }
 
-/** `name` must be safe to write already. */
-export async function shareBytes(name: string, bytes: Uint8Array, type: string, deps: ShareDeps = realDeps()): Promise<void> {
+/** `name` must be safe to write already. False: the user closed the share sheet, nothing was saved. */
+export async function shareBytes(name: string, bytes: Uint8Array, type: string, deps: ShareDeps = realDeps()): Promise<boolean> {
   if (!deps.isNative()) {
     deps.download(new Blob([bytes as BlobPart], { type }), name);
-    return;
+    return true;
   }
 
   // files of the earlier share go now, not after this one: the receiving app may still read them
@@ -108,7 +108,9 @@ export async function shareBytes(name: string, bytes: Uint8Array, type: string, 
   });
   try {
     await deps.share.share({ files: [written.uri], dialogTitle: "Share" });
+    return true;
   } catch (e) {
     if (!isCancel(e)) throw e;
+    return false;
   }
 }

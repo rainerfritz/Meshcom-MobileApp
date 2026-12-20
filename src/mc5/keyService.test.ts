@@ -445,6 +445,51 @@ describe("sendOwn", () => {
     expect(stored(r.secret).revoke).toHaveLength(0);
   });
 
+  it("our key declared invalid by another device: no signature, no export, no way back by import; a new key works", async () => {
+    const r = await ready();
+    const pair = makeKeyPair();
+    await r.svc.importOwn(pair, 1_700_000_000, false, NODE);
+    const rx = (call: string, p = pair) => ({ op: "keyRx" as const, sender: call, body: buildKeyBody(p, call, 1_700_000_000, true) });
+    r.svc.onKey({ ...rx("DK5EN-7"), body: buildKeyBody(makeKeyPair(), "DK5EN-7", 1, true) });
+    r.svc.onKey({ ...rx("DK5EN-7"), sender: "DK5EN-8" }); // signed for another callsign
+    await flush();
+    expect(r.svc.view().own?.revoked).toBe(false);
+    r.svc.onKey(rx("DK5EN-7"));
+    await flush();
+    expect(r.svc.view().own?.revoked).toBe(true);
+    expect(r.svc.signPair()).toBeNull();
+    expect(await reason(r.svc.exportOwn())).toBe("revoked");
+    expect(await reason(r.svc.sendOwn())).toBe("revoked");
+    const p = r.svc.replaceOwn();
+    await pass(3);
+    await p;
+    expect(r.svc.signPair()).not.toBeNull();
+    expect(await reason(r.svc.importOwn(pair, 1_700_000_000, true))).toBe("revoked");
+  });
+
+  it("no own key yet: a key heard as invalid is not taken by import", async () => {
+    const r = await ready();
+    const pair = makeKeyPair();
+    r.svc.onKey({ op: "keyRx", sender: "DK5EN-7", body: buildKeyBody(pair, "DK5EN-7", 1_700_000_000, true) });
+    expect(await reason(r.svc.importOwn(pair, 1_700_000_000, false))).toBe("revoked");
+  });
+
+  it("the keys of the others could not be read at the start: read once more, the confirmation is back", async () => {
+    const keys = new Keys();
+    const pair = makeKeyPair();
+    keys.rows.push({ call: "DL1ABC", body: buildKeyBody(pair, "DL1ABC", 1_700_000_000), heardAt: T0, confirmed: true });
+    keys.failList = true;
+    const r = await ready({ keys });
+    for (let i = 0; i < 6; i += 1) r.svc.tick();
+    await flush();
+    expect(r.svc.view().known).toEqual([]);
+    keys.failList = false;
+    for (let i = 0; i < 6; i += 1) r.svc.tick();
+    await flush();
+    expect(r.svc.view().known.map((k) => k.confirmed)).toEqual([true]);
+    expect(keys.rows).toHaveLength(1);
+  });
+
   it("a link lost while the revocation is being noted as sent is not missed", async () => {
     const r = await ready();
     await r.svc.createOwn();

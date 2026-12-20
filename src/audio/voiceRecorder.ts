@@ -13,6 +13,7 @@ export type VoiceProblem =
   | 'silent'
   | 'too_short'
   | 'encode_failed'
+  | 'failed'
 
 export interface VoiceResult {
   data: Uint8Array
@@ -56,7 +57,7 @@ const PROBLEMS: Record<CaptureProblem, VoiceProblem> = {
   hidden: 'interrupted', // the page went away while the permission was open
   insecure: 'not_supported',
   unsupported: 'not_supported',
-  failed: 'not_supported',
+  failed: 'failed',
 }
 
 /** Whole frames within the node's limit, at most 60 s. */
@@ -147,7 +148,7 @@ export class VoiceRecorder {
     } catch (err) {
       if (gen !== this.generation) return
       this.unlisten()
-      this.fail(err instanceof CaptureError ? PROBLEMS[err.problem] : 'not_supported')
+      this.fail(err instanceof CaptureError ? PROBLEMS[err.problem] : 'failed')
     }
   }
 

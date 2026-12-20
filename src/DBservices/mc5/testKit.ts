@@ -43,6 +43,13 @@ export const blockOf = (o: Obj, i: number): Uint8Array => o.data.subarray(i * o.
 export const blocksOf = (o: Obj): number => Math.ceil(o.meta.size / o.meta.blockLength);
 
 /** open() and put() of every block (those in `only`, when given); returns the map of open(). */
+/** The offer and its first block: only now it counts for the limits. */
+export async function begin(db: Mc5Db, o: ReturnType<typeof obj>): Promise<Uint8Array | null> {
+  const map = await db.blocks.open(o.key, o.meta);
+  if (map !== null) await db.blocks.put(o.key, 0, blockOf(o, 0));
+  return map;
+}
+
 export async function feed(db: Mc5Db, o: Obj, only?: number[]): Promise<Uint8Array | null> {
   const map = await db.blocks.open(o.key, o.meta);
   if (map === null) return null;

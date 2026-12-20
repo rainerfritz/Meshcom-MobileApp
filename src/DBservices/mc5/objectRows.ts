@@ -51,6 +51,16 @@ export async function usedBytes(tx: Mc5Tx): Promise<number> {
   return (intOf(o[0]?.n) ?? 0) + (intOf(p[0]?.n) ?? 0);
 }
 
+const HAS_BLOCK = "EXISTS (SELECT 1 FROM part_blocks b WHERE b.sender = parts.sender AND b.xid = parts.xid AND b.digest = parts.digest)";
+const EMPTY_KEEP_MS = 30 * 60_000;
+
+/** Parts that never got a block: of `sender` only the newest `keep` stay, of everybody only those of the last half hour. */
+export async function dropEmptyParts(tx: Mc5Tx, sender: string, keep: number, now: number): Promise<void> {
+  await tx.run(`DELETE FROM parts WHERE touched <= ? AND NOT ${HAS_BLOCK}`, [now - EMPTY_KEEP_MS]);
+  await tx.run(`DELETE FROM parts WHERE sender = ? AND NOT ${HAS_BLOCK} AND rowid NOT IN `
+    + `(SELECT rowid FROM parts WHERE sender = ? AND NOT ${HAS_BLOCK} ORDER BY touched DESC, rowid DESC LIMIT ?)`, [sender, sender, keep]);
+}
+
 /**
  * open() of a new part: removes nothing, refuses only what cannot be made to fit later. Sent objects that still wait
  * never go, so the offer must fit next to them. All parts together may announce half of the total at most: that, the
@@ -60,7 +70,7 @@ export async function usedBytes(tx: Mc5Tx): Promise<number> {
 export async function mayOpen(tx: Mc5Tx, size: number, limits: Mc5Limits): Promise<boolean> {
   const w = await tx.query("SELECT COALESCE(SUM(size), 0) AS n FROM objects WHERE direction = 0 AND state = 'waiting'");
   if (size > limits.totalBytes - (intOf(w[0]?.n) ?? 0)) return false;
-  const p = await tx.query("SELECT COALESCE(SUM(size), 0) AS n FROM parts");
+  const p = await tx.query(`SELECT COALESCE(SUM(size), 0) AS n FROM parts WHERE ${HAS_BLOCK}`);
   return (intOf(p[0]?.n) ?? 0) + size <= Math.floor(limits.totalBytes / 2);
 }
 

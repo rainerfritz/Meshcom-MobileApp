@@ -17,7 +17,7 @@ import type { Mc5Core } from "./core";
 import { DAY_MS, intOf, strOf } from "./driver";
 import type { Mc5Driver, Mc5Tx } from "./driver";
 import {
-  blockTotal, expire, fullMap, keyOk, keyParams, makeRoom, MAP_BYTES, mayOpen, metaOk, removePart,
+  blockTotal, dropEmptyParts, expire, fullMap, keyOk, keyParams, makeRoom, MAP_BYTES, mayOpen, metaOk, removePart,
 } from "./objectRows";
 
 const hex = (b: Uint8Array): string => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
@@ -90,10 +90,8 @@ export class Mc5Blocks implements BlockStore {
       if (n >= lim.perSenderObjects || bytes + meta.size > lim.perSenderBytes) return false;
     }
     if (!(await mayOpen(tx, meta.size, lim))) return false;
-    if (seen.length === 0) {
-      await tx.run("INSERT INTO ledger (sender, xid, digest, size, at) VALUES (?, ?, ?, ?, ?)",
-        [...keyParams(key), meta.size, now]);
-    }
+    // an offer without a block costs a forger nothing: it counts for nobody, only the newest of a sender stay
+    await dropEmptyParts(tx, key.sender, lim.perSenderObjects - 1, now);
     return true;
   }
 
@@ -121,10 +119,14 @@ export class Mc5Blocks implements BlockStore {
       if (data.length !== Math.min(part.blockLength, part.size - index * part.blockLength)) {
         throw new Error("block has the wrong length");
       }
+      const now = this.core.now();
+      await tx.run("INSERT INTO ledger (sender, xid, digest, size, at) SELECT ?, ?, ?, ?, ? WHERE NOT EXISTS "
+        + "(SELECT 1 FROM ledger WHERE sender = ? AND xid = ? AND digest = ? AND size = ? AND at > ?)",
+        [...keyParams(key), part.size, now, ...keyParams(key), part.size, now - DAY_MS]); // the first block: now it counts
       await tx.run("INSERT OR REPLACE INTO part_blocks (sender, xid, digest, idx, data) VALUES (?, ?, ?, ?, ?)",
         [...keyParams(key), index, bytesToB64(data)]);
       await tx.run("UPDATE parts SET touched = ? WHERE sender = ? AND xid = ? AND digest = ?",
-        [this.core.now(), ...keyParams(key)]);
+        [now, ...keyParams(key)]);
     }));
   }
 

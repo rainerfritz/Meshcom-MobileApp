@@ -3,6 +3,7 @@ const KEY: Record<string, string> = {
   not_ready: "The keys are still loading. Try again in a moment.",
   no_store: "The safe place for the private key cannot be used at the moment.",
   no_key: "There is no key on this phone yet.",
+  not_connected: "The node is not connected.",
   not_available: "The node is not connected or does not listen for MeshCom 5 at the moment.",
   too_often: "The key was sent too recently. Try again later.",
   refused: "The node did not accept the key. Try again later.",

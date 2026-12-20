@@ -6,12 +6,13 @@ import { buildProofBody, maskId, messageHash, toHex } from "./proof";
 import type { ProofBook } from "./proofBook";
 import { Assembler, OwnTexts, ProofBatch } from "./proofTexts";
 import type { Row, Signed, WholeText } from "./proofTexts";
+import type { Piece } from "./splitRule";
 import type { Mc5Marks } from "../DBservices/mc5/marks";
+import { Reason } from "./types";
 import type { ErrorFrame, KeyPair, ProofItem, ProofMark, ProofRxFrame, RawText, TextEntry } from "./types";
 
 const REASON_TIMEOUT = 6;
 const REASON_BAD = 10;
-export const REASON_OTHER_NODE = 100; // not of the node: the app talks to another node now
 const SENDS_MAX = 3;
 const RETRY_MS = 10_000;
 const GIVE_UP_MS = 10 * 60_000;
@@ -20,11 +21,13 @@ const SENT_REFS_MAX = 64;
 const FAILED_MAX = 10;
 const FAILED_KEEP_MS = 30 * 60_000;
 const SHOWN_MAX = 500;
+const ROWS_MAX = 64; // of one message
 const FOLLOW_MS = 30 * 60_000;
 
 export interface ProofServiceDeps {
   book: ProofBook; marks: Pick<Mc5Marks, "upsert" | "recent">;
   pair(): KeyPair | null;
+  genuine?: (pieces: readonly Piece[]) => boolean; // tests only: other rule for the cuts of long texts
   node(): { call: string; canSign: boolean };
   send(frame: Uint8Array): boolean; // false: not queued
   ref(): number;
@@ -53,7 +56,7 @@ export class ProofService {
   private chain: Promise<void> = Promise.resolve();
 
   constructor(private readonly d: ProofServiceDeps) {
-    this.asm = new Assembler(d.steady);
+    this.asm = new Assembler(d.steady, d.genuine);
     this.own = new OwnTexts(d.steady);
     this.batch = new ProofBatch(d.steady);
   }
@@ -222,7 +225,7 @@ export class ProofService {
     const node = this.d.node();
     const pair = this.d.pair();
     if (pair === null || !node.canSign || node.call === "") return this.keep(job);
-    if (node.call.toUpperCase() !== job.call) return this.giveUp(job, REASON_OTHER_NODE);
+    if (node.call.toUpperCase() !== job.call) return this.giveUp(job, Reason.otherNode);
     let frame: Uint8Array;
     const ref = this.d.ref();
     try {
@@ -305,9 +308,15 @@ export class ProofService {
     const key = shownKey(whole.call, id, hash);
     let s = this.shown.get(key);
     if (s === undefined) {
-      s = { call: whole.call, id, hash, rows: whole.rows, received: this.d.steady(), at: this.d.now(), told: new Map() };
+      s = { call: whole.call, id, hash, rows: whole.rows.slice(), received: this.d.steady(), at: this.d.now(), told: new Map() };
       this.shown.set(key, s);
       while (this.shown.size > SHOWN_MAX) this.shown.delete(this.shown.keys().next().value as string);
+    }
+    // the same words in another cut: these rows show the signed text too
+    const more = whole.rows.filter((r) => !(s as Shown).rows.some((x) => x.msgId === r.msgId && x.hashHex === r.hashHex));
+    if (more.length > 0 && s.rows.length + more.length <= ROWS_MAX) {
+      s.rows.push(...more);
+      s.told.clear();
     }
     this.work(s);
   }

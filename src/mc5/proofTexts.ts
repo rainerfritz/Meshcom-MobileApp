@@ -4,6 +4,8 @@
 import { messageHash, toHex } from "./proof";
 import { parseText } from "./rawText";
 import { rowHash } from "./rowHash";
+import { isNodeCut } from "./splitRule";
+import type { Piece } from "./splitRule";
 import type { Priority, ProofItem, RawText } from "./types";
 
 export const WINDOW_MS = 30 * 60_000;
@@ -30,14 +32,14 @@ const VARIANTS_MAX = 4;
 const TRIES_MAX = 64; // texts one new part can make
 const WHOLE_MAX = 2000;
 
-interface Part { id: number; priority: Priority; text: string; row: Row }
+interface Part { msgId: number; priority: Priority; text: string; row: Row }
 interface Group { since: number; parts: Map<number, Part[]> } // at most VARIANTS_MAX texts per part, see add()
 
 const mod = (a: number, n: number): number => ((a % n) + n) % n;
 
 function join(call: string, dest: string, parts: Part[]): WholeText {
   const first = parts[0] as Part;
-  return { call, dest, msgId: first.id, priority: first.priority, text: parts.map((x) => x.text).join(""), parts: parts.length, rows: parts.map((x) => x.row) };
+  return { call, dest, msgId: first.msgId, priority: first.priority, text: parts.map((x) => x.text).join(""), parts: parts.length, rows: parts.map((x) => x.row) };
 }
 
 /**
@@ -50,7 +52,8 @@ export class Assembler {
   private readonly groups = new Map<string, Group>(); // insertion order = age
   private readonly whole = new Map<string, { at: number; dest: string; parts: Part[] }>(); // sender and message hash -> text
 
-  constructor(private readonly steady: () => number) {}
+  /** `genuine`: could one node have cut a text into these parts? */
+  constructor(private readonly steady: () => number, private readonly genuine: (p: readonly Piece[]) => boolean = isNodeCut) {}
 
   private expire(): number {
     const now = this.steady();
@@ -77,8 +80,8 @@ export class Assembler {
       while (this.groups.size > MAX_GROUPS) this.groups.delete(this.groups.keys().next().value as string);
     }
     const have = group.parts.get(p.part) ?? [];
-    if (have.some((x) => x.row.hashHex === row.hashHex)) return [];
-    const mine: Part = { id: raw.msgId, priority: p.priority, text: p.text, row };
+    if (have.some((x) => x.row.hashHex === row.hashHex && x.msgId >>> 12 === raw.msgId >>> 12)) return [];
+    const mine: Part = { msgId: raw.msgId, priority: p.priority, text: p.text, row };
     group.parts.set(p.part, have.length === 0 ? [mine] : [have[0] as Part, ...have.slice(1).slice(2 - VARIANTS_MAX), mine]);
     if (group.parts.size < p.total) return [];
     this.index(call, raw.dest, group, p.part, p.total, mine);
@@ -89,6 +92,7 @@ export class Assembler {
         const c = group.parts.get(k) as Part[];
         all.push(k === p.part ? mine : c[newest ? c.length - 1 : 0] as Part);
       }
+      if (!this.genuine(all)) continue;
       const w = join(call, raw.dest, all);
       if (!out.some((o) => o.text === w.text && o.priority === w.priority && o.msgId === w.msgId)) out.push(w);
     }
@@ -113,8 +117,10 @@ export class Assembler {
     const at: number[] = new Array<number>(total).fill(0); // which text of each part, counted up like a number
     for (let tries = 0; tries < TRIES_MAX; tries++) {
       const parts = at.map((v, k) => of(k + 1)[v] as Part);
-      const w = join(call, dest, parts);
-      this.whole.set(`${call}\u0000${toHex(messageHash(call, w.msgId, w.priority, dest, w.text))}`, { at: this.steady(), dest, parts });
+      if (this.genuine(parts)) {
+        const w = join(call, dest, parts);
+        this.whole.set(`${call}\u0000${toHex(messageHash(call, w.msgId, w.priority, dest, w.text))}`, { at: this.steady(), dest, parts });
+      }
       let k = 0;
       while (k < total && (at[k] as number) + 1 >= of(k + 1).length) at[k++] = 0;
       if (k === total) break;

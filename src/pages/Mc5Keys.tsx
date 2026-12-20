@@ -36,7 +36,7 @@ const Mc5Keys: React.FC = () => {
         const own = await keys().exportOwn();
         try {
           const text = await writeKeyFile(own, password);
-          await shareBytes(keyFileName(own.call), new TextEncoder().encode(text), 'application/json');
+          return await shareBytes(keyFileName(own.call), new TextEncoder().encode(text), 'application/json');
         } finally { own.pair.seed.fill(0); }
       },
       importKey: async (text, password, replace) => {

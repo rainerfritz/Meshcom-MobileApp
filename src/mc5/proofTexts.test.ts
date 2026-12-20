@@ -9,17 +9,18 @@ const clock = (): { t: number; f: () => number } => {
   const c = { t: 1000, f: () => c.t };
   return c;
 };
+const anyCut = (): boolean => true; // short parts; the cuts themselves: splitRule.test.ts
 const part = (k: number, n: number, s: string): string => `(${k}/${n}) ${s}`;
 
 describe("Assembler", () => {
   it("a whole text passes at once, marker and {123 taken off", () => {
-    const w = new Assembler(clock().f).add(raw(5, "[EMCOM] Hello {123"))[0];
+    const w = new Assembler(clock().f, anyCut).add(raw(5, "[EMCOM] Hello {123"))[0];
     expect(w).toMatchObject({ call: "DL1ABC-1", dest: "*", msgId: 5, priority: 1, text: "Hello ", parts: 1 });
     expect(w?.rows).toEqual([{ msgId: 5, hashHex: rowHash("*", "[EMCOM] Hello {123"), at: null }]);
   });
 
   it("parts in any order are joined without anything in between; id of part 1, priority of its marker", () => {
-    const a = new Assembler(clock().f);
+    const a = new Assembler(clock().f, anyCut);
     expect(a.add(raw(102, part(3, 3, "c")))).toEqual([]);
     expect(a.add(raw(100, "[EMCOM!] " + part(1, 3, "a ")))).toEqual([]);
     const w = a.add(raw(101, part(2, 3, " b ")))[0];
@@ -29,20 +30,20 @@ describe("Assembler", () => {
   });
 
   it("a text can start at 999 and go on at 0", () => {
-    const a = new Assembler(clock().f);
+    const a = new Assembler(clock().f, anyCut);
     expect(a.add(raw(0, part(2, 2, "y")))).toEqual([]);
     expect(a.add(raw(999, part(1, 2, "x")))[0]?.text).toBe("xy");
   });
 
   it("a retry copy with bits 10 and 11 changed is the same part", () => {
-    const a = new Assembler(clock().f);
+    const a = new Assembler(clock().f, anyCut);
     expect(a.add(raw(7, part(1, 2, "a")))).toEqual([]);
     expect(a.add(raw(7 | 0x400, part(1, 2, "a")))).toEqual([]);
     expect(a.add(raw(8 | 0x800, part(2, 2, "b")))[0]?.text).toBe("ab");
   });
 
   it("other sender, destination or total do not mix", () => {
-    const a = new Assembler(clock().f);
+    const a = new Assembler(clock().f, anyCut);
     a.add(raw(7, part(1, 2, "a")));
     expect(a.add(raw(8, part(2, 2, "b"), "DL1ABC-2"))).toEqual([]);
     expect(a.add(raw(8, part(2, 2, "b"), "DL1ABC-1", "20"))).toEqual([]);
@@ -51,7 +52,7 @@ describe("Assembler", () => {
   });
 
   it("a forged part before or after the genuine one does not use up the text", () => {
-    const a = new Assembler(clock().f);
+    const a = new Assembler(clock().f, anyCut);
     a.add(raw(7, part(1, 2, "a")));
     expect(a.add(raw(8, part(2, 2, "junk"))).map((w) => w.text)).toEqual(["ajunk"]);
     expect(a.add(raw(8, part(2, 2, "b"))).map((w) => w.text)).toEqual(["ab"]);
@@ -60,7 +61,7 @@ describe("Assembler", () => {
   });
 
   it("a flood of forged parts and lookups costs little and stays bounded", () => {
-    const a = new Assembler(clock().f);
+    const a = new Assembler(clock().f, anyCut);
     const start = Date.now();
     for (let g = 0; g < 100; g++) for (let v = 0; v < 4; v++) for (let k = 1; k <= 4; k++) a.add(raw(k - 1, part(k, 4, `v${v}`), "X1", `D${g}`));
     const built = Date.now() - start;
@@ -72,7 +73,7 @@ describe("Assembler", () => {
 
   it("at most 200 groups and 30 minutes", () => {
     const c = clock();
-    const a = new Assembler(c.f);
+    const a = new Assembler(c.f, anyCut);
     for (let i = 0; i < MAX_GROUPS + 5; i++) a.add(raw(1, part(1, 2, "a"), `S${i}`));
     expect(a.add(raw(2, part(2, 2, "b"), "S0"))).toEqual([]); // group 0 is gone
     expect(a.add(raw(2, part(2, 2, "b"), "S50"))[0]?.text).toBe("ab");

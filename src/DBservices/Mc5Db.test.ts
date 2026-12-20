@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { Kind } from "../mc5/types";
 import { DAY_MS } from "./mc5/driver";
-import { bit, blockOf, blocksOf, bytes, clock, feed, obj, rig, T0 } from "./mc5/testKit";
+import { bit, blockOf, blocksOf, bytes, clock, begin, feed, obj, rig, T0 } from "./mc5/testKit";
 import { sqliteTestDriver } from "./mc5/sqliteTestDriver";
 import { Mc5Db } from "./Mc5Db";
 
@@ -199,7 +199,7 @@ describe("limits", () => {
   it("per sender: 10 objects in 24 hours, the 11th is refused; a resume does not count twice; other senders are free", async () => {
     const { db, clk } = rig();
     const list = Array.from({ length: 11 }, (_, i) => obj(100, { xid: i + 1, seed: i + 100 }));
-    for (let i = 0; i < 10; i += 1) expect(await db.blocks.open(list[i].key, list[i].meta)).not.toBeNull();
+    for (let i = 0; i < 10; i += 1) expect(await begin(db, list[i])).not.toBeNull();
     expect(await db.blocks.open(list[10].key, list[10].meta)).toBeNull();
     expect(await db.blocks.open(list[0].key, list[0].meta)).not.toBeNull(); // resume
     expect(await db.blocks.open(list[10].key, list[10].meta)).toBeNull();
@@ -214,15 +214,32 @@ describe("limits", () => {
     const sizes = [25_000, 25_000, 25_000, 25_000, 25_000, 25_000, 25_000, 25_000, 25_000, 24_999];
     for (const [i, s] of sizes.entries()) {
       const o = obj(s, { xid: i + 1, bl: 180, seed: i + 300 });
-      expect(await db.blocks.open(o.key, o.meta)).not.toBeNull();
+      expect(await begin(db, o)).not.toBeNull();
     }
     const extra = obj(2, { xid: 77, seed: 4 }); // 249,999 + 2 > 250,000
     expect(await db.blocks.open(extra.key, extra.meta)).toBeNull();
-    expect(await db.blocks.open(obj(1, { xid: 78, seed: 4 }).key, obj(1).meta)).not.toBeNull(); // exactly 250,000
+    expect(await begin(db, obj(1, { xid: 78, seed: 4 }))).not.toBeNull(); // exactly 250,000
     const first = obj(25_000, { xid: 1, bl: 180, seed: 300 });
     await db.blocks.drop(first.key); // the part is gone but the day still counts
     expect(await db.blocks.open(extra.key, extra.meta)).toBeNull();
     expect(await db.blocks.open(first.key, first.meta)).not.toBeNull(); // same key and size: a resume of that admission
+  });
+
+  it("offers without a block, in the name of a station, do not use up its day; only the newest few are kept", async () => {
+    const { db, drv, clk } = rig();
+    const parts = (): number => (drv.raw.prepare("SELECT COUNT(*) AS n FROM parts").get() as { n: number }).n;
+    for (let i = 0; i < 40; i += 1) {
+      clk.t += 10;
+      const o = obj(25_000, { xid: i + 1, seed: i + 100, bl: 180 });
+      expect(await db.blocks.open(o.key, o.meta)).not.toBeNull();
+    }
+    expect(parts()).toBe(10);
+    const real = obj(100, { xid: 77, seed: 5 });
+    expect(await begin(db, real)).not.toBeNull();
+    clk.t += 31 * 60_000;
+    const other = obj(100, { sender: "DL1ABC", xid: 50, seed: 3 });
+    await db.blocks.open(other.key, other.meta);
+    expect(parts()).toBe(2); // the one with a block and the new one
   });
 
   it("finished objects count for the day as well", async () => {

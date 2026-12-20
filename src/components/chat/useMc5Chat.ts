@@ -119,7 +119,7 @@ export function useMc5Chat({ msgArr, activeChatFilter, groups, isSeen, notify, o
 
   // "not signed" is worth a word only for a received EMCOM message, while the node can hear signatures
   const hears = canUse(status, Feature.proof);
-  const hasKey = keys.own !== null;
+  const hasKey = keys.own !== null && !keys.own.revoked;
 
   return {
     actions,

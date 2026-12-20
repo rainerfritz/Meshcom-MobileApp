@@ -12,6 +12,7 @@ export type XferState = (typeof XferState)[keyof typeof XferState];
 export const Reason = {
   none: 0, noApp: 1, busy: 2, tooBig: 3, blocked: 4, digestWrong: 5, timeout: 6, stoppedByUser: 7, noWay: 8,
   notMc5: 9, badFrame: 10, unknownTransfer: 11, tooOften: 12,
+  otherNode: 100, // not of the node: the app talks to another node now
 } as const;
 
 export const Feature = { prio: 1, proof: 2, image: 4, voice: 8, file: 16 } as const;

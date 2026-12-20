@@ -11,6 +11,7 @@ import "./TransferRow.css";
 const REASON_OUT: Record<number, string> = {
   [Reason.noApp]: "The other station has no MeshCom 5 app connected",
   [Reason.noWay]: "No way to the station found",
+  [Reason.otherNode]: "The app was connected to another node",
   [Reason.timeout]: "Timeout",
   [Reason.stoppedByUser]: "Stopped",
   [Reason.notMc5]: "The node does not listen for MeshCom 5",

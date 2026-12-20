@@ -1,5 +1,6 @@
 // Words for everything the MeshCom 5 session refuses: Mc5Error, TransferError and TextError carry a `reason`.
 const TEXTS: Record<string, string> = {
+  not_connected: "There is no connection to the node. Connect it and try again.",
   not_available: "The node does not listen for MeshCom 5 at the moment.",
   feature_missing: "The node does not support this function.",
   too_big: "This is too big for the node.",

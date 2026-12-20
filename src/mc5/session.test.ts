@@ -103,7 +103,7 @@ describe("mode 4 and errors", () => {
   it("not_available, feature_missing, too_big and the reasons of TextError and TransferError", async () => {
     const k = kit();
     await k.s.start();
-    await expect(k.s.sendText({ text: "x", dst: "DL1ABC", priority: 0, sign: false })).rejects.toMatchObject({ reason: "not_available" });
+    await expect(k.s.sendText({ text: "x", dst: "DL1ABC", priority: 0, sign: false })).rejects.toMatchObject({ reason: "not_connected" });
     k.s.connected(true);
     k.s.onFrame(stateBytes({ features: 4, textMax: 20, imageLimit: 100 }));
     await expect(k.s.sendText({ text: "x", dst: "DL1ABC", priority: 1, sign: false })).rejects.toMatchObject({ reason: "feature_missing" });

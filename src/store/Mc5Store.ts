@@ -187,7 +187,8 @@ const REASONS: Record<number, string> = {
     [Reason.tooBig]: "too big", [Reason.blocked]: "blocked", [Reason.digestWrong]: "checksum wrong",
     [Reason.timeout]: "timeout", [Reason.stoppedByUser]: "stopped by user", [Reason.noWay]: "no route",
     [Reason.notMc5]: "the node does not listen for MeshCom 5", [Reason.badFrame]: "bad frame",
-    [Reason.unknownTransfer]: "transfer not known", [Reason.tooOften]: "too often"
+    [Reason.unknownTransfer]: "transfer not known", [Reason.tooOften]: "too often",
+    [Reason.otherNode]: "another node is connected"
 };
 export const reasonText = (reason: number): string => REASONS[reason] ?? `unknown (${reason})`;
 

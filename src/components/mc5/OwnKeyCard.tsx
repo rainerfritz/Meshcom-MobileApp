@@ -24,7 +24,7 @@ export const OwnKeyCard: React.FC<Props> = ({ view, canSign, now, actions, onExp
   const { own } = view;
   const waiting = view.nextSendAt !== null && view.nextSendAt > now;
   const elsewhere = own === null ? [] : view.oldValidAt.filter(c => c !== own.call);
-  const sendOff = !canSign || waiting;
+  const sendOff = !canSign || waiting || own?.revoked === true;
 
   if (!view.ready) return <section className="kc-section" aria-label="My key"><h2>My key</h2><p>Loading keys...</p></section>;
   if (!view.storeOk) {
@@ -53,8 +53,9 @@ export const OwnKeyCard: React.FC<Props> = ({ view, canSign, now, actions, onExp
         <>
           <Fingerprint value={own.fingerprint} large />
           <p className="kc-small">Created {dateText(own.created)}</p>
+          {own.revoked && <p className="kc-error">This key was declared invalid by radio, from another device with the same key. Make a new key.</p>}
           {view.oldValidAt.includes(own.call) && <p className="kc-error">Your old key is not declared invalid yet. Send by radio once more.</p>}
-          {view.unsent && !view.oldValidAt.includes(own.call) && <p className="kc-note">The stations around you do not know this key yet. Send it by radio.</p>}
+          {view.unsent && !own.revoked && !view.oldValidAt.includes(own.call) && <p className="kc-note">The stations around you do not know this key yet. Send it by radio.</p>}
           {elsewhere.length > 0 && <p className="kc-note">Your old key is not declared invalid yet for {elsewhere.map(shownName).join(", ")}. Connect to the node with this callsign and send by radio there.</p>}
           <div className="kc-buttons">
             <button type="button" className="kc-button kc-primary" disabled={area.busy || sendOff} onClick={() => { void area.run(async () => { await actions.sendOwn(); return "Key sent by radio."; }); }}>Send my key by radio</button>
@@ -62,7 +63,7 @@ export const OwnKeyCard: React.FC<Props> = ({ view, canSign, now, actions, onExp
           {!canSign && <p className="kc-small">The node is not ready for MeshCom 5 signatures.</p>}
           {canSign && waiting && view.nextSendAt !== null && <p className="kc-small">You can send it {againText(view.nextSendAt, now)}.</p>}
           <div className="kc-buttons">
-            <button type="button" className="kc-button" disabled={area.busy} onClick={onExport}>Export key file</button>
+            <button type="button" className="kc-button" disabled={area.busy || own.revoked} onClick={onExport}>Export key file</button>
             {importBtn}
             <button type="button" className="kc-button" disabled={area.busy} onClick={() => setAsking(true)}>New key</button>
           </div>

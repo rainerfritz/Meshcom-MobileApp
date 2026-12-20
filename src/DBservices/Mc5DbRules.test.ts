@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Kind } from "../mc5/types";
 import { DAY_MS } from "./mc5/driver";
 import { usedBytes } from "./mc5/objectRows";
-import { bit, blockOf, blocksOf, bytes, feed, obj, rig } from "./mc5/testKit";
+import { begin, bit, blockOf, blocksOf, bytes, feed, obj, rig } from "./mc5/testKit";
 import type { Rig } from "./mc5/testKit";
 
 type Obj = ReturnType<typeof obj>;
@@ -22,13 +22,13 @@ async function own(r: Rig, n: number, size: number): Promise<number[]> {
 }
 
 describe("an offer alone removes nothing", () => {
-  it("40 offers from 4 callsigns without one block leave the 10 own objects; the parts are bounded by half the total", async () => {
+  it("40 offers from 4 callsigns with one block each leave the 10 own objects; the parts are bounded by half the total", async () => {
     const r = rig({ limits: { totalBytes: 100_000 } });
     const ids = await own(r, 10, 7000);
     const offers: Obj[] = [];
     for (let i = 0; i < 40; i += 1) offers.push(obj(3000, { sender: `DL${i % 4}ABC`, xid: i + 1, seed: i + 50 }));
     const admitted: Obj[] = [];
-    for (const o of offers) if ((await r.db.blocks.open(o.key, o.meta)) !== null) admitted.push(o);
+    for (const o of offers) if ((await begin(r.db, o)) !== null) admitted.push(o);
     expect((await r.db.objects.list()).map((x) => x.id).sort()).toEqual(ids.sort());
     expect(count(r, "tombstones")).toBe(0);
     expect(admitted).toHaveLength(16); // 16 x 3000 <= 50,000 = half of the total; the 17th is refused, not paid for with objects
@@ -121,7 +121,7 @@ describe("an offer alone removes nothing", () => {
   it("parts of a stopped transfer go after 24 hours and free the share", async () => {
     const r = rig({ limits: { totalBytes: 10_000 } });
     const list = Array.from({ length: 6 }, (_, i) => obj(1000, { sender: `S${i}`, xid: i + 1, seed: i + 1 }));
-    for (const o of list.slice(0, 5)) expect(await r.db.blocks.open(o.key, o.meta)).not.toBeNull();
+    for (const o of list.slice(0, 5)) expect(await begin(r.db, o)).not.toBeNull();
     expect(await r.db.blocks.open(list[5].key, list[5].meta)).toBeNull(); // 5 x 1000 = half of the total
     await r.db.blocks.drop(list[0].key);
     expect(await r.db.blocks.open(list[5].key, list[5].meta)).not.toBeNull();

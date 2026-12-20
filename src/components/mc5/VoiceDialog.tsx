@@ -25,6 +25,7 @@ const PROBLEM_TEXT: Record<VoiceProblem, string> = {
   interrupted: "The recording was cut short.",
   silent: "Nothing was heard. Check that the microphone is not covered and speak closer to it.",
   too_short: "The recording is too short. Record a little longer.",
+  failed: "The recording could not be started. Try again.",
   encode_failed: "The recording could not be converted. Try again.",
 };
 

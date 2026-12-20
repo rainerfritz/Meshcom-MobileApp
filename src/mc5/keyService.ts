@@ -3,7 +3,7 @@
 import { b64ToBytes, bytesToB64 } from "../DBservices/mc5/b64";
 import type { Mc5Keys } from "../DBservices/mc5/keys";
 import { Op, buildKeyTx } from "./link";
-import { FLAG_REVOKED, KEY_BODY_BYTES, buildKeyBody, fingerprint, fromHex, keyPairFromSeed, makeKeyPair, parseKeyBody, toHex } from "./proof";
+import { FLAG_REVOKED, KEY_BODY_BYTES, buildKeyBody, fingerprint, fromHex, keyPairFromSeed, makeKeyPair, parseKeyBody, toHex, verifyKeyBody } from "./proof";
 import type { ProofBook } from "./proofBook";
 import { reasonOf, safe } from "./sessionGuard";
 import { Reason } from "./types";
@@ -16,6 +16,7 @@ const MAX_EARLY = 50;
 const MAX_RECENT = 16;
 const MAX_RETIRED = 64;
 const LOAD_CHUNK = 25;
+const KNOWN_AGAIN_TICKS = 5;
 const REVOKE_DONE_TICKS = 330; // seconds with the link up
 
 export interface SecretBackend { read(): Promise<string | null>; write(value: string): Promise<boolean> }
@@ -109,6 +110,7 @@ export class KeyService {
   private readonly hidden = new Set<string>(); // removed by the user, not shown any more
   private readonly lastPut = new Map<string, number>();
   private recent: Recent[] = [];
+  private knownAgain = 0; // seconds until the keys of the others are read once more; 0: not needed
   private quiet = 0; // seconds since the last revocation was handed over or the link was lost
   private wait: { ref: number; fail(e: KeyError): void } | null = null;
 
@@ -146,13 +148,16 @@ export class KeyService {
     known.sort((a, b) => (a.call < b.call ? -1 : a.call > b.call ? 1 : a.created - b.created));
     return {
       ready: this.ready, storeOk: this.storeOk,
-      own: o === null ? null : { call: node.call, fingerprint: fingerprint(o.pair.publicKey), keyHex: toHex(o.pair.publicKey), created: o.created, confirmed: false, revoked: false },
+      own: o === null ? null : { call: node.call, fingerprint: fingerprint(o.pair.publicKey), keyHex: toHex(o.pair.publicKey), created: o.created, confirmed: false, revoked: this.ownRevoked() },
       unsent: o !== null && node.call !== "" && (waiting || !o.sent.some((s) => s.call === node.call && s.at > 0)),
       oldValidAt: o === null ? [] : Array.from(new Set(o.revoke.filter((r) => r.at === 0).map((r) => r.call))),
       nextSendAt: o === null || waiting || end === null || end <= this.d.now() ? null : end,
       known,
     };
   }
+
+  /** For signing; null also when the key was declared invalid. */
+  signPair(): KeyPair | null { return this.ownRevoked() ? null : this.pair(); }
 
   pair(): KeyPair | null { return this.own === null ? null : { seed: this.own.pair.seed.slice(), publicKey: this.own.pair.publicKey.slice() }; }
 
@@ -183,22 +188,10 @@ export class KeyService {
     try {
       await this.readOwn();
       try {
-        let n = 0;
-        for (const r of await this.d.keys.list()) {
-          n += 1;
-          if (n % LOAD_CHUNK === 0) await new Promise<void>((go) => { setTimeout(go, 0); }); // each key is verified: the screen must not freeze
-          const slotKey = slot(r.call, toHex(r.body.subarray(5, 37)));
-          let ok = false;
-          try {
-            ok = this.d.book.addKey(r.call, r.body);
-            if (ok && r.confirmed) this.d.book.confirmKey(r.call, parseKeyBody(r.body));
-          } catch { ok = false; }
-          if (ok) { this.calls.add(r.call); this.lastPut.set(slotKey, r.heardAt); }
-          else await this.d.keys.remove(r.call, r.body);
-        }
-        for (const k of this.d.book.takeDroppedKeys()) await this.dropPub(k.call, k.publicKey);
+        await this.loadKnown(true);
       } catch (e) {
         this.d.log(3, `load keys failed: ${reasonOf(e)}`);
+        this.knownAgain = KNOWN_AGAIN_TICKS;
       }
     } catch (e) {
       this.d.log(3, `load failed: ${reasonOf(e)}`);
@@ -208,6 +201,34 @@ export class KeyService {
     const early = this.early;
     this.early = [];
     for (const f of early) this.onKey(f);
+  }
+
+  /** `clean`: what the book does not take leaves the database (not in a later try: the book may be full of keys heard since). */
+  private async loadKnown(clean: boolean): Promise<void> {
+    let n = 0;
+    for (const r of await this.d.keys.list()) {
+      n += 1;
+      if (n % LOAD_CHUNK === 0) await new Promise<void>((go) => { setTimeout(go, 0); }); // each key is verified: the screen must not freeze
+      const slotKey = slot(r.call, toHex(r.body.subarray(5, 37)));
+      let ok = false;
+      try {
+        ok = this.d.book.addKey(r.call, r.body);
+        if (ok && r.confirmed) this.d.book.confirmKey(r.call, parseKeyBody(r.body));
+      } catch { ok = false; }
+      if (ok) { this.calls.add(r.call); this.lastPut.set(slotKey, r.heardAt); }
+      else if (clean) await this.d.keys.remove(r.call, r.body);
+    }
+    for (const k of this.d.book.takeDroppedKeys()) await this.dropPub(k.call, k.publicKey);
+  }
+
+  /** The database did not answer at the start: without the confirmed keys a foreign signature would look harmless. */
+  private knownOnceMore(): void {
+    if (this.knownAgain === 0) return;
+    this.knownAgain -= 1;
+    if (this.knownAgain > 0) return;
+    this.dbTask(() => this.loadKnown(false)).then(
+      () => { this.emit(); this.hook("learned", () => this.d.learned()); },
+      (e: unknown) => { this.knownAgain = KNOWN_AGAIN_TICKS; this.d.log(3, `load keys failed: ${reasonOf(e)}`); });
   }
 
   onKey(f: KeyRxFrame): void {
@@ -222,10 +243,23 @@ export class KeyService {
     }
   }
 
+  /** Another device with the same key (McApp) has declared it invalid: nothing is signed with it any more. */
+  private ownDeclaredInvalid(call: string, key: KeyBody, hex: string): void {
+    if (this.own === null || toHex(this.own.pair.publicKey) !== hex || !isRevoked(key) || this.ownRevoked() || !verifyKeyBody(call, key)) return;
+    this.serial(async () => {
+      const o = this.own;
+      if (o !== null && toHex(o.pair.publicKey) === hex) await this.commit({ ...o, retired: [...o.retired, hex].slice(-MAX_RETIRED) });
+    }).catch((x: unknown) => this.d.log(4, `revocation of the own key not kept: ${reasonOf(x)}`));
+  }
+
+  private ownRevoked(): boolean { return this.own !== null && this.own.retired.includes(toHex(this.own.pair.publicKey)); }
+
   private handle(f: KeyRxFrame): void {
     const call = f.sender;
+    const parsed = parseKeyBody(f.body);
+    this.ownDeclaredInvalid(call, parsed, toHex(parsed.publicKey));
     if (call.toUpperCase() === this.d.node().call.toUpperCase()) return;
-    const hex = toHex(parseKeyBody(f.body).publicKey);
+    const hex = toHex(parsed.publicKey);
     const key = slot(call, hex);
     const book = this.d.book;
     const before = this.visible(call).find((k) => toHex(k.publicKey) === hex);
@@ -368,9 +402,12 @@ export class KeyService {
       this.check();
       const p = keyPairFromSeed(pair.seed);
       if (!intOk(created) || created > 0xffffffff) throw new KeyError("no_key");
+      const hex = toHex(p.publicKey);
+      // declared invalid, by us or by the other device with this key: every receiver would show "wrong key"
+      const heard = Array.from(this.calls).some((c) => this.d.book.knownKeys(c).some((k) => isRevoked(k) && toHex(k.publicKey) === hex));
+      if (heard || (this.own !== null && this.own.retired.includes(hex))) throw new KeyError("revoked");
       if (this.own !== null) {
         if (sameBytes(this.own.pair.publicKey, p.publicKey)) return "same";
-        if (this.own.retired.includes(toHex(p.publicKey))) throw new KeyError("revoked"); // every receiver would show "wrong key"
         if (!replace) throw new KeyError("exists");
       }
       await this.commit(this.swapped(p, created, call === "" ? [] : [{ call, at: 0 }]));
@@ -391,6 +428,7 @@ export class KeyService {
   private exported(): { pair: KeyPair; created: number; call: string } {
     if (!this.storeOk) throw new KeyError("no_store");
     if (this.own === null) throw new KeyError("no_key");
+    if (this.ownRevoked()) throw new KeyError("revoked");
     const call = this.d.node().call || (this.own.sent[this.own.sent.length - 1]?.call ?? ""); // also without a node
     if (call === "") throw new KeyError("not_available");
     return { pair: this.pair() as KeyPair, created: this.own.created, call };
@@ -413,6 +451,7 @@ export class KeyService {
     const node = this.d.node();
     if (!node.canSign) throw new KeyError("not_available");
     if (this.own === null) throw new KeyError("no_key");
+    if (this.ownRevoked()) throw new KeyError("revoked");
     const call = node.call;
     const hasRevoke = this.own.revoke.some((r) => r.call === call && r.at === 0);
     const end = this.lockEnd(call);
@@ -448,6 +487,7 @@ export class KeyService {
   /** Every second. The node waits up to 5 minutes for a gap on the channel and says when it drops a frame, but only while the
    *  link is up: after that time a revocation without a complaint is done. */
   tick(): void {
+    this.knownOnceMore();
     if (this.own === null || !this.own.revoke.some((r) => r.at > 0)) return;
     this.quiet += 1; // counted, not read from a clock: an app that slept heard no complaint
     if (this.quiet <= REVOKE_DONE_TICKS) return;

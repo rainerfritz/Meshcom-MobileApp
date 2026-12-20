@@ -199,8 +199,8 @@ export class Mc5Session {
     this.epoch += 1; // effects of the old node that are still on their way are void
     this.queue.clear();
     this.pipe.nodeChanged();
-    for (const p of this.transfers.active()) if (p.direction === 0) void this.endOld(this.transfers.abortOut(p.xid, Reason.noWay));
-    void this.endOld(this.transfers.abortIn(Reason.noWay));
+    for (const p of this.transfers.active()) if (p.direction === 0) void this.endOld(this.transfers.abortOut(p.xid, Reason.otherNode));
+    void this.endOld(this.transfers.abortIn(Reason.otherNode));
   }
 
   private endOld(ended: Promise<TransferEffect[]>): Promise<void> {
@@ -292,7 +292,7 @@ export class Mc5Session {
         meta: { kind: p.kind, format: p.format, size: p.data.length, blockLength: st.blockLength, name: p.name }, data: p.data,
       });
       if (!(await this.stillRunning(xid, node))) { // ended while addSent() ran (cancel, mode change, another node)
-        this.objects.end(xid, "failed", Reason.noWay);
+        this.objects.end(xid, "failed", Reason.otherNode);
         throw new Mc5Error("ended");
       }
       this.fx.apply(effects, epoch, true); // TX_START only now
@@ -304,7 +304,7 @@ export class Mc5Session {
 
   private async stillRunning(xid: number, node: number): Promise<boolean> {
     if (node !== this.nodeGen) {
-      await this.endOld(this.transfers.abortOut(xid, Reason.noWay)); // begun on the old node, after the change was seen
+      await this.endOld(this.transfers.abortOut(xid, Reason.otherNode)); // begun on the old node, after the change was seen
       return false;
     }
     return this.transfers.active().some((a) => a.direction === 0 && a.xid === xid);
@@ -333,7 +333,8 @@ export class Mc5Session {
   }
 
   private require(feature: number): Mc5Status {
-    if (!this.running || !this.up || !this.st.available) throw new Mc5Error("not_available");
+    if (!this.running || !this.up) throw new Mc5Error("not_connected");
+    if (!this.st.available) throw new Mc5Error("not_available");
     if (feature !== 0 && (this.st.features & feature) !== feature) throw new Mc5Error("feature_missing");
     return this.st;
   }

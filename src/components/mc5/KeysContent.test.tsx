@@ -15,7 +15,7 @@ const view = (over: Partial<KeysView> = {}): KeysView => ({ ready: true, storeOk
 
 const mkActions = (): { [K in keyof KeyActions]: ReturnType<typeof vi.fn> } => ({
   retryStore: vi.fn().mockResolvedValue(undefined), createOwn: vi.fn().mockResolvedValue(undefined), replaceOwn: vi.fn().mockResolvedValue(true), sendOwn: vi.fn().mockResolvedValue(undefined),
-  exportKey: vi.fn().mockResolvedValue(undefined), importKey: vi.fn().mockResolvedValue("stored"),
+  exportKey: vi.fn().mockResolvedValue(true), importKey: vi.fn().mockResolvedValue("stored"),
   confirm: vi.fn().mockResolvedValue(undefined), unconfirm: vi.fn().mockResolvedValue(undefined), remove: vi.fn().mockResolvedValue(undefined),
 });
 const setup = (v: KeysView, over: Partial<React.ComponentProps<typeof KeysContent>> = {}) => {
@@ -77,6 +77,14 @@ describe("KeysContent my key", () => {
     await act(async () => { fail(new KeyError("too_often")); });
     expect(screen.getByRole("alert").textContent).toMatch(/sent too recently/);
     expect(btn("New key").disabled).toBe(false);
+  });
+
+  it("own key declared invalid from another device: says so, no sending and no export", () => {
+    setup(view({ own: { ...own, revoked: true }, unsent: true }));
+    expect(screen.getByText(/declared invalid by radio, from another device/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Send my key by radio" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Export key file" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "New key" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
   it("says where the old key is still valid", () => {

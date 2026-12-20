@@ -358,6 +358,10 @@ const Tab3: React.FC = () => {
     if (callsignInputRef.current) callsignInputRef.current.value = call;
   }
   const editText = (t: TextEntry) => {
+    if ((textAreaInputRef.current?.value ?? "").trim() !== "") {
+      showAlert("Text in the input", "Send or delete the text in the input first, then edit this one.");
+      return;
+    }
     fillInput(t.text);
     setPriority(t.priority); // also while the node cannot send it: sendProblem() asks, it never becomes a normal one silently
     if (activeChatFilter === "DM") fillCallsign(t.dst);

@@ -6,7 +6,7 @@ import type {
 } from "./types";
 
 /** Reasons of this file ("ended": the transfer ended while it was being stored, nothing was sent). Errors of the text and transfer logic keep their own classes (TextError, TransferError). */
-export type Mc5ErrorReason = "not_available" | "feature_missing" | "too_big" | "ended";
+export type Mc5ErrorReason = "not_connected" | "not_available" | "feature_missing" | "too_big" | "ended";
 
 export class Mc5Error extends Error {
   constructor(readonly reason: Mc5ErrorReason) {

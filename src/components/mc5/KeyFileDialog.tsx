@@ -81,10 +81,14 @@ export const KeyFileDialog: React.FC<KeyFileDialogProps> = ({ mode, file, hasOwn
     lock.current = true;
     setBusy(true); setError(null);
     const job = mode === "export"
-      ? actions.exportKey(pw).then(() => "The key file is ready. Keep it and the password safe.")
+      ? actions.exportKey(pw).then((saved) => (saved ? "The key file is ready. Keep it and the password safe." : null))
       : actions.importKey(head?.text ?? "", pw, replace).then((r) => (r === "same" ? "This key is already on this phone." : "The key was imported."));
     job.then(
-      (ok) => { if (epoch.current === mine) setDone(ok); },
+      (ok) => {
+        if (epoch.current !== mine) return;
+        if (ok === null) setError("The key file was not saved. Export it again and choose where to keep it.");
+        else setDone(ok);
+      },
       (e: unknown) => { if (epoch.current === mine) setError(keyErrorText(e)); },
     ).finally(() => {
       if (epoch.current !== mine) return;
