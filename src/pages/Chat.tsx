@@ -1,4 +1,4 @@
-import { IonButton, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonPage, IonTitle, IonToolbar, useIonViewDidEnter, useIonViewWillEnter, useIonViewWillLeave, IonButtons } from '@ionic/react';
+import { IonButton, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonPage, IonTitle, IonToolbar, useIonViewDidEnter, useIonViewWillEnter, IonButtons } from '@ionic/react';
 import React,{ useEffect, useRef, useState } from 'react';
 import {ConfType, MsgType, InfoData} from '../utils/AppInterfaces';
 import {useBLE} from '../hooks/BleHandler';
@@ -19,12 +19,24 @@ import MessageActionSheet from '../components/chat/MessageActionSheet';
 import { BlockConfirmAlert, BlockScopeSheet } from '../components/chat/BlockDialogs';
 import { useLongPress } from '../components/chat/useLongPress';
 import { useChatScroll } from '../components/chat/useChatScroll';
+import { markObjectsSeen, useMc5Chat } from '../components/chat/useMc5Chat';
+import { EmcomBanner, EmcomButton } from '../components/mc5/EmcomPicker';
+import { Mc5Attach } from '../components/mc5/Mc5Attach';
+import { ObjectBubble } from '../components/mc5/ObjectBubble';
+import { TextStateRow } from '../components/mc5/TextStateRow';
+import { IncomingRow } from '../components/mc5/TransferRow';
+import { mc5App } from '../mc5/app';
+import { errorText } from '../mc5/errorText';
+import { stripEmcom } from '../mc5/rawText';
+import type { Priority, TextEntry } from '../mc5/types';
+import { textDest } from '../mc5/uiRules';
+import { emcomAvailable } from '../store/Mc5Store';
 import { useMsgInputResize } from '../components/chat/useMsgInputResize';
 import { useChatBackNavigation } from '../components/chat/useChatBackNavigation';
 import { useLocalNotify } from '../components/chat/useLocalNotify';
 import { useFavCallsigns } from '../components/chat/useFavCallsigns';
 import { useChatFilters } from '../components/chat/useChatFilters';
-import { getChannelLabel, notifyChannel } from '../components/chat/chatUtils';
+import { getChannelLabel, notifyChannel, sendProblem } from '../components/chat/chatUtils';
 import { Keyboard } from '@capacitor/keyboard';
 import { Clipboard } from '@capacitor/clipboard';
 import type { OverlayEventDetail } from '@ionic/core';
@@ -47,7 +59,8 @@ import { buildTestMsgs } from '../utils/TestMsgsPosis';
 import { buildChatText, buildTxtFrame, chatDestination, chatTextLength, checkChatText } from '../utils/BleTextFrame';
 import UpdateFW from '../store/UpdtFW';
 import { RECOMMENDED_FW_VERSION } from '../utils/FwVersion';
-import { PN_CONFIRM_TIMEOUT_MS, displayAckState, isOwnPn } from '../utils/PnRetry';
+import { displayAckState } from '../utils/PnRetry';
+import { useAckNow } from '../components/chat/useAckNow';
 
 // dev only: inject demo bubbles into the chat to check the bubble design without a connected
 // node. They live in the Pullstate store only, are never written to the database and vanish on
@@ -91,6 +104,7 @@ const Tab3: React.FC = () => {
   const callsignInputRef = useRef<HTMLIonInputElement>(null);
   // remember last dm to callsign
   const toCallsign_ = useRef<string>("");
+  const [, setTypedCall] = useState<string>(""); // typing renders: the EMCOM banner names the station
   // last callsign when DM segment was active
   const lastDMcallsign = useRef<string>("");
 
@@ -105,12 +119,6 @@ const Tab3: React.FC = () => {
 
   // DM callsign trigger from Map
   const dmFrmMap_ = DMfrmMapStore.useState(s => s.dmfDMfrmMap);
-
-  // stores the last timestamp of a message in chat to insert date panel
-  const lastMsgTime = useRef<number>(Date.now());
-
-  // remember if this page is active
-  const thisPageActive = useRef<boolean>(false);
 
   // alertcard handling
   const [shAlertCard, setShAlertCard] = useState<boolean>(false);
@@ -151,19 +159,37 @@ const Tab3: React.FC = () => {
   const filters = useChatFilters();
   const { setBlockCandidateCall, setIsOpenBlockScopeAS, openTextFilterForMessage, openFilterModal } = filters;
 
+  // Chat tab shown (derived from the route, Ionic view events do not fire in this tab setup)
+  const location = useLocation();
+  const chatTabActive = location.pathname.replace(/\/+$/, "") === "/chat";
+  const isVisible = () => chatTabActive && isAppActive;
+
   // scrolling of the message list
-  const { contentRef, isAtBottomRef, showScrollDownBtn, scrollToBottom, handleScroll, restoreScrollPosition } = useChatScroll(activeChatFilter);
+  const { contentRef, listRef, isAtBottomRef, showScrollDownBtn, scrollToBottom, keepAtBottom, clearUnseen, handleScroll, restoreScrollPosition } = useChatScroll(activeChatFilter, markObjectsSeen, isVisible);
 
-  // Flag that we send a DM when in DM or group segment
-  const [sendDMGrpFlag, setSendDMGrpFlag] = useState<boolean>(false);
+  const showAlert = (header: string, text: string) => { setAlHeader(header); setAlMsg(text); setShAlertCard(true); };
 
-  // reference time for the derived ack state of own DMs ("unconfirmed" after PN_CONFIRM_TIMEOUT_MS without ACK)
-  const [ackNow, setAckNow] = useState<number>(Date.now());
+  // the end of this channel is on the screen right now
+  const isSeenNow = (channel: string) => isVisible() && channel === activeChatFilter && isAtBottomRef.current;
+
+  // MeshCom 5: objects between the direct messages, texts that are not sent yet, attach and priority
+  const mc5 = useMc5Chat({
+    msgArr: msgArr_s,
+    activeChatFilter,
+    groups: [nodeInfo_s.GCB0, nodeInfo_s.GCB1, nodeInfo_s.GCB2, nodeInfo_s.GCB3, nodeInfo_s.GCB4, nodeInfo_s.GCB5].map(String),
+    isSeen: isSeenNow,
+    notify: notifyMsgUser,
+    onUnseenObject: at => { if (activeChatFilter === "DM" && dividerTimestampRef.current === null) setDividerTimestamp(at); },
+    onError: showAlert
+  });
+  // priority of the text in the input, back to normal after sending and in another chat
+  const [priority, setPriority] = useState<Priority>(0);
+
+  const [ackNow, updateAckNow] = useAckNow(msgArr_s, config_s.callSign);
 
   // Tasks we do when we entered the screen.
   useIonViewDidEnter (()=>{
     LogS.log(0,"Chat window did enter");
-    thisPageActive.current = true;
     // set the bottom reference
     if(bottomRef.current === null) bottomRef.current = document.getElementById('bottomRefID') as HTMLDivElement;
 
@@ -193,7 +219,7 @@ const Tab3: React.FC = () => {
 
     //const devid = devID_s;
     //updateDevID(devid);
-    setAckNow(Date.now());
+    updateAckNow();
     if (activeChatFilter !== null) scrollToBottom();
   }, [activeChatFilter]);
 
@@ -207,11 +233,6 @@ const Tab3: React.FC = () => {
 
   }, [thisPlatform]);
 
-  // remember that we left the page
-  useIonViewWillLeave(()=>{
-    thisPageActive.current = false;
-  });
-
   // actions when app goes or comes from background
   useEffect(() => {
     LogS.log(0,"Chat - App active: " + isAppActive);
@@ -220,36 +241,20 @@ const Tab3: React.FC = () => {
     console.log("Chat - BLE DevID: " + devID_s);
     // scroll down if Chat screen gets active again
     if (isAppActive) {
-      setAckNow(Date.now());
+      updateAckNow();
 
       if (activeChatFilter !== null) scrollToBottom();
     } 
   }, [isAppActive]);
 
-  // The node does not report when it gives up retrying a DM, so the "unconfirmed" state is derived
-  // from the message timestamp. Re-render periodically, but only while an own DM is still waiting for its ACK.
-  useEffect(() => {
-    const hasPendingOwnDm = (now: number) =>
-      msgArr_s.some(m => m.ack !== 2 && isOwnPn(m, config_s.callSign) && now - m.timestamp <= PN_CONFIRM_TIMEOUT_MS);
-
-    setAckNow(Date.now());
-    if (!hasPendingOwnDm(Date.now())) return;
-
-    const timer = setInterval(() => {
-      const now = Date.now();
-      setAckNow(now);
-      // the last waiting DM ran into the timeout - nothing left to watch
-      if (!hasPendingOwnDm(now)) clearInterval(timer);
-    }, 30000);
-    return () => clearInterval(timer);
-  }, [msgArr_s, config_s.callSign]);
-
-  
+  // back on this tab: what came in meanwhile is below the end that was in view
+  useEffect(() => { if (chatTabActive && activeChatFilter !== null) keepAtBottom(); }, [chatTabActive]);
 
   // destination the message in the input would be sent to, "" for all
-  const currentDestination = () => chatDestination(
-    shCallsign ? callsignInputRef.current?.value : null,
-    sendDMGrpFlag ? toCallsign_.current : null);
+  const currentGroup = activeChatFilter !== null && activeChatFilter !== "ALL" && activeChatFilter !== "DM" ? activeChatFilter : null;
+  const currentDestination = () => chatDestination(shCallsign ? callsignInputRef.current?.value : null, currentGroup);
+  // commands for the node always go as before, everything else over the MeshCom 5 functions while the node has them
+  const goesOverMc5 = (txt: string) => mc5.status.available && !txt.startsWith("--");
 
   // byte counter below the message input, 0 = nothing typed
   const [msgBytes, setMsgBytes] = useState<number>(0);
@@ -257,14 +262,21 @@ const Tab3: React.FC = () => {
   const updateMsgBytesRef = useRef<() => void>(() => {});
   updateMsgBytesRef.current = () => {
     const txt = (textAreaInputRef.current?.value ?? "").toString();
-    const { len, max } = chatTextLength(buildChatText(txt, currentDestination()));
+    const { len, max } = goesOverMc5(txt) ? { len: new TextEncoder().encode(txt).length, max: mc5.status.textMax }
+      : chatTextLength(buildChatText(txt, currentDestination()));
     setMsgBytes(txt ? len : 0);
     setMsgMaxBytes(max);
   };
   // after every render: destination and text are also set by code (reply, resend, channel change)
   useEffect(() => updateMsgBytesRef.current());
 
-  // sending a textmessage
+  // sending a textmessage, one at a time: a second tap while the first one is on its way does nothing
+  const sending = useRef<boolean>(false);
+  const onSend = async () => {
+    if (sending.current) return;
+    sending.current = true;
+    try { await sendMsg(); } finally { sending.current = false; }
+  }
   const sendMsg = async () => {
 
     if(!ble_connected){
@@ -273,83 +285,91 @@ const Tab3: React.FC = () => {
       BLEconnStore.update(s => { s.discoAlertRequestCount++; });
       return;
     }
-    console.log("Sending Message");
-    console.log("shCallsign: " + shCallsign);
-    console.log("sendDMGrpFlag: " + sendDMGrpFlag);
+    const text = (textAreaInputRef.current?.value ?? "").toString();
+    if (!text) return;
     const dest = currentDestination();
-    console.log("Destination: " + dest);
 
-    // remember the callsign of a DM (only possible when the DM segment is active)
-    if (dest && !sendDMGrpFlag) {
+    const problem = sendProblem({ text, dest, toField: shCallsign || activeChatFilter === "DM", priority, emcomAvailable: emcomAvailable(mc5.status) });
+    if (problem) {
+      showAlert(...problem);
+      return; // the text stays in the input
+    }
+
+    // remember the callsign of a DM
+    if (dest && currentGroup === null) {
       toCallsign_.current = dest;
       lastDMcallsign.current = dest;
     }
 
-    if(textAreaInputRef !== null){
-      
-      const txMsg = textAreaInputRef.current!.value;
-
-      if(txMsg){
-
-        if(txMsg !== null ){
-
-          const txMsg_str = txMsg.toString();
-
-          if(txMsg_str.length > 0){
-
-            const final_msg_str = buildChatText(txMsg_str, dest);
-
-            LogS.log(0,"CHAT SendMsg: " + final_msg_str);
-
-            // limits count UTF-8 bytes, the input field only counts characters
-            const lengthError = checkChatText(final_msg_str);
-            const frame = lengthError ? null : buildTxtFrame(final_msg_str);
-            if (frame === null) {
-              LogS.log(1,"CHAT - Message too long, not sent");
-              setAlHeader("Message too long");
-              setAlMsg(lengthError);
-              setShAlertCard(true);
-              return; // the text stays in the input to be shortened
-            }
-
-            try {
-              await sendDV(frame, ConfigObject.getBleDevId());
-            } catch (error) {
-              LogS.log(1,"CHAT - Error sending message to node: " + error);
-              setAlHeader("Error sending message");
-              setAlMsg("Error sending message to node: " + error);
-              setShAlertCard(true);
-              return;
-            }
-
-            // add message to queue
-            //addMsgQueue(final_msg_str);
-
-            // clear input
-            //textInputRef.current!.value = "";
-            textAreaInputRef.current!.value = "";
-            scheduleMsgInputResize();
-
-            // close dm input
-            //setShCallsign(false);
-            // close keyboard
-            Keyboard.hide();
-            
-            // always jump to the bottom to show the message just sent
-            scrollToBottom();
-            
-          }
-        }
+    if (goesOverMc5(text)) {
+      try {
+        // from here on the text stands below the messages until the node has confirmed it
+        await mc5App().session.sendText({ text, dst: textDest(dest), priority, sign: false });
+      } catch (error) {
+        showAlert("Not sent", errorText(error));
+        return; // the text stays in the input
       }
+    } else if (!await sendOverOldPath(buildChatText(text, dest))) return;
+
+    if ((textAreaInputRef.current?.value ?? "").toString() === text) { // not what was typed meanwhile
+      fillInput("");
+      setPriority(0);
     }
+    Keyboard.hide().catch(() => undefined); // there is no keyboard plugin in the browser
+    // always jump to the bottom to show the message just sent
+    scrollToBottom();
+  }
+
+  // text frame 0xA0, the only way in MeshCom 4 and for commands. false: not sent, the user was told
+  const sendOverOldPath = async (final_msg_str: string): Promise<boolean> => {
+    LogS.log(0,"CHAT SendMsg: " + final_msg_str);
+
+    // limits count UTF-8 bytes, the input field only counts characters
+    const lengthError = checkChatText(final_msg_str);
+    const frame = lengthError ? null : buildTxtFrame(final_msg_str);
+    if (frame === null) {
+      LogS.log(1,"CHAT - Message too long, not sent");
+      showAlert("Message too long", lengthError);
+      return false; // the text stays in the input to be shortened
+    }
+
+    try {
+      await sendDV(frame, ConfigObject.getBleDevId());
+    } catch (error) {
+      LogS.log(1,"CHAT - Error sending message to node: " + error);
+      showAlert("Error sending message", "Error sending message to node: " + error);
+      return false;
+    }
+    return true;
+  }
+
+  // put a text (back) into the input
+  const fillInput = (text: string) => {
+    if (!textAreaInputRef.current) return;
+    textAreaInputRef.current.value = text;
+    scheduleMsgInputResize();
+  }
+  const fillCallsign = (call: string) => {
+    toCallsign_.current = call;
+    lastDMcallsign.current = call;
+    setShCallsign(true);
+    if (callsignInputRef.current) callsignInputRef.current.value = call;
+  }
+  const editText = (t: TextEntry) => {
+    fillInput(t.text);
+    setPriority(t.priority); // also while the node cannot send it: sendProblem() asks, it never becomes a normal one silently
+    if (activeChatFilter === "DM") fillCallsign(t.dst);
+    mc5.removeText(t.id);
   }
 
   // run once at mount - the webview is resized natively for the keyboard,
   // we only have to keep the newest message in view when it opens or closes
+  const keepAtBottomRef = useRef(keepAtBottom);
+  keepAtBottomRef.current = keepAtBottom;
   useEffect(() => {
     const listeners = [
-      Keyboard.addListener('keyboardDidShow', () => scrollToBottom()),
-      Keyboard.addListener('keyboardDidHide', () => scrollToBottom())
+      Keyboard.addListener('keyboardDidShow', () => keepAtBottomRef.current()),
+      Keyboard.addListener('keyboardDidHide', () => keepAtBottomRef.current())
     ];
 
     LogS.log(0,"Chat - Mounted Page");
@@ -365,15 +385,9 @@ const Tab3: React.FC = () => {
   // scroll to bottom if new message arrives, but only if the user hasn't scrolled up
   useEffect(() => {
 
-    if (msgArr_s && msgArr_s.length > 0) {
-      console.log("Chat - New Message Arrived");          
+    if (msgArr_s.length + mc5.rows.length + mc5.incoming.length + mc5.openTexts.length > 0) keepAtBottom();
 
-      if (isAtBottomRef.current) {
-        scrollToBottom();
-      }
-    }
-
-  }, [msgArr_s]);
+  }, [msgArr_s, mc5.rows.length, mc5.incoming.length, mc5.openTexts.length]);
 
   // dev only (INJECT_TEST_MSGS): append demo bubbles to the store so the chat design can be
   // checked without a node. Depends on msgArr_s because handleSegmentChange rebuilds the store
@@ -412,7 +426,7 @@ const Tab3: React.FC = () => {
         notifyMsgUser(notify_title, notifyMsg_s.msgTXT, audioOn);
 
         // only counts as "seen" if the chat tab is visible, showing this exact channel, scrolled to the bottom
-        const isSeen = thisPageActive.current && isAppActive && msgType === activeChatFilter && isAtBottomRef.current;
+        const isSeen = isSeenNow(msgType);
         ChatUnseenStore.update(s => {
           s.unseenFlags = { ...s.unseenFlags, [msgType]: !isSeen };
           s.unseenCounts = { ...s.unseenCounts, [msgType]: isSeen ? 0 : (s.unseenCounts[msgType] ?? 0) + 1 };
@@ -431,8 +445,10 @@ const Tab3: React.FC = () => {
   useEffect(() => {
     if(dmFrmMap_.shDMfrmMap){
       console.log("Chat - DM from Map to Call: " + dmFrmMap_.dmCallMap);
-      toCallsign_.current = dmFrmMap_.dmCallMap;
-      setShCallsign(true);
+      // it goes into the direct messages, also when a group is open
+      lastDMcallsign.current = dmFrmMap_.dmCallMap;
+      void handleSegmentChange("DM");
+      if (activeChatFilter === "DM") fillCallsign(dmFrmMap_.dmCallMap);
       DMfrmMapStore.update(s => {
         s.dmfDMfrmMap.shDMfrmMap = false;
       });
@@ -466,41 +482,19 @@ const Tab3: React.FC = () => {
 
       if (asActionDetail === "resend") {
         console.log("Resend pressed");
-        const resendTxt = selMsg[0].msgTXT;
-        // Fill message text into the textarea
-        if (textAreaInputRef.current) {
-          textAreaInputRef.current.value = resendTxt;
-          scheduleMsgInputResize();
-        }
+        const { priority: oldPriority, text } = stripEmcom(selMsg[0].msgTXT);
+        fillInput(text);
+        setPriority(oldPriority);
         // If DM segment is active, fill toCall (the original recipient) into To Callsign input
-        if (activeChatFilter === "DM") {
-          const toCallResend = selMsg[0].toCall;
-          toCallsign_.current = toCallResend;
-          lastDMcallsign.current = toCallResend;
-          setShCallsign(true);
-          if (callsignInputRef.current) {
-            callsignInputRef.current.value = toCallResend;
-          }
-        }
+        if (activeChatFilter === "DM") fillCallsign(selMsg[0].toCall);
       }
 
       if (asActionDetail === "replyTo") {
         console.log("Reply To pressed");
         const replyToCall = selMsg[0].fromCall;
-        if (activeChatFilter === "DM") {
-          toCallsign_.current = replyToCall;
-          lastDMcallsign.current = replyToCall;
-          setShCallsign(true);
-          if (callsignInputRef.current) {
-            callsignInputRef.current.value = replyToCall;
-          }
-        } else {
-          // in ALL/group channels prefill the message text with an @mention instead
-          if (textAreaInputRef.current) {
-            textAreaInputRef.current.value = "@" + replyToCall + " ";
-            scheduleMsgInputResize();
-          }
-        }
+        // in ALL/group channels prefill the message text with an @mention instead
+        if (activeChatFilter === "DM") fillCallsign(replyToCall);
+        else fillInput("@" + replyToCall + " ");
       }
 
       if (asActionDetail === "blockCallsign") {
@@ -537,7 +531,7 @@ const Tab3: React.FC = () => {
         setIsOpenAS(false);
 
         if(activeChatFilter !== "DM"){
-          handleSegmentChange("DM", false);
+          handleSegmentChange("DM");
         }
 
         setShCallsign(true);
@@ -577,7 +571,7 @@ const Tab3: React.FC = () => {
 
     console.log("Input: " + inp);
     toCallsign_.current = inp;
-    updateMsgBytesRef.current();
+    setTypedCall(inp);
   }
 
   // node firmware is older than RECOMMENDED_FW_VERSION (set by the connect page once the node config is loaded)
@@ -595,26 +589,24 @@ const Tab3: React.FC = () => {
     }
   }, [updtFW]);
 
-  const handleSegmentChange = async (val: string, isGrp: boolean) => {
+  const handleSegmentChange = async (val: string) => {
     console.log("Chat Filter Change to: " + val);
 
     setActiveChatFilter(val);
+    if (val !== activeChatFilter) fillInput(""); // a text belongs to the chat it was written in
 
     // snapshot the pre-reset unseen count first so the "New Messages" divider can be positioned once this channel's messages are loaded
     const unseenCountSnapshot = ChatUnseenStore.getRawState().unseenCounts[val] ?? 0;
+    const firstObject = val === "DM" ? mc5.firstUnseen() : null;
+    setPriority(0);
     setDividerTimestamp(null);
 
     await DatabaseService.setChatFilters(val);
 
     const freshMsgs = MsgStore.getRawState().msgArr;
     if (unseenCountSnapshot > 0 && unseenCountSnapshot < freshMsgs.length) {
-      setDividerTimestamp(freshMsgs[freshMsgs.length - unseenCountSnapshot].timestamp);
-    }
-
-    if (val === "ALL") {
-      setShCallsign(false);
-      setSendDMGrpFlag(false);
-    }
+      setDividerTimestamp(Math.min(freshMsgs[freshMsgs.length - unseenCountSnapshot].timestamp, firstObject ?? Infinity));
+    } else if (firstObject !== null && unseenCountSnapshot === 0) setDividerTimestamp(firstObject);
 
     if (val === "DM") {
       toCallsign_.current = lastDMcallsign.current;
@@ -623,15 +615,8 @@ const Tab3: React.FC = () => {
       setShCallsign(false);
     }
 
-    if (isGrp) {
-      setSendDMGrpFlag(true);
-      toCallsign_.current = val;
-    } else {
-      setSendDMGrpFlag(false);
-    }
-
     // clear unseen flag + counter for this filter now that we're viewing it
-    ChatUnseenStore.update(s => { s.unseenFlags = { ...s.unseenFlags, [val]: false }; s.unseenCounts = { ...s.unseenCounts, [val]: 0 }; });
+    clearUnseen(val);
 
     // delay until chat DOM is rendered, then restore the saved scroll position or jump to bottom
     setTimeout(() => restoreScrollPosition(val), 100);
@@ -641,13 +626,9 @@ const Tab3: React.FC = () => {
     // scroll position of the outgoing channel is already tracked continuously by handleScroll
     setActiveChatFilter(null);
     setShCallsign(false);
-    setSendDMGrpFlag(false);
+    setPriority(0);
     setDividerTimestamp(null);
   }
-
-  // Chat tab shown (derived from the route, Ionic view events do not fire in this tab setup)
-  const location = useLocation();
-  const chatTabActive = location.pathname.replace(/\/+$/, "") === "/chat";
 
   // tell the app that a chat is open (router swipe back off on iOS), iOS edge swipe and Android back button
   // lead back to the chat list
@@ -663,7 +644,10 @@ const Tab3: React.FC = () => {
   
 
   // ack state to show per message (own DMs turn "unconfirmed" after the timeout without ACK)
-  const ackStates = msgArr_s.map(m => displayAckState(m, config_s.callSign, ackNow));
+  const ackOf = (m: MsgType) => displayAckState(m, config_s.callSign, ackNow);
+
+  const unseen = mc5.mergeUnseen(unseenCounts);
+  const target = currentGroup !== null ? "group " + currentGroup : shCallsign ? (toCallsign_.current.trim().toUpperCase() || "...") : "all";
 
   return (
     <IonPage>
@@ -708,9 +692,9 @@ const Tab3: React.FC = () => {
         {activeChatFilter === null ? (
           <ChatList
             nodeInfo={nodeInfo_s}
-            unseenFlags={unseenFlags}
-            unseenCounts={unseenCounts}
-            chatPreviews={chatPreviews}
+            unseenFlags={{ ...unseenFlags, DM: unseenFlags["DM"] || (unseen["DM"] ?? 0) > 0 }}
+            unseenCounts={unseen}
+            chatPreviews={mc5.mergePreviews(chatPreviews)}
             audioFlags={audioFlags}
             blockedCallsigns={blockedCallsigns}
             textFilters={textFilters}
@@ -721,16 +705,20 @@ const Tab3: React.FC = () => {
         ) : (
           <>
             <div id="spacer-top"></div>
+            <div ref={listRef} className="chat-rows">
             <MessageList
-              msgArr={msgArr_s}
+              rows={mc5.rows}
               ownCall={config_s.callSign}
               activeChatFilter={activeChatFilter}
-              ackStates={ackStates}
+              ackOf={ackOf}
+              renderObject={o => <ObjectBubble object={o} transfer={mc5.transferOf(o)} load={mc5.load} {...mc5.actions} />}
               dividerTimestamp={dividerTimestamp}
-              lastMsgTime={lastMsgTime}
               onPress={handleButtonPress}
               onRelease={handleButtonRelease}
             />
+            {mc5.incoming.map(t => <IncomingRow key={t.key} row={t} onCancel={mc5.actions.onCancel} />)}
+            {mc5.openTexts.map(t => <TextStateRow key={t.id} entry={t} onRetry={mc5.retryText} onEdit={editText} onDelete={mc5.removeText} />)}
+            </div>
             <div id="bottom" style={{ height: "3px" }}/>
             <div ref={bottomRef} id="bottomRefID"/>
           </>
@@ -770,7 +758,14 @@ const Tab3: React.FC = () => {
           onCallsignInput={handleInput}
           onTextInput={() => updateMsgBytesRef.current()}
           onOpenFavourites={() => setIsOpenFavModal(true)}
-          onSend={() => sendMsg()}
+          onSend={() => { void onSend(); }}
+          maxChars={mc5.status.available ? mc5.status.textMax : undefined}
+          attach={activeChatFilter === "DM" && <Mc5Attach status={mc5.status} favCallsigns={favCallsigns} onSend={mc5.sendObject}
+            getPeer={() => (callsignInputRef.current?.value ?? toCallsign_.current).toString().trim().toUpperCase()} />}
+          tools={<>
+            {emcomAvailable(mc5.status) && <EmcomButton priority={priority} onChange={setPriority} disabled={!ble_connected} />}
+            <EmcomBanner priority={priority} target={target} onClear={() => setPriority(0)} />
+          </>}
         />
       )}
       

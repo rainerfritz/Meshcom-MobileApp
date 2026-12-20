@@ -8,7 +8,7 @@ const msg = (nr: number, ts: number, from = "DK5EN-1", to = "DL1ABC-2"): MsgType
     isDM: 1, isGrpMsg: 0, grpNum: 0, notify: 0
 });
 const obj = (id: number, at: number, over: Partial<StoredObject> = {}): StoredObject => ({
-    id, direction: 1, peer: "DL1ABC-2", ownCall: "DK5EN-1", kind: 1, format: 1, name: "a.jpg", size: 10, at, seen: false, ...over
+    id, direction: 1, peer: "DL1ABC-2", ownCall: "DK5EN-1", kind: 1, format: 1, name: "a.jpg", size: 10, at, seen: false, state: "done", reason: 0, ...over
 });
 const none = (): boolean => false;
 

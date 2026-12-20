@@ -79,10 +79,13 @@ export interface XidStore {
 
 // ---- storage (src/DBservices/Mc5Db.ts) ----
 
+export type SentState = "waiting" | "done" | "refused" | "cancelled" | "failed";
+
 export interface StoredObject {
   id: number; direction: Direction; peer: string; ownCall: string; kind: Kind; format: number; name: string;
   size: number; at: number; // ms
   seen: boolean;
+  state: SentState; reason: number; // of the transfer; incoming objects are always "done"
 }
 
 export type TextState = "waiting" | "sent" | "not_sent" | "not_confirmed";
@@ -102,6 +105,7 @@ export interface KeyBody { flags: number; created: number; publicKey: Uint8Array
 
 export type ProofStateName = "not_signed" | "signed_unknown" | "confirmed" | "wrong_key";
 export interface ProofMark {
+  // msgId with bits 10 and 11 cleared, hashHex: rowHash() of the chat row it stands at (one mark per part of a long text)
   call: string; msgId: number; hashHex: string; state: ProofStateName; old: boolean; keyNumberHex: string; at: number;
 }
 

@@ -1,4 +1,5 @@
 import type { MsgType } from "../utils/AppInterfaces";
+import { shownName } from "./shareObject";
 import { Kind } from "./types";
 import type { StoredObject } from "./types";
 
@@ -41,7 +42,7 @@ export function mergeChat(
 }
 
 export const objectLine = (o: StoredObject): string =>
-    o.kind === Kind.image ? "Image" : o.kind === Kind.voice ? "Voice message" : `File: ${o.name}`;
+    o.kind === Kind.image ? "Image" : o.kind === Kind.voice ? "Voice message" : `File: ${shownName(o.name)}`;
 
 // same shape as ChatPreviewStore.previews. updateChatPreviews skips own messages, so only incoming
 // objects count. When the newest is an object, the "DM" preview becomes a synthetic MsgType.
@@ -56,7 +57,7 @@ export function mergePreviews(
     const cur = previews["DM"];
     if (!best || (cur && cur.timestamp >= best.at)) return previews;
     const msg: MsgType = {
-        timestamp: best.at, msgNr: 0, msgTime: "", fromCall: up(best.peer), toCall: up(best.ownCall),
+        timestamp: best.at, msgNr: 0, msgTime: "", fromCall: up(shownName(best.peer)), toCall: up(best.ownCall),
         msgTXT: objectLine(best), via: "", ack: 0, ackCall: "", isDM: 1, isGrpMsg: 0, grpNum: 0, notify: 0
     };
     return { ...previews, DM: msg };

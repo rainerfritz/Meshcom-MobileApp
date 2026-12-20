@@ -1,19 +1,26 @@
 import { render } from '@testing-library/react';
 import MessageList from './MessageList';
 import { makeMsg } from './testMsg';
+import { mergeChat } from '../../mc5/chatMerge';
+import type { StoredObject } from '../../mc5/types';
 
 // local noon on two consecutive days: the day changes in every time zone
 const DAY1 = new Date(2024, 5, 10, 12, 0).getTime();
 const DAY2 = new Date(2024, 5, 11, 12, 0).getTime();
 
-const renderList = (msgArr: ReturnType<typeof makeMsg>[], over: Partial<React.ComponentProps<typeof MessageList>> = {}) => {
+const OBJECT: StoredObject = {
+  id: 7, direction: 1, peer: 'DK5EN-98', ownCall: 'DK5EN-1', kind: 3, format: 0, name: 'a.txt', size: 10, at: DAY2, seen: false, state: 'done', reason: 0,
+};
+
+const renderList = (msgArr: ReturnType<typeof makeMsg>[], over: Partial<React.ComponentProps<typeof MessageList>> = {}, objects: StoredObject[] = []) => {
   const props: React.ComponentProps<typeof MessageList> = {
-    msgArr,
+    rows: mergeChat(msgArr, objects, () => false),
     ownCall: 'DK5EN-1',
     activeChatFilter: 'ALL',
-    ackStates: msgArr.map(() => 'sent' as const),
+    ackOf: () => 'sent' as const,
+    renderObject: o => <div className="object">{o.name}</div>,
     dividerTimestamp: null,
-    lastMsgTime: { current: DAY1 },
+    now: DAY1,
     onPress: vi.fn(),
     onRelease: vi.fn(),
     ...over,
@@ -45,7 +52,7 @@ describe('MessageList', () => {
     expect(panels[0].nextElementSibling).not.toHaveTextContent('again');
   });
 
-  it('no date panel while all messages are on the day of lastMsgTime', () => {
+  it('no date panel while all messages are of today', () => {
     const { container } = renderList([
       makeMsg({ msgNr: 1, timestamp: DAY1 }),
       makeMsg({ msgNr: 2, timestamp: DAY1 + 1000 }),
@@ -53,10 +60,36 @@ describe('MessageList', () => {
     expect(container.querySelector('.date-panel')).toBeNull();
   });
 
-  it('the shared lastMsgTime ref follows the last date panel', () => {
-    const lastMsgTime = { current: DAY1 };
-    renderList([makeMsg({ msgNr: 1, timestamp: DAY2 })], { lastMsgTime });
-    expect(lastMsgTime.current).toBe(DAY2);
+  it('the date panel of an earlier day is still there after the second render', () => {
+    const { container, rerender, props } = renderList([makeMsg({ msgNr: 1, timestamp: DAY1 }), makeMsg({ msgNr: 2, timestamp: DAY1 + 1000 })], { now: DAY2 });
+    expect(container.querySelectorAll('.date-panel')).toHaveLength(1);
+    rerender(<MessageList {...props} />);
+    expect(container.querySelectorAll('.date-panel')).toHaveLength(1);
+  });
+
+  it('the same day number in another month is another day', () => {
+    const { container } = renderList([
+      makeMsg({ msgNr: 1, timestamp: DAY1 }), makeMsg({ msgNr: 2, timestamp: new Date(2024, 6, 10, 12, 0).getTime() }),
+    ]);
+    expect(container.querySelectorAll('.date-panel')).toHaveLength(1);
+  });
+
+  it('React finds a key on every row', () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    renderList([makeMsg({ msgNr: 1, timestamp: DAY1 }), makeMsg({ msgNr: 1, timestamp: DAY1 })]);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('an object stands between the messages by its time, with date panel and divider', () => {
+    const { container } = renderList([
+      makeMsg({ msgNr: 1, timestamp: DAY1, msgTXT: 'before' }), makeMsg({ msgNr: 2, timestamp: DAY2 + 1000, msgTXT: 'after' }),
+    ], { dividerTimestamp: DAY2 }, [OBJECT]);
+    const object = container.querySelector('.object') as HTMLElement;
+    expect(object).toHaveTextContent('a.txt');
+    expect(object.previousElementSibling).toHaveClass('new-msg-divider');
+    expect(object.previousElementSibling?.previousElementSibling).toHaveClass('date-panel');
+    expect(object.nextElementSibling).toHaveTextContent('after');
   });
 
   it('"New Messages" divider sits directly above the first unseen message only', () => {
@@ -89,11 +122,16 @@ describe('MessageList', () => {
     expect(container).not.toHaveTextContent('placeholder');
   });
 
-  it('each bubble gets the ack state of its own index', () => {
+  it('a message with msgNr 0 leaves no date panel behind', () => {
+    const { container } = renderList([makeMsg({ msgNr: 0, timestamp: DAY2 })]);
+    expect(container.querySelector('.date-panel')).toBeNull();
+  });
+
+  it('each bubble gets its own ack state', () => {
     const { container } = renderList([
       makeMsg({ msgNr: 1, timestamp: DAY1, fromCall: 'DK5EN-1' }),
       makeMsg({ msgNr: 2, timestamp: DAY1 + 1000, fromCall: 'DK5EN-1' }),
-    ], { ackStates: ['acked', 'unconfirmed'] });
+    ], { ackOf: m => (m.msgNr === 1 ? 'acked' : 'unconfirmed') });
     const [a, b] = bubbles(container);
     expect(a.querySelector('ion-icon[title="acked"]')).not.toBeNull();
     expect(b.querySelector('.ack-icon-unconfirmed')).not.toBeNull();

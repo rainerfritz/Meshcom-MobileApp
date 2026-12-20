@@ -30,6 +30,7 @@ import { Capacitor } from '@capacitor/core';
 import { inaReadings } from '../utils/Ina226';
 import { chargeInfo } from '../utils/BatteryCharge';
 import { sensorChips, SensorState } from '../utils/SensorChips';
+import LicenceNotice from '../components/LicenceNotice';
 
 
 
@@ -328,6 +329,10 @@ const Info: React.FC = () => {
 
           <div id="LogBtn">
             <IonButton className="mc-pill" fill='outline' color='primary' onClick={() => openLogWindow()}>Log</IonButton>
+          </div>
+
+          <div className="mc-card" style={{ padding: "12px 16px" }}>
+            <LicenceNotice />
           </div>
 
         </div>

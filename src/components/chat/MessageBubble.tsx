@@ -1,9 +1,12 @@
+import { memo } from 'react';
 import { IonIcon, IonText } from '@ionic/react';
 import { checkmark, cloudDoneOutline, cloudOutline, cloudOfflineOutline } from 'ionicons/icons';
 import type { MsgType } from '../../utils/AppInterfaces';
 import type { AckDisplayState } from '../../utils/PnRetry';
 import { MsgTxtLink } from '../MsgTxtLink';
 import { msgType } from './chatUtils';
+import { EmcomBadge } from '../mc5/EmcomPicker';
+import { stripEmcom } from '../../mc5/rawText';
 
 interface MessageBubbleProps {
   msg: MsgType;
@@ -47,7 +50,8 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ msg, ownCall, activeChatF
 
     <div className="msg_text">
 
-      <MsgTxtLink msgTxt={msg.msgTXT} />
+      <EmcomBadge priority={stripEmcom(msg.msgTXT).priority} />
+      <MsgTxtLink msgTxt={stripEmcom(msg.msgTXT).text} />
 
     </div>
     <div className='chkIcon'>
@@ -73,4 +77,5 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({ msg, ownCall, activeChatF
   </div>
 );
 
-export default MessageBubble;
+// many messages stay the same while a transfer goes on
+export default memo(MessageBubble);

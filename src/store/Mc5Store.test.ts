@@ -10,7 +10,7 @@ const prog = (over: Partial<TransferProgress> = {}): TransferProgress => ({
     direction: 1, xid: 1, peer: "DL1ABC-2", state: "in_progress", reason: 0, done: 1, total: 4, meta: null, ...over
 });
 const obj = (id: number, at: number, over: Partial<StoredObject> = {}): StoredObject => ({
-    id, direction: 1, peer: "DL1ABC-2", ownCall: "DK5EN-1", kind: 1, format: 1, name: "a", size: 1, at, seen: false, ...over
+    id, direction: 1, peer: "DL1ABC-2", ownCall: "DK5EN-1", kind: 1, format: 1, name: "a", size: 1, at, seen: false, state: "done", reason: 0, ...over
 });
 const text = (id: number): TextEntry => ({
     id, ref: 1, state: "waiting", reason: null, dst: "DL1ABC-2", text: "x", priority: 0, sign: false, at: 1, msgId: null

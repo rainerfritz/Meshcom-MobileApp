@@ -1,57 +1,63 @@
-import type { MutableRefObject } from 'react';
+import { Fragment } from 'react';
+import type { ReactNode } from 'react';
 import { IonText } from '@ionic/react';
 import type { MsgType } from '../../utils/AppInterfaces';
 import type { AckDisplayState } from '../../utils/PnRetry';
+import type { ChatRow } from '../../mc5/chatMerge';
+import type { StoredObject } from '../../mc5/types';
 import MessageBubble from './MessageBubble';
-import { checkMidnight, getLocalDate } from './chatUtils';
+import { getLocalDate, sameDay } from './chatUtils';
 
 interface MessageListProps {
-  msgArr: MsgType[];
+  // messages and, in the direct messages, the objects between them, oldest first
+  rows: ChatRow[];
   ownCall: string;
   activeChatFilter: string | null;
-  ackStates: AckDisplayState[];
-  // timestamp of the first unseen message, "New Messages" divider is shown above it
+  ackOf: (msg: MsgType) => AckDisplayState;
+  renderObject: (object: StoredObject) => ReactNode;
+  // time of the first unseen message or object, "New Messages" divider is shown above it
   dividerTimestamp: number | null;
-  // owned by the page so it survives leaving and re-entering a chat (checkMidnight updates it while rendering)
-  lastMsgTime: MutableRefObject<number>;
+  // today, for the date panel above the first message
+  now?: number;
   onPress: () => void;
   onRelease: (msgNr: number) => void;
 }
 
 // the #msg-box container with the date panels, the new-message divider and one bubble per message
-const MessageList: React.FC<MessageListProps> = ({ msgArr, ownCall, activeChatFilter, ackStates, dividerTimestamp, lastMsgTime, onPress, onRelease }) => (
-  <div id="msg-box" >
+const MessageList: React.FC<MessageListProps> = ({ rows, ownCall, activeChatFilter, ackOf, renderObject, dividerTimestamp, now = Date.now(), onPress, onRelease }) => {
+  // a message without a number has no bubble, so it gets no date panel either
+  const shown = rows.filter(r => r.kind === "object" || r.msg.msgNr !== 0);
+  const dividerAt = dividerTimestamp === null ? -1 : shown.findIndex(r => r.at === dividerTimestamp);
 
-    {msgArr.map((msg, i) => (
-      <>
-        {checkMidnight(msg, lastMsgTime) &&
-          <div className="date-panel">
-            <IonText className="msg-time">{getLocalDate(msg)}</IonText>
-          </div>}
+  return (
+    <div id="msg-box" >
 
-        {dividerTimestamp !== null && msg.timestamp === dividerTimestamp &&
-          <div className="new-msg-divider">
-            <span>New Messages</span>
-          </div>}
+      {shown.map((row, i) => (
+        <Fragment key={row.key}>
+          {!sameDay(row.at, i === 0 ? now : shown[i - 1].at) &&
+            <div className="date-panel">
+              <IonText className="msg-time">{getLocalDate(row.at)}</IonText>
+            </div>}
 
-        {msg.msgNr !== 0 ? <>
+          {i === dividerAt &&
+            <div className="new-msg-divider">
+              <span>New Messages</span>
+            </div>}
 
-          <MessageBubble
-            key={i}
-            msg={msg}
-            ownCall={ownCall}
-            activeChatFilter={activeChatFilter}
-            ackState={ackStates[i]}
-            onPress={onPress}
-            onRelease={onRelease}
-          />
+          {row.kind === "object" ? renderObject(row.object) :
+            <MessageBubble
+              msg={row.msg}
+              ownCall={ownCall}
+              activeChatFilter={activeChatFilter}
+              ackState={ackOf(row.msg)}
+              onPress={onPress}
+              onRelease={onRelease}
+            />}
+        </Fragment>
+      ))}
 
-        </> : <></>}
-
-      </>
-    ))}
-
-  </div>
-);
+    </div>
+  );
+};
 
 export default MessageList;

@@ -14,6 +14,13 @@ const renderBubble = (over: Parameters<typeof makeMsg>[0], props: Partial<React.
 };
 
 describe('MessageBubble', () => {
+  it('an EMCOM marker is shown as a label, not in the text', () => {
+    const { container } = renderBubble({ fromCall: 'OE1ABC-2', msgTXT: '[EMCOM!] fire at the hut' });
+    expect(container.querySelector('.emcom-badge')).toHaveTextContent('EMCOM urgent');
+    expect(container.querySelector('.msg_text')).not.toHaveTextContent('[EMCOM!]');
+    expect(renderBubble({ msgTXT: 'about [EMCOM] as a word' }).container.querySelector('.emcom-badge')).toBeNull();
+  });
+
   it('own message: own-message class, sent mark', () => {
     const { bubble, container } = renderBubble({ fromCall: OWN });
     expect(bubble).toHaveClass('own-message');

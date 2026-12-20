@@ -14,6 +14,8 @@ Status: reviewed by an independent critic (2026-12-20), approved 2026-12-20.
 | D    | Done. `npm audit` 0 (was 8). react-router 7.18, ESLint 9, TypeScript 6.0.3, Vite 8.4, Ionic 9.1.1                                                                                                                                                                                               |
 | 1    | Done. Frames and signatures equal to McApp in both directions, transfer logic checked against the firmware, three review rounds. 1,111 tests. Real photos, a fake microphone and forged signatures tried in Chrome. Not tried: phones, real node                                                |
 | 2    | Done. Storage, text sending, session and store wired to BLE and LAN. Against the simulated node in Chrome: texts in pieces, lost SENT, link drop in both directions with equal SHA-256, mode 5 to 4 and back, refused and failed transfers, app restart. Not tried: phones, real node, real BLE |
+| 3    | Done. "+" menu with photo, picture, voice and file, EMCOM levels, objects and unsent texts in the chat, sharing, licence texts. Checked in Chrome at 390 and 320 px, light and dark; one review round, 16 points fixed. Not tried: phones, real node                                            |
+| 4    | In work: key service, proof service and key file written; key page, marks and wiring next                                                                                                                                                                                                       |
 
 Start the bench: in `~/WebDev/MCProxy-mc5key` run `uv run --with websockets python scripts/mc5_fake_applink.py --port 8002
 --control-port 18082 --password test --listen 5`, in this repository `npx vite --host 127.0.0.1 --port 5180`. In the app: LAN, 127.0.0.1.
@@ -59,7 +61,7 @@ Start the bench: in `~/WebDev/MCProxy-mc5key` run `uv run --with websockets pyth
 | 0    | Dependencies, build target iOS 14 / Chrome 79 as in `.browserslistrc`, `src/mc5/types.ts` with all signatures frozen; AppLink bridge to the simulated node; app in a desktop browser (jeep-sqlite, dev only) | orchestrator + 1 |
 | 1    | Pure building blocks: link frames, signature, transfer state machine, codec, capture and player, image resizer                                                                                               | 4, then 2        |
 | 2    | 2a storage and 2b text sender, then 2c session and 2d store; hook into receive, connect and reconnect; EMCOM exemption in the text filter                                                                    | 2, then 2        |
-| 3    | Next                                                                                                                                                                                                         |
+| 3    | UI: EMCOM composer and text states, send dialog for image/file, voice dialog and player, object bubbles and transfer rows                                                                                    | 4                |
 | 4    | 4a1 keys, 4a2 proofs, 4c key file, then 4b key page and proof marks                                                                                                                                          | 3, then 1        |
 | 5    | McApp key export/import: MCProxy routes, webapp card                                                                                                                                                         | 2                |
 | 6    | Campaign-end review (finder fan-out, hostile-input lens, UI lens), fixes, docs, operator checklist                                                                                                           | reviewers        |
@@ -137,7 +139,7 @@ device in the LAN can fetch the key.
 | 0    | Chrome over AppLink: config sync completes, a chat message shows and is still there after a reload                                                                         |
 | 1    | All given vectors pass, changed bytes fail. Codec2 output equals `ref.bit` / `ref_dec.raw`. Real photos (12 MP, portrait EXIF, PNG with alpha) land under 5, 10 and 25 kB  |
 | 2    | Simulated node: STATE seen, mode 4 to 5 and back, long text in pieces, lost SENT, link dropped in the middle of a transfer in both directions, SHA-256 equal on both sides |
-| 3    | Next                                                                                                                                                                       |
+| 3    | Chrome at 390 px: mode 4 shows nothing new; mode 5: send image, voice, file, cancel, refuse; receive and play; Chrome fake microphone                                      |
 | 4    | Signature made by the app verifies in McApp code and the other way round; replay shows "old"; wrong key warns; junk proof leaves no mark                                   |
 | 5    | Two running backends. Export in app, import in McApp, and back; wrong password refused; both sign as the same key                                                          |
 | 6    | Full gate, wave 3 run repeated on the production build, no dev code in `dist`, review findings closed (at most 4 finders)                                                  |

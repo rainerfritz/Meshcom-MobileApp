@@ -3,20 +3,19 @@
 // running transfer and sent objects that are still waiting are not touched by the size rule.
 import { cleanName } from "../../mc5/transferIn";
 import { Kind } from "../../mc5/types";
-import type { Direction, StoredObject } from "../../mc5/types";
+import type { Direction, SentState, StoredObject } from "../../mc5/types";
 import { b64ToBytes, bytesToB64 } from "./b64";
 import type { Mc5Core } from "./core";
 import { intOf, strOf } from "./driver";
 import type { SqlRow } from "./driver";
 import { deleteObject, expire, makeRoom, senderOk } from "./objectRows";
 
-export type SentState = "waiting" | "done" | "refused" | "failed" | "cancelled";
+export type { SentState };
 const SENT_STATES: readonly string[] = ["waiting", "done", "refused", "failed", "cancelled"];
 export const LIST_MAX = 1000;
 export const SENT_MAX_BYTES = 100_000;
 
-/** A StoredObject plus the state of its transfer (incoming objects are always "done"). */
-export interface ObjectInfo extends StoredObject { state: SentState; reason: number }
+export type ObjectInfo = StoredObject;
 
 export interface SentInput {
   peer: string; ownCall: string; kind: Kind; format: number; name: string; data: Uint8Array;

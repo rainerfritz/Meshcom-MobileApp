@@ -1,4 +1,5 @@
-import { act, renderHook } from '@testing-library/react';
+import { createElement, useEffect } from 'react';
+import { act, render, renderHook } from '@testing-library/react';
 import ChatUnseenStore from '../../store/ChatUnseenStore';
 import { useChatScroll } from './useChatScroll';
 
@@ -225,5 +226,60 @@ describe('useChatScroll: restoreScrollPosition', () => {
     const { result } = renderHook(() => useChatScroll('DM'));
     await act(() => result.current.restoreScrollPosition('DM'));
     expect(unseen().unseenCounts.DM).toBe(4);
+  });
+});
+
+describe('useChatScroll: keyboard and seen', () => {
+  it('the keyboard keeps the newest message in view and clears the marks, also with the function of an older render', async () => {
+    const { result, rerender } = setup('DM');
+    rerender({ f: 'DM' });
+    await act(async () => { result.current.keepAtBottom(); });
+    expect(unseen().unseenCounts.DM).toBe(0);
+  });
+
+  it('the keyboard does not move somebody who reads older messages', async () => {
+    const { result, content } = setup('DM', scrolledUpEl());
+    await act(() => result.current.handleScroll());
+    await act(async () => { result.current.keepAtBottom(); });
+    expect(content.scrollToBottom).not.toHaveBeenCalled();
+    expect(unseen().unseenCounts.DM).toBe(4);
+  });
+
+  it('onSeen names the channel whose end is on the screen', async () => {
+    const onSeen = vi.fn();
+    const { result } = renderHook(() => useChatScroll('DM', onSeen));
+    await act(() => result.current.scrollToBottom());
+    expect(onSeen).toHaveBeenCalledExactlyOnceWith('DM');
+  });
+
+  it('a list that grows keeps the end in view, but not for somebody who reads older messages', async () => {
+    let grow = () => {};
+    vi.stubGlobal('ResizeObserver', class { constructor(cb: () => void) { grow = cb; } observe() {} disconnect() {} });
+    for (const [el, moved] of [[{ scrollHeight: 1000, scrollTop: 500, clientHeight: 500 }, true], [{ scrollHeight: 1000, scrollTop: 10, clientHeight: 500 }, false]] as const) {
+      const box: Scroller = { ...el };
+      const List = () => {
+        const s = useChatScroll('DM');
+        (s.contentRef as { current: unknown }).current = { getScrollElement: async () => box, scrollToBottom: vi.fn() };
+        useEffect(() => { void s.handleScroll(); });
+        return createElement('div', { ref: s.listRef });
+      };
+      ChatUnseenStore.update(s => { s.unseenCounts = { DM: 4 }; });
+      const { unmount } = render(createElement(List));
+      await act(async () => {});
+      ChatUnseenStore.update(s => { s.unseenCounts = { DM: 4 }; });
+      box.scrollHeight = 1400;
+      await act(async () => { grow(); });
+      expect(box.scrollTop).toBe(moved ? 1400 : 10);
+      expect(ChatUnseenStore.getRawState().unseenCounts.DM).toBe(4);
+      unmount();
+    }
+    vi.unstubAllGlobals();
+  });
+
+  it('nothing is marked as seen while the page is not visible', async () => {
+    const onSeen = vi.fn();
+    const { result } = renderHook(() => useChatScroll('DM', onSeen, () => false));
+    await act(() => result.current.scrollToBottom());
+    expect(onSeen).not.toHaveBeenCalled();
   });
 });

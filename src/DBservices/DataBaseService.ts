@@ -11,7 +11,7 @@ import ChatPreviewStore from "../store/ChatPreviewStore";
 import { format, sub } from "date-fns";
 import LogS from "../utils/LogService";
 import ConfigObject from "../utils/ConfigObject";
-import { PN_CORE_MASK, PN_DEDUP_WINDOW_MS, pnCore } from "../utils/PnRetry";
+import { PN_CORE_MASK, PN_DEDUP_WINDOW_MS, pnCore, stripPnSuffix } from "../utils/PnRetry";
 import SecretStore, { migrateSecrets } from "./SecretStore";
 import { withConnLock } from "./ConnLock";
 import { closeStaleMc5InLock } from "./mc5/stale";
@@ -363,13 +363,15 @@ class DatabaseService {
             // check first if we have that message alredy in the database: same sender and text with
             // either the same msgNr, or - for a DM - the same 30 bit msg_id core within the dedup window.
             // A PN retry copy carries its own msg_id (bits 10-11 flipped, see PnRetry.ts).
+            // A node that sends its buffer again right after the app has started comes before the own callsign is known:
+            // an own DM still has its {NNN ending then, the stored one has not.
             // Bound values, because msgTXT is stored in its escaped form.
             const res = await DatabaseService.db.query(
-                `SELECT id FROM TextMessages WHERE fromCall = ? AND msgTXT = ? AND (
+                `SELECT id FROM TextMessages WHERE fromCall = ? AND msgTXT IN (?, ?) AND (
                     msgNr = ?
                     OR (isDM = 1 AND isGrpMsg = 0 AND (msgNr & ${PN_CORE_MASK}) = ? AND timestamp BETWEEN ? AND ?)
                 ) LIMIT 1`,
-                [msg.fromCall, msg.msgTXT, msg.msgNr, pnCore(msg.msgNr), msg.timestamp - PN_DEDUP_WINDOW_MS, msg.timestamp + PN_DEDUP_WINDOW_MS]
+                [msg.fromCall, msg.msgTXT, msg.isDM === 1 && msg.isGrpMsg === 0 ? stripPnSuffix(msg.msgTXT) : msg.msgTXT, msg.msgNr, pnCore(msg.msgNr), msg.timestamp - PN_DEDUP_WINDOW_MS, msg.timestamp + PN_DEDUP_WINDOW_MS]
             );
             if (res.values && res.values.length > 0) {
                 LogS.log(0, 'DB Writing Txt Msg: Message already in database, msgNr: ' + msg.msgNr);

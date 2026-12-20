@@ -1,8 +1,15 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ChatUnseenStore from '../../store/ChatUnseenStore';
 
 // scrolling of the message list: jump to bottom, track the position per channel, show/hide the scroll-down button
-export function useChatScroll(activeChatFilter: string | null) {
+// onSeen: the end of this channel is on the screen, so everything in it was seen
+// isVisible: the page is shown and the app is in front; otherwise nothing on it counts as seen
+export function useChatScroll(activeChatFilter: string | null, onSeen?: (channel: string) => void, isVisible: () => boolean = () => true) {
+  const clearUnseen = (channel: string) => {
+    if (!isVisible()) return;
+    ChatUnseenStore.update(s => { s.unseenFlags = { ...s.unseenFlags, [channel]: false }; s.unseenCounts = { ...s.unseenCounts, [channel]: 0 }; });
+    onSeen?.(channel);
+  }
   // reference to the content, needed to scroll
   const contentRef = useRef<HTMLIonContentElement>(null);
   // true while the user is at the bottom of the message list - used to decide whether to auto-scroll on new messages
@@ -34,9 +41,28 @@ export function useChatScroll(activeChatFilter: string | null) {
     isAtBottomRef.current = true;
     setShowScrollDownBtn(false);
     if (activeChatFilter) {
-      ChatUnseenStore.update(s => { s.unseenFlags = { ...s.unseenFlags, [activeChatFilter]: false }; s.unseenCounts = { ...s.unseenCounts, [activeChatFilter]: 0 }; });
+      clearUnseen(activeChatFilter);
     }
   }
+
+  // the keyboard opens or closes, which changes the height of the list: keep the newest message in view, but
+  // do not move somebody who reads older messages
+  const keepAtBottom = () => {
+    if (isAtBottomRef.current) void scrollToBottom();
+  }
+
+  // the list grew under the newest message (a picture is decoded, a progress row appears): stay at the end.
+  // Marks nothing as seen, the page may be in the background.
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!listRef.current) return;
+    const observer = new ResizeObserver(() => {
+      if (!isAtBottomRef.current || isProgrammaticScroll.current) return;
+      void contentRef.current?.getScrollElement().then(el => { if (el.clientHeight > 0 && isAtBottomRef.current) el.scrollTop = el.scrollHeight; });
+    });
+    observer.observe(listRef.current);
+    return () => observer.disconnect();
+  }, [activeChatFilter]);
 
   // detect scroll position to know if the user is at the bottom, show/hide the scroll-down button and remember position per channel
   const handleScroll = async () => {
@@ -49,7 +75,7 @@ export function useChatScroll(activeChatFilter: string | null) {
     scrollPositions.current[activeChatFilter] = el.scrollTop;
     atBottomPositions.current[activeChatFilter] = atBottom;
     if (atBottom) {
-      ChatUnseenStore.update(s => { s.unseenFlags = { ...s.unseenFlags, [activeChatFilter]: false }; s.unseenCounts = { ...s.unseenCounts, [activeChatFilter]: 0 }; });
+      clearUnseen(activeChatFilter);
     }
   }
 
@@ -66,12 +92,12 @@ export function useChatScroll(activeChatFilter: string | null) {
       isAtBottomRef.current = atBottom;
       setShowScrollDownBtn(!atBottom);
       if (atBottom) {
-        ChatUnseenStore.update(s => { s.unseenFlags = { ...s.unseenFlags, [channel]: false }; s.unseenCounts = { ...s.unseenCounts, [channel]: 0 }; });
+        clearUnseen(channel);
       }
     } else {
       await scrollToBottom();
     }
   }
 
-  return { contentRef, isAtBottomRef, showScrollDownBtn, scrollToBottom, handleScroll, restoreScrollPosition };
+  return { contentRef, listRef, isAtBottomRef, showScrollDownBtn, scrollToBottom, keepAtBottom, clearUnseen, handleScroll, restoreScrollPosition };
 }

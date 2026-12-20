@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { IonButton, IonFooter, IonIcon, IonInput, IonItem, IonTextarea } from '@ionic/react';
 import { caretForwardCircle, star } from 'ionicons/icons';
 import { MAX_CHAR_CALLSIGN, MAX_CHAR_TEXTINPUT } from './chatUtils';
@@ -17,11 +17,17 @@ interface ComposerProps {
   onTextInput: () => void;
   onOpenFavourites: () => void;
   onSend: () => void;
+  // MeshCom 5: row above the input (attach, priority) and the longest text the node takes
+  tools?: ReactNode;
+  // MeshCom 5: the attach menu with its dialogs; stays mounted so that an open dialog survives a loss of the link
+  attach?: ReactNode;
+  maxChars?: number;
 }
 
 // footer: optional To Callsign field, message textarea with byte counter and the send button
-const Composer: React.FC<ComposerProps> = ({ shCallsign, toCallsign, bleConnected, callsignInputRef, textAreaInputRef, msgBytes, msgMaxBytes, onCallsignInput, onTextInput, onOpenFavourites, onSend }) => (
+const Composer: React.FC<ComposerProps> = ({ shCallsign, toCallsign, bleConnected, callsignInputRef, textAreaInputRef, msgBytes, msgMaxBytes, onCallsignInput, onTextInput, onOpenFavourites, onSend, tools, attach, maxChars = MAX_CHAR_TEXTINPUT }) => (
   <IonFooter>
+    <div className="mc5-tools">{attach}{tools}</div>
     <div className="send-text">
 
       <div className='input_bar'>
@@ -52,7 +58,7 @@ const Composer: React.FC<ComposerProps> = ({ shCallsign, toCallsign, bleConnecte
               autoCorrect='on' 
               spellcheck={true} 
               autoGrow={false} 
-              maxlength={MAX_CHAR_TEXTINPUT} 
+              maxlength={maxChars} 
               rows={1}
               placeholder='Type Message'
               onIonInput={() => onTextInput()}

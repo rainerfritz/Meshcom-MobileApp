@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useCallback, useRef } from 'react';
 
 export const MIN_PRESS_TIME = 1000; //ms
 
@@ -7,14 +7,16 @@ export const MIN_PRESS_TIME = 1000; //ms
 export function useLongPress(onLongPress: (msgNr: number) => void) {
   // must be a ref (not a plain variable) so it survives re-renders between touchstart and touchend
   const btnpresstime = useRef<number>(0);
+  const latest = useRef(onLongPress);
+  latest.current = onLongPress;
 
-  const handleButtonPress = () => {
+  const handleButtonPress = useCallback(() => {
     btnpresstime.current = Date.now();
     console.log("Long Press time start: " + btnpresstime.current);
-  }
+  }, []);
 
   // check how long clicked on a message to show options
-  const handleButtonRelease = (msgNr: number) => {
+  const handleButtonRelease = useCallback((msgNr: number) => {
 
     const btnstop = Date.now();
     const difftime = btnstop - btnpresstime.current;
@@ -23,9 +25,9 @@ export function useLongPress(onLongPress: (msgNr: number) => void) {
 
     if (difftime >= MIN_PRESS_TIME) { // is click
       console.log('selected msgnr: ' + msgNr);
-      onLongPress(msgNr);
+      latest.current(msgNr);
     }
-  }
+  }, []);
 
   return { handleButtonPress, handleButtonRelease };
 }

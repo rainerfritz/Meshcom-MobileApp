@@ -1,4 +1,4 @@
-import type { MutableRefObject } from 'react';
+import type { Priority } from '../../mc5/types';
 import type { MsgType } from '../../utils/AppInterfaces';
 import type { TextFilter } from '../../DBservices/DataBaseService';
 
@@ -26,26 +26,11 @@ export const hasActiveFilter = (
   return globalBlocked.length > 0 || chBlocked.length > 0 || globalText.length > 0 || chText.length > 0;
 }
 
-// check if timestamps of two text messages have midnight in between to show date
-// (lastMsgTime is updated as a side effect, the caller owns the ref)
-export const checkMidnight = (msg: MsgType, lastMsgTime: MutableRefObject<number>) => {
+// whether two times are on the same local day; a date panel stands where they are not
+export const sameDay = (a: number, b: number): boolean => new Date(a).toDateString() === new Date(b).toDateString();
 
-  const day_msg = new Date(msg.timestamp);
-  const day_last = new Date(lastMsgTime.current);
-
-  if(day_msg.getDate() !== day_last.getDate()){
-    lastMsgTime.current = msg.timestamp;
-    return true;
-  } else {
-    return false;
-  }
-}
-
-// return the date panel
-export const getLocalDate = (msg: MsgType): string => {
-  const localDateString: string = new Date(msg.timestamp).toLocaleDateString();
-  return localDateString;
-}
+// text of the date panel
+export const getLocalDate = (at: number): string => new Date(at).toLocaleDateString();
 
 // switch message type - own vs. received (all channel types look the same when received)
 export const msgType = (msg_: MsgType, ownCall: string) => {
@@ -66,4 +51,19 @@ export const notifyChannel = (isDM: number, isGrpMsg: number, grpNum: number): s
     msgType = grpNum.toString();
   }
   return msgType;
+}
+
+// what keeps a text from being sent, as header and words for the alert; null: send it
+export const sendProblem = (p: {
+  text: string; dest: string; toField: boolean; priority: Priority; emcomAvailable: boolean;
+}): [string, string] | null => {
+  const command = p.text.startsWith("--");
+  // a direct message without a callsign would go to all stations
+  if (p.toField && p.dest === "" && !command)
+    return ["No callsign", 'Enter the callsign this message goes to. Use the chat "To All Channel" to write to everybody.'];
+  if (p.priority > 0 && command) return ["Not sent as EMCOM", "Commands for the node cannot be sent as EMCOM."];
+  // the node has left MeshCom 5 while the message was written: never send it as a normal one without asking
+  if (p.priority > 0 && !p.emcomAvailable)
+    return ["Not sent as EMCOM", "The node does not listen for MeshCom 5 at the moment. Switch back to a normal message to send it anyway."];
+  return null;
 }
