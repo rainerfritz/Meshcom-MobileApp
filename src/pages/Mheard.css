@@ -37,6 +37,12 @@
   min-width: 0;
 }
 
+/* a yes/no attribute shown only when set: bold name, no value */
+.mh-flag {
+  font-weight: 700;
+  color: var(--mc-text);
+}
+
 .mh-stat {
   background: var(--mc-surface-2);
   border-radius: 14px;
