@@ -1,33 +1,13 @@
 # Backlog
 
-## 1. Pull request with the MeshCom 5 changes to upstream
+## 1. Pull request with the MeshCom 5 changes to upstream: done
 
-**State (2026-12-21): `dk5en-dev` exists in `rainerfritz/Meshcom-MobileApp`, created from `main` at `ad3dbbb` (release 4.31). The pull request `feat/mc5-dev` into `dk5en-dev` is open in the same repository.**
+**Done (2026-12-21): pull request 12 (`feat/mc5-dev` into `dk5en-dev`) is merged in `rainerfritz/Meshcom-MobileApp`, merge commit `162195a`. `main` is unchanged at `ad3dbbb` (release 4.31).**
 
-Goal: Rainer gets all MeshCom 5 changes in `dk5en-dev`. His `main` is not changed.
-
-Facts:
-
-- DK5EN has write access to the upstream repository since 2026-12-21.
-- Remotes: `origin` is upstream, `fork` is `DK5EN/Meshcom-MobileApp`. `feat/mc5-dev` lives in `origin` (decided 2026-12-21), not in `fork`.
-- `feat/mc5-dev` contains upstream `main` up to `ad3dbbb` (release 4.31).
-- Decided: one pull request for everything, the single commits stay, `docs/mc5/plan.md` stays as decision record.
-
-Start: the operator says that the branch exists. That is the go for steps 1 to 5.
-
-1. `git fetch origin`. Check that `origin/dk5en-dev` exists and compare it with `feat/mc5-dev`. If it does not exist, stop and say so.
-2. If `origin/dk5en-dev` has new commits, merge it into `feat/mc5-dev`. Solve conflicts and update the base named in `CHANGELOG.md`.
-3. Run all checks: `npx tsc --noEmit`, `npx eslint src`, `npx vitest run`, `npm run build`, `npm audit`. Update the numbers in `CHANGELOG.md` if they changed.
-4. Push: `git push origin feat/mc5-dev`.
-5. Open the pull request with base `dk5en-dev`, never `main`:
-   `gh pr create -R rainerfritz/Meshcom-MobileApp --base dk5en-dev --head feat/mc5-dev`. Then check the base, the list of commits and that it can be merged.
-
-The description is in German and made from `CHANGELOG.md`. It must name:
-
-- what is new, and that nothing is visible while the node listens in MeshCom 4
-- what is not tested: phones, native builds, a real node, radio (`docs/mc5/operator-checklist.md`)
-- the open question of the Codec2 licence (LGPL 2.1), to be settled before a store release
-- that lint fixes, the split of `Chat.tsx` and `MessageHandler.ts` and the dependency updates are part of it, because MeshCom 5 builds on them
+- `dk5en-dev` was created from `main` at `ad3dbbb`. Whether and when it goes into `main` is up to Rainer.
+- One pull request for everything, merged with a merge commit, so the single commits stay. `docs/mc5/plan.md` stays as decision record.
+- DK5EN has write access to the upstream repository since 2026-12-21. Remotes: `origin` is upstream, `fork` is `DK5EN/Meshcom-MobileApp`. `feat/mc5-dev` lives in `origin`.
+- Follow-up changes: a new branch from `origin/dk5en-dev`, pull request into `dk5en-dev`, never into `main`.
 
 ## 2. Tests on phones and radio
 
