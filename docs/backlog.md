@@ -2,15 +2,15 @@
 
 ## 1. Pull request with the MeshCom 5 changes to upstream
 
-**State (2026-12-20): waits for the branch `dk5en-dev` in `rainerfritz/Meshcom-MobileApp`. Everything else is ready on the local branch `feat/mc5-dev`.**
+**State (2026-12-21): `dk5en-dev` exists in `rainerfritz/Meshcom-MobileApp`, created from `main` at `ad3dbbb` (release 4.31). The pull request `feat/mc5-dev` into `dk5en-dev` is open in the same repository.**
 
 Goal: Rainer gets all MeshCom 5 changes in `dk5en-dev`. His `main` is not changed.
 
 Facts:
 
-- DK5EN has only read access to the upstream repository. Rainer creates `dk5en-dev` from `main`, or gives write access.
-- Remotes: `origin` is upstream, `fork` is `DK5EN/Meshcom-MobileApp`. Push only to `fork`.
-- `feat/mc5-dev` contains upstream `main` up to `755b25a` (with pull request 11, sensors).
+- DK5EN has write access to the upstream repository since 2026-12-21.
+- Remotes: `origin` is upstream, `fork` is `DK5EN/Meshcom-MobileApp`. `feat/mc5-dev` lives in `origin` (decided 2026-12-21), not in `fork`.
+- `feat/mc5-dev` contains upstream `main` up to `ad3dbbb` (release 4.31).
 - Decided: one pull request for everything, the single commits stay, `docs/mc5/plan.md` stays as decision record.
 
 Start: the operator says that the branch exists. That is the go for steps 1 to 5.
@@ -18,9 +18,9 @@ Start: the operator says that the branch exists. That is the go for steps 1 to 5
 1. `git fetch origin`. Check that `origin/dk5en-dev` exists and compare it with `feat/mc5-dev`. If it does not exist, stop and say so.
 2. If `origin/dk5en-dev` has new commits, merge it into `feat/mc5-dev`. Solve conflicts and update the base named in `CHANGELOG.md`.
 3. Run all checks: `npx tsc --noEmit`, `npx eslint src`, `npx vitest run`, `npm run build`, `npm audit`. Update the numbers in `CHANGELOG.md` if they changed.
-4. Push: `git push fork feat/mc5-dev`.
+4. Push: `git push origin feat/mc5-dev`.
 5. Open the pull request with base `dk5en-dev`, never `main`:
-   `gh pr create -R rainerfritz/Meshcom-MobileApp --base dk5en-dev --head DK5EN:feat/mc5-dev`. Then check the base, the list of commits and that it can be merged.
+   `gh pr create -R rainerfritz/Meshcom-MobileApp --base dk5en-dev --head feat/mc5-dev`. Then check the base, the list of commits and that it can be merged.
 
 The description is in German and made from `CHANGELOG.md`. It must name:
 

@@ -80,8 +80,11 @@ const Info: React.FC = () => {
   const {sendTxtCmdNode, updateDevID, updateBLEConnected} = useBLE();
 
   // update info page with interval when page is active
-  const updateInterval = 4000; // ms
+  // first command 1 s after entering the tab, so the view can render first, then one command every 3.5 s
+  const firstUpdateDelay = 1000; // ms
+  const updateInterval = 3500; // ms
   const updateTimerRef = useRef<number>(0);
+  const firstUpdateRef = useRef<number>(0);
 
   // update commands to the phone so we get the jsons etc
   const cmds = ["--info", "--pos", "--wx", "--seset"];
@@ -125,25 +128,31 @@ const Info: React.FC = () => {
   // starts the update timer. The conditions are owned by the effect above.
   const startUpdtTimer = () => {
 
-    // clear timer if it is running
-    if (updateTimerRef.current) {
-      window.clearInterval(updateTimerRef.current);
-    }
+    // clear timers if they are running
+    window.clearTimeout(firstUpdateRef.current);
+    window.clearInterval(updateTimerRef.current);
 
-    updateTimerRef.current = window.setInterval(() => {
+    const sendNextCmd = () => {
       console.log('Info Tab: updateTimer ');
       if(cmd_index.current >= cmds.length) cmd_index.current = 0;
       // send the command via BLE
       sendTxtCmdNode(cmds[cmd_index.current]);
       // update index
       cmd_index.current = (cmd_index.current + 1) % cmds.length;
-    }, updateInterval);
+    };
+
+    // first command after a short delay, then the commands one after the other
+    firstUpdateRef.current = window.setTimeout(() => {
+      sendNextCmd();
+      updateTimerRef.current = window.setInterval(sendNextCmd, updateInterval);
+    }, firstUpdateDelay);
   }
 
 
   // clear the update timer
   const clearUpdtTimer = () => {
     //console.log('Info Tab: Clearing Update Timer');
+    window.clearTimeout(firstUpdateRef.current);
     window.clearInterval(updateTimerRef.current);
     cmd_index.current = 0;
   }

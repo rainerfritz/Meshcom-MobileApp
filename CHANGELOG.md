@@ -17,7 +17,7 @@
 - **Data:** messages, settings and paired nodes stay. MeshCom 5 data has its own database file.
 - **New plugins:** keep-awake, filesystem and share. Run `npm ci && npm run build && npx cap sync`, then `pod install` in `ios/App`.
 - **New permissions:** microphone for voice messages. On iOS also the camera and saving photos.
-- **Based on:** `main` at `755b25a`, with position precision, the firmware 4.41a sensor keys, the log window fix and the sensor validity of pull request 11.
+- **Based on:** `main` at `ad3dbbb` (release 4.31), with position precision, the firmware 4.41a sensor keys, the log window fix and the sensor validity of pull request 11.
 
 ### New
 
@@ -58,7 +58,7 @@
 
 ### Verification
 
-- **Passed on 2026-12-20, with `main` merged:** type check, lint, 1,960 tests and the web build. `npm audit` reports 0 vulnerabilities.
+- **Passed on 2026-12-21, with `main` 4.31 merged:** type check, lint, 1,960 tests and the web build. `npm audit` reports 0 vulnerabilities.
 - **Tried in Chrome against the simulated node, before `main` was merged:** texts, transfers with a dropped connection, all signature marks, and switching the node between MeshCom 4 and 5.
 
 ### Known gaps

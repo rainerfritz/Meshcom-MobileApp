@@ -86,9 +86,9 @@ const Mheard = () => {
                                         <span className="mc-label">Hears me</span>
                                         <span className="mc-value">{mhs.mh_hm} dB</span>
                                     </div>}
+                                    {/*flag without a value: bold label alone, it keeps its grid cell and stays left in it*/}
                                     {mhs.mh_gw === 1 && <div className="mh-pair">
-                                        <span className="mc-label">Gateway</span>
-                                        <span className="mc-value">Yes</span>
+                                        <span className="mh-flag">Gateway</span>
                                     </div>}
                                 </div>
                             </div>
