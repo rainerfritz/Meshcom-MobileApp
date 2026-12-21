@@ -1,6 +1,6 @@
 import { IonButton, IonContent, IonHeader, IonPage, IonTitle, IonToolbar,
   IonAlert, useIonViewDidEnter, isPlatform, IonLoading, IonModal,
-IonButtons, IonList, IonItem, IonLabel, IonInput, IonIcon, IonText,
+IonButtons, IonItem, IonLabel, IonInput, IonIcon, IonText,
 IonToggle, IonSpinner, IonSegment, IonSegmentButton} from '@ionic/react';
 import { keyOutline, trashOutline, checkmarkCircle, closeCircle, radioOutline, bluetoothOutline, wifiOutline } from 'ionicons/icons';
 
@@ -8,19 +8,17 @@ import './Connect.css';
 
 
 import { useEffect, useRef, useState } from 'react';
-import { BleClient, numbersToDataView, numberToUUID, ScanResult } from '@capacitor-community/bluetooth-le';
+import { BleClient, ScanResult } from '@capacitor-community/bluetooth-le';
 import {useBLE} from '../hooks/BleHandler';
 import { useMSG } from '../hooks/MessageHandler';
 import { DevIDStore } from '../store';
-import { useStoreState } from 'pullstate';
-import { getDevID, getRedirChatStore, getShouldConfStore, getConfigStore } from '../store/Selectors';
 import { useNavigate, useLocation } from "react-router-dom";
 import ShouldConfStore from '../store/ShouldConfNode';
 import RedirectChatStore from '../store/RedirectChat';
 import PlatformStore from '../store/PlatformStore';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import ConfigStore from '../store/ConfStore';
-import { ConfType, MheardType } from '../utils/AppInterfaces';
+import { ConfType } from '../utils/AppInterfaces';
 import { AlertCard } from '../components/AlertCard';
 import { SignalBars } from '../components/SignalBars';
 import { compareBleNodes, bleNodeCallsign } from '../utils/Callsign';
@@ -66,6 +64,7 @@ import AutoReconnectManager, { ReconnectProbe, advertHits, trimAdvertTimes } fro
 import ReconnectStore from '../store/ReconnectStore';
 import { markConnected } from '../utils/ReconnectPersist';
 import PinPromptStore from '../store/PinPromptStore';
+import { mc5Frame, mc5HelloSent } from '../mc5/app';
 import { isPinRejectDrop, pinRejectText } from '../utils/PinReject';
 import { APP_SETTING_AUTO_RECONNECT, APP_SETTING_LAST_DEVICE } from '../utils/AppSettingKeys';
 
@@ -87,6 +86,10 @@ interface ScanEntry {
 }
 
 
+// message of a caught value, undefined if it carries none
+const errMessage = (error: unknown): string | undefined =>
+  typeof error === "object" && error !== null && "message" in error && typeof error.message === "string" ? error.message : undefined;
+
 const Tab1: React.FC = () => {
 
 
@@ -102,8 +105,6 @@ const Tab1: React.FC = () => {
 
   const RAK_BLE_UART_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
   const RAK_BLE_UART_RXCHAR = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
-  const RAK_BLE_UART_TXCHAR = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
-  const LEGACY_DFU_SERVICE = '00001530-1212-efde-1523-785feabcd123';
   const BLE_CONNECT_TIMEOUT = 15000; // connect timeout of a manual connect
   const REC_CONNECT_TIMEOUT = 10000; // connect timeout inside a reconnect cycle, the node was heard just before
   const ANDROID_GATT_RETRY_DELAY = 1500; // android: pause before the one silent retry of a manual connect that failed with GATT 133
@@ -125,7 +126,6 @@ const Tab1: React.FC = () => {
   const connInProgress = useRef<boolean>(false);  // Flag to avoid multiple connect attempts
   const bleConnT0 = useRef<number | null>(null);  // start time of the last connect attempt (BLE diagnostics)
   const lastBleDiscoTs = useRef<number | null>(null);  // time of the last BLE disconnect, used for the reconnect delay
-  const ble_scan_devices_filtered = useRef<ScanRes[]>([]); // filtered scan devices for MC only
 
   // live scan: results are collected in a map by device ID and published to the list once a second
   const scan_map = useRef<Map<string, ScanEntry>>(new Map());
@@ -216,10 +216,10 @@ const Tab1: React.FC = () => {
 
   // send and parse message functions
   const {sendDV, sendTxtCmdNode, updateDevID, updateBLEConnected, syncTimestampToDevice} = useBLE();
-  const {parseMsg, convBARRtoStr, resetNodeCall} = useMSG();
+  const {parseMsg, resetNodeCall} = useMSG();
 
   // phonegps hook
-  const {getGpsLocation, setCurrPosGPS} = usePhoneGps();
+  const {setCurrPosGPS} = usePhoneGps();
 
   const navigate = useNavigate();
 
@@ -988,6 +988,7 @@ const Tab1: React.FC = () => {
   // One frame from the node, whatever link it came over: parse it, store messages and positions, update MHeard
   const onNodeFrame = (value: DataView) => {
     rxSinceHello.current = true;
+    if (mc5Frame(value)) return;
     parseMsg(value).then(async (res) => {
       if (res !== undefined && 'msgTXT' in res) {
         // escape all quotation marks
@@ -1140,8 +1141,8 @@ const Tab1: React.FC = () => {
         try {
           await BleClient.disconnect(devID);
           bleDiag("pre-connect disconnect ok (" + (Date.now() - tDisco) + " ms)");
-        } catch (error: any) {
-          bleDiag("pre-connect disconnect failed after " + (Date.now() - tDisco) + " ms: " + error?.message + " - continuing with connect");
+        } catch (error: unknown) {
+          bleDiag("pre-connect disconnect failed after " + (Date.now() - tDisco) + " ms: " + errMessage(error) + " - continuing with connect");
         }
       }
 
@@ -1150,10 +1151,10 @@ const Tab1: React.FC = () => {
       bleDiag("BleClient.connect called");
       try {
         await BleClient.connect(devID, (deviceId) => onDisconnect(deviceId),{timeout:connectTimeout});
-      } catch (error: any) {
+      } catch (error: unknown) {
         // android: status 133 (GATT_ERROR) is the generic "connection setup failed", a second try mostly works.
         // Only the manual connect retries here, a reconnect cycle has its own attempts.
-        const gattError133 = String(error?.message ?? "").includes("133");
+        const gattError133 = String(errMessage(error) ?? "").includes("133");
         if (!(pltfrm.current === "android" && !auto && gattError133)) {
           throw error;
         }
@@ -1265,6 +1266,7 @@ const Tab1: React.FC = () => {
         try{
           await sendDV(hello_view, devID);
           phase = "done";
+          mc5HelloSent();
           bleDiag("hello sent, setup complete");
         } catch (error) {
           bleDiag("sending hello failed: " + error);
@@ -1278,6 +1280,8 @@ const Tab1: React.FC = () => {
             setShLoadConf(false);
             // a reconnect cycle starts clean: the half set up link is dropped, the cycle tries again
             if (auto) doDisco(devID);
+          } else {
+            mc5HelloSent();
           }
           return;
         }
@@ -1305,12 +1309,12 @@ const Tab1: React.FC = () => {
 
       return setupOk;
 
-    } catch (error: any) {
+    } catch (error: unknown) {
 
-      LogS.log(1,"Error on connect: " + error.message);
-      bleDiag("connect failed in phase '" + phase + "': " + error.message);
+      LogS.log(1,"Error on connect: " + errMessage(error));
+      bleDiag("connect failed in phase '" + phase + "': " + errMessage(error));
 
-      const errmsg_str:string = error.message;
+      const errmsg_str:string = errMessage(error) ?? "";
 
       setConnecting(false);
 
@@ -1442,10 +1446,10 @@ const Tab1: React.FC = () => {
       // Manual disconnect was triggered
       // reset config parameter in state
       ConfigStore.update(s => {
-        s.config.callSign = "XX",
-          s.config.lat = 48.2098,
-          s.config.lon = 16.3708,
-          s.config.alt = 0
+        s.config.callSign = "XX";
+          s.config.lat = 48.2098;
+          s.config.lon = 16.3708;
+          s.config.alt = 0;
       });
     }
 
@@ -1569,6 +1573,7 @@ const Tab1: React.FC = () => {
     startConfigSyncWatch(link.id);
     try {
       await sendDV(await buildHello(link.id), link.id);
+      mc5HelloSent();
     } catch (error) {
       LogS.log(1, "[APPLINK] sending hello failed: " + error);
     }
@@ -1851,8 +1856,8 @@ const Tab1: React.FC = () => {
       BLEconnStore.update(s => {
         s.ble_connected = false;
       });
-    } catch (error: any) {
-      console.error("Error on Disconnect: " + error.message);
+    } catch (error: unknown) {
+      console.error("Error on Disconnect: " + errMessage(error));
 
       // disconnect attempt failed - onDisconnect() won't fire to reset these, so reset them here
       // to avoid leaving a stuck manual-disconnect flag that would suppress a later real disconnect alert
@@ -1862,7 +1867,7 @@ const Tab1: React.FC = () => {
       });
 
       // convert the error message to string
-      const err_msg = error.message.toString();
+      const err_msg = (errMessage(error) ?? "").toString();
       // reboot the node if the callsign is not set. BLE Authentication Error. 
       if (config_s.callSign === "XX0XXX-00" || config_s.callSign === "" || err_msg.includes("Authentication")) {
         // alert the user
@@ -1873,7 +1878,7 @@ const Tab1: React.FC = () => {
         sendTxtCmdNode("--reboot");
       } else {
         setAlHeader("Error on Disconnect!");
-        setAlMsg(error.message);
+        setAlMsg(err_msg);
         setShAlertCard(true);
       }
     }
@@ -2056,7 +2061,7 @@ const Tab1: React.FC = () => {
             buttons={[
               {
                 text: "OK",
-                handler: (redirect) => {
+                handler: () => {
                   redirectConfig();
                 },
               },

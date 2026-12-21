@@ -2,7 +2,6 @@ import { Navigate, Route } from 'react-router-dom';
 import {
   IonApp,
   IonIcon,
-  IonLabel,
   IonRouterOutlet,
   IonTabBar,
   IonTabButton,
@@ -61,6 +60,11 @@ import ChatUnseenStore from './store/ChatUnseenStore';
 import ChatViewStore from './store/ChatViewStore';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import NodeInfoStore from './store/NodeInfoStore';
+import Mc5Store from './store/Mc5Store';
+import Mc5Keys from './pages/Mc5Keys';
+import { SignNotices } from './components/mc5/SignNotices';
+import { loadSignSwitch } from './mc5/signSwitch';
+import DatabaseService from './DBservices/DataBaseService';
 import ReconnectStore from './store/ReconnectStore';
 import LanLinkStore from './store/LanLinkStore';
 import { APP_SETTING_AUTO_RECONNECT, APP_SETTING_LAST_DEVICE, APP_SETTING_WAS_CONNECTED } from './utils/AppSettingKeys';
@@ -81,7 +85,9 @@ const Appl: React.FC = () => {
     const unseenFlags = ChatUnseenStore.useState(s => s.unseenFlags);
     const nodeGroups = NodeInfoStore.useState(s => [s.infoData.GCB0, s.infoData.GCB1, s.infoData.GCB2, s.infoData.GCB3, s.infoData.GCB4, s.infoData.GCB5].join(','));
     const visibleChatKeys = ["ALL", "DM", ...nodeGroups.split(',').filter(g => g !== '0' && g !== '')];
-    const hasUnseenChat = visibleChatKeys.some(k => unseenFlags[k]);
+    // an image, voice message or file nobody has looked at yet (MeshCom 5)
+    const hasUnseenObject = Mc5Store.useState(s => s.objects.some(o => o.direction === 1 && !o.seen && !DatabaseService.isBlocked(o.peer.toUpperCase(), "DM")));
+    const hasUnseenChat = hasUnseenObject || visibleChatKeys.some(k => unseenFlags[k]);
 
     // a chat is open on the Chat tab: no router swipe back, the swipe goes back to the chat list
     const inChatView = ChatViewStore.useState(s => s.inChatView);
@@ -109,6 +115,8 @@ const Appl: React.FC = () => {
       await DataBaseService.initializeDatabase();
       // the LAN card may have read its saved nodes before the DB (and the LanNodes table) was ready: reload them
       LanLinkStore.update(s => { s.savedVersion++; });
+
+      loadSignSwitch().catch(() => undefined);
 
       // auto reconnect setting and the last node. Off, unless the user switched it on
       try {
@@ -153,6 +161,7 @@ const Appl: React.FC = () => {
     <IonReactRouter>
       <BleDiscoAlert />
       <ReconnectBanner />
+      <SignNotices />
       <IonTabs>
         <IonRouterOutlet swipeGesture={Capacitor.getPlatform() === 'ios' && !inChatView}>
           <Route path="/connect" element={<PageErrorBoundary name="Connect"><Tab1 /></PageErrorBoundary>} />
@@ -161,6 +170,7 @@ const Appl: React.FC = () => {
           <Route path="/map" element={<PageErrorBoundary name="Map"><Map /></PageErrorBoundary>} />
           <Route path="/mheard" element={<PageErrorBoundary name="MHeard"><Mheard /></PageErrorBoundary>} />
           <Route path="/info" element={<PageErrorBoundary name="Info"><Info /></PageErrorBoundary>} />
+          <Route path="/mc5keys" element={<PageErrorBoundary name="Signature keys"><Mc5Keys /></PageErrorBoundary>} />
           <Route path="/" element={<Navigate to="/connect" replace />} />
         </IonRouterOutlet>
         <IonTabBar slot="bottom">

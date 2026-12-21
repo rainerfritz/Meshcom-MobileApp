@@ -11,9 +11,11 @@ import ChatPreviewStore from "../store/ChatPreviewStore";
 import { format, sub } from "date-fns";
 import LogS from "../utils/LogService";
 import ConfigObject from "../utils/ConfigObject";
-import { PN_CORE_MASK, PN_DEDUP_WINDOW_MS, pnCore } from "../utils/PnRetry";
+import { PN_CORE_MASK, PN_DEDUP_WINDOW_MS, pnCore, stripPnSuffix } from "../utils/PnRetry";
 import SecretStore, { migrateSecrets } from "./SecretStore";
 import { withConnLock } from "./ConnLock";
+import { closeStaleMc5InLock } from "./mc5/stale";
+import { stripEmcom } from "../mc5/rawText";
 
 // a single text filter entry: matches a message's text either exactly or as a substring
 export interface TextFilter {
@@ -22,10 +24,24 @@ export interface TextFilter {
     matchType: 'exact' | 'contains';
 }
 
+// columns of a ChatSettings row as read back by the queries below
+interface ChatSettingsRow {
+    channel: string;
+    audioEnabled?: number;
+    blockedCallsigns?: string | null;
+    textFilters?: string | null;
+}
+
 
 class DatabaseService {
 
     static connection: SQLiteConnection | null = null;
+
+    // the one SQLiteConnection object of the app: a second one would make the plugin drop the databases of the first
+    static getConnection(): SQLiteConnection {
+        if (DatabaseService.connection === null) DatabaseService.connection = new SQLiteConnection(CapacitorSQLite);
+        return DatabaseService.connection;
+    }
     static db: SQLiteDBConnection | null = null;
     static dbName = 'meshcom.db';
     static isInit = false;
@@ -347,13 +363,15 @@ class DatabaseService {
             // check first if we have that message alredy in the database: same sender and text with
             // either the same msgNr, or - for a DM - the same 30 bit msg_id core within the dedup window.
             // A PN retry copy carries its own msg_id (bits 10-11 flipped, see PnRetry.ts).
+            // A node that sends its buffer again right after the app has started comes before the own callsign is known:
+            // an own DM still has its {NNN ending then, the stored one has not.
             // Bound values, because msgTXT is stored in its escaped form.
             const res = await DatabaseService.db.query(
-                `SELECT id FROM TextMessages WHERE fromCall = ? AND msgTXT = ? AND (
+                `SELECT id FROM TextMessages WHERE fromCall = ? AND msgTXT IN (?, ?) AND (
                     msgNr = ?
                     OR (isDM = 1 AND isGrpMsg = 0 AND (msgNr & ${PN_CORE_MASK}) = ? AND timestamp BETWEEN ? AND ?)
                 ) LIMIT 1`,
-                [msg.fromCall, msg.msgTXT, msg.msgNr, pnCore(msg.msgNr), msg.timestamp - PN_DEDUP_WINDOW_MS, msg.timestamp + PN_DEDUP_WINDOW_MS]
+                [msg.fromCall, msg.msgTXT, msg.isDM === 1 && msg.isGrpMsg === 0 ? stripPnSuffix(msg.msgTXT) : msg.msgTXT, msg.msgNr, pnCore(msg.msgNr), msg.timestamp - PN_DEDUP_WINDOW_MS, msg.timestamp + PN_DEDUP_WINDOW_MS]
             );
             if (res.values && res.values.length > 0) {
                 LogS.log(0, 'DB Writing Txt Msg: Message already in database, msgNr: ' + msg.msgNr);
@@ -575,21 +593,17 @@ class DatabaseService {
     }
 
     private static async doCheckDbConn() {
-        // do we have a sqlite connection object?
-        if(DatabaseService.connection === null) {
-            LogS.log(0, 'DB - No connection object. Crating a new one');
-            const sqlite = new SQLiteConnection(CapacitorSQLite);
-            DatabaseService.connection = sqlite as SQLiteConnection; // Cast to SQLiteConnection
-        }
+        const connection = DatabaseService.getConnection();
         // the secrets database is set up first: making its key closes all connections of the plugin
-        await SecretStore.setup(DatabaseService.connection);
-        const connection = DatabaseService.connection;
+        await SecretStore.setup(connection);
         await withConnLock(() => DatabaseService.connectMainDb(connection));
     }
 
     // connection of the main database, under the connection lock: the consistency check below must not run while
     // the secrets database is making its connection (see ConnLock)
     private static async connectMainDb(connection: SQLiteConnection) {
+        // meshcom_mc5: a connection left by a web view that died in a transaction would be dropped open (once per run)
+        await closeStaleMc5InLock(connection);
         // check if we have connection
         const retCC = (await connection.checkConnectionsConsistency()).result;
         const conn = (await connection.isConnection(DatabaseService.dbName, false)).result;
@@ -1030,7 +1044,7 @@ class DatabaseService {
             try {
                 const res = await DatabaseService.db.query('SELECT * FROM ChatSettings;');
                 if (res.values) {
-                    res.values.forEach((row: any) => {
+                    res.values.forEach((row: ChatSettingsRow) => {
                         audioFlags[row.channel] = row.audioEnabled === 1;
                         blockedCallsigns[row.channel] = row.blockedCallsigns ? row.blockedCallsigns.split(',').filter((c: string) => c.length > 0) : [];
                         textFilters[row.channel] = DatabaseService.parseTextFilters(row.textFilters);
@@ -1067,7 +1081,7 @@ class DatabaseService {
             try {
                 const res = await DatabaseService.db.query('SELECT channel, blockedCallsigns FROM ChatSettings;');
                 if (res.values) {
-                    res.values.forEach((row: any) => {
+                    res.values.forEach((row: ChatSettingsRow) => {
                         DatabaseService.blockedCache[row.channel] = row.blockedCallsigns ? row.blockedCallsigns.split(',').filter((c: string) => c.length > 0) : [];
                     });
                 }
@@ -1159,7 +1173,7 @@ class DatabaseService {
             try {
                 const res = await DatabaseService.db.query('SELECT channel, textFilters FROM ChatSettings;');
                 if (res.values) {
-                    res.values.forEach((row: any) => {
+                    res.values.forEach((row: ChatSettingsRow) => {
                         DatabaseService.textFilterCache[row.channel] = DatabaseService.parseTextFilters(row.textFilters);
                     });
                 }
@@ -1170,7 +1184,9 @@ class DatabaseService {
     }
 
     // check whether a message's text matches a text filter, globally or for a specific channel
+    // An emergency text (EMCOM marker at its start) is never hidden by a text filter; blocking a callsign still hides it.
     static isTextFiltered(msgTxt: string, channelKey: string): boolean {
+        if (stripEmcom(msgTxt).priority > 0) return false;
         const matches = (filters: TextFilter[]) => filters.some(f => f.matchType === 'exact' ? msgTxt === f.text : msgTxt.includes(f.text));
         const global = DatabaseService.textFilterCache['GLOBAL'] || [];
         if (matches(global)) return true;

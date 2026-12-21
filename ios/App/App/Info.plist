@@ -51,6 +51,12 @@
         <array>
             <string>bluetooth-central</string>
         </array>
+        <key>NSMicrophoneUsageDescription</key>
+        <string>The app records voice messages that you send to another station over MeshCom. It records only while the recording screen is open.</string>
+        <key>NSPhotoLibraryAddUsageDescription</key>
+        <string>The app saves a received picture to your photos when you choose "Save Image" while sharing it.</string>
+        <key>NSCameraUsageDescription</key>
+        <string>The app takes photos that you send to another station over MeshCom.</string>
         <key>NSLocationWhenInUseUsageDescription</key>
         <string>Our app uses geolocation to set location on bluetooth connected microcontrollers</string>
         <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

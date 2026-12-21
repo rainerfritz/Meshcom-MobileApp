@@ -4,7 +4,7 @@ import { IonButton, IonButtons, IonContent, IonHeader, IonIcon, IonItem, IonLabe
 import { locationOutline, thermometerOutline, hardwareChipOutline } from 'ionicons/icons';
 import { useLocation } from 'react-router-dom';
 import { useStoreState } from 'pullstate';
-import { getConfigStore, getGpsData, getSensorSettings, getWxData, getDevID, getBLEconnStore, getAppActiveState } from '../store/Selectors';
+import { getConfigStore, getGpsData, getSensorSettings, getWxData, getDevID } from '../store/Selectors';
 import ConfigStore from '../store/ConfStore';
 import { ConfType, GpsData, WxData, SensorSettings, SensorSettingsS1, InfoDataS1, InfoDataS2, NodeSettings } from '../utils/AppInterfaces';
 import {useBLE} from '../hooks/BleHandler';
@@ -32,6 +32,9 @@ import { chargeInfo } from '../utils/BatteryCharge';
 import { wxLiveRows } from '../utils/WxLive';
 import { altInfoText } from '../utils/Altitude';
 import { sensorChips, SensorState } from '../utils/SensorChips';
+import LicenceNotice from '../components/LicenceNotice';
+import Mc5Store, { canUse } from '../store/Mc5Store';
+import { Feature } from '../mc5/types';
 import { quantityState, Q_TEMP, Q_TOUT, Q_HUM, Q_PRES, Q_QNH, Q_ALT, Q_GAS, Q_CO2, Q_INA226, Q_UVI, Q_WIND } from '../utils/SensorValid';
 
 
@@ -69,7 +72,7 @@ const Info: React.FC = () => {
   const app_active_s:boolean = AppActiveState.useState(s => s.active);
 
   // for BLE usage we ned the device ID and the BLE connected state
-  const devID = useStoreState(DevIDStore, getDevID);
+  useStoreState(DevIDStore, getDevID); // keeps the page subscribed to the device ID (re-renders on change)
   const ble_connected = BLEconnStore.useState(s => s.ble_connected);
 
 
@@ -173,7 +176,7 @@ const Info: React.FC = () => {
     try {
       const info = await App.getInfo();
       appVersion = info.version + " (" + info.build + ")";
-    } catch (error) {
+    } catch {
       // App.getInfo is not available on web
     }
     const header = "MeshCom App " + appVersion + " - " + Capacitor.getPlatform() + " - " + new Date().toLocaleString();
@@ -182,7 +185,7 @@ const Info: React.FC = () => {
     try {
       await Clipboard.write({ string: logText });
       setCopyToastMsg("Log copied to clipboard");
-    } catch (error) {
+    } catch {
       setCopyToastMsg("Copy failed");
     }
   }
@@ -251,6 +254,8 @@ const Info: React.FC = () => {
       title={state === "missing" ? label + " not found" : undefined}>{label}</span>
   );
 
+
+  const showKeys = Mc5Store.useState(s => canUse(s.status, Feature.proof) || s.keys.own !== null || s.keys.known.length > 0);
 
   return (
     <IonPage>
@@ -354,6 +359,16 @@ const Info: React.FC = () => {
 
           <div id="LogBtn">
             <IonButton className="mc-pill" fill='outline' color='primary' onClick={() => openLogWindow()}>Log</IonButton>
+          </div>
+
+          {showKeys &&
+            <div className="mc-card" style={{ padding: "12px 16px" }}>
+              <p>Signatures show that a message really comes from the station it names.</p>
+              <IonButton fill="outline" shape="round" size="small" routerLink="/mc5keys">Signature keys</IonButton>
+            </div>}
+
+          <div className="mc-card" style={{ padding: "12px 16px" }}>
+            <LicenceNotice />
           </div>
 
         </div>

@@ -1,0 +1,4 @@
+.sign-button:disabled { opacity: 0.4; }
+.sign-button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+/* "on" is told by the filled icon and the bar, not by colour alone */
+.sign-button.sign-on { box-shadow: inset 0 -3px 0 currentColor; }

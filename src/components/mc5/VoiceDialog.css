@@ -1,0 +1,27 @@
+.vd { --padding-bottom: 24px; }
+.vd-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.vd-label { font-size: 0.85rem; color: var(--bubble-meta-color); }
+.vd-hint { font-size: 0.85rem; color: var(--mc5-error-color); }
+.vd-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.vd-chip {
+  min-height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--ion-color-medium);
+  background: transparent; color: var(--ion-text-color); font-size: 0.95rem; cursor: pointer;
+}
+.vd-chip:disabled { opacity: 0.5; }
+.vd-stage { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; min-height: 1.4em; }
+.vd-note { font-size: 0.9rem; color: var(--bubble-meta-color); }
+.vd-warn { font-size: 0.9rem; color: var(--ion-text-color); font-weight: 600; }
+.vd-error { font-size: 0.95rem; color: var(--mc5-error-color); }
+.vd-main {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 56px;
+  border: 0; border-radius: 12px; font-size: 1.05rem; font-weight: 600; cursor: pointer;
+  background: var(--ion-color-primary); color: var(--ion-color-primary-contrast);
+}
+.vd-main:disabled { opacity: 0.5; cursor: default; }
+.vd-main:focus-visible { outline: 3px solid var(--ion-color-primary-tint); outline-offset: 2px; }
+.vd-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--ion-color-danger); }
+.vd-square { width: 14px; height: 14px; background: currentColor; }
+.vd-rec, .vd-ready { display: flex; flex-direction: column; gap: 12px; }
+.vd-meter { height: 12px; border-radius: 6px; overflow: hidden; background: var(--ion-color-step-150, rgba(127, 127, 127, 0.3)); }
+.vd-meter-fill { height: 100%; background: var(--ion-color-success); }
+.vd-elapsed { font-variant-numeric: tabular-nums; text-align: center; font-size: 1.2rem; }

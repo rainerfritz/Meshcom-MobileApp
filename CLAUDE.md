@@ -16,8 +16,12 @@ Before reporting a change as done: `npx vitest run` and `npm run build` must pas
 
 ## Structure
 - `src/pages/`: one tab each (Connect, Settings, Chat, Map, Mheard, Info). Settings.tsx (~3900 lines),
-  Connect.tsx (~2300) and Chat.tsx (~1800) are large: search with grep, don't read them whole.
-- `src/hooks/MessageHandler.ts`: parses node frames/JSON and writes the stores
+  Connect.tsx (~2300) are large: search with grep, don't read them whole.
+  The parts of the chat are in `src/components/chat/`.
+- `src/hooks/MessageHandler.ts`: entry for node frames/JSON; one module per frame type in `src/hooks/frames/`,
+  they write the stores
+- `src/mc5/`: MeshCom 5 (frames, session with the node, transfers, signatures, images), UI in `src/components/mc5/`,
+  voice in `src/audio/`. Contract with the firmware: `docs/mc5/mc5-app-api.md`.
 - `src/hooks/BleHandler.ts`, `src/transport/`: transport layer. `NodeTransport` abstracts BLE and LAN;
   everything above it (frame builders, parser, stores) is shared. AppLink is in `src/transport/applink/`.
 - `src/store/`: pullstate stores, one file per topic, exported via `store/index.ts`.
@@ -32,7 +36,7 @@ Before reporting a change as done: `npx vitest run` and `npm run build` must pas
 - Code, comments and commit messages in English; conventional commits (`feat(ble): …`, `fix(json): …`)
 - State: pullstate (`Store.update`, `useStoreState`), no new state library
 - Ionic components (`Ion*`) for UI; styling via `theme/variables.css` / per-page CSS
-- Routing: react-router-dom v6 with `IonReactRouter`
+- Routing: react-router-dom v7 with `IonReactRouter`
 - TypeScript strict; no `any` without a reason
 
 ## Firmware JSON

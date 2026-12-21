@@ -324,3 +324,26 @@ ion-textarea.customTextAreaInput{
 .fav-add ion-input {
     font-size: 1.25em;
 }
+
+/* MeshCom 5: row above the message input with attach and priority */
+/* the bubbles float: without this the last rows do not count for the height and are cut off at the end */
+.chat-rows { display: flow-root; }
+
+/* no height of its own: empty in MeshCom 4 */
+.mc5-tools {
+    display: flex;
+    align-items: center;
+    padding: 0 2%;
+}
+.mc5-tools .emcom-banner { flex: 1; min-width: 0; border-radius: 8px; }
+.mc5-tool {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    border: 0;
+    background: transparent;
+    color: var(--ion-color-primary);
+    font-size: 28px;
+}

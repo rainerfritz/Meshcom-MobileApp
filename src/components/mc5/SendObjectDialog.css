@@ -1,0 +1,19 @@
+.send-object .so-section { margin: 0 0 16px; }
+.send-object .so-label { display: block; margin: 0 0 4px; font-size: 0.85rem; color: var(--bubble-meta-color); }
+.send-object .so-input { border: 1px solid var(--ion-color-step-300, #b3b3b3); border-radius: 8px; --padding-start: 12px; --padding-end: 12px; min-height: 44px; }
+.send-object .so-chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.send-object .so-chips ion-chip { margin: 0; cursor: pointer; }
+.send-object .so-hint { margin: 6px 0 0; font-size: 0.85rem; color: var(--mc5-error-color); }
+.send-object .so-small { margin: 6px 0 0; font-size: 0.8rem; color: var(--bubble-meta-color); }
+.send-object .so-sizes { display: flex; gap: 6px; }
+.send-object .so-sizes ion-button { flex: 1 1 0; min-width: 0; min-height: 48px; margin: 0; text-transform: none; }
+.send-object .so-size { line-height: 1.3; }
+.send-object .so-preview { display: flex; flex-direction: column; align-items: center; gap: 8px; min-height: 96px; justify-content: center; }
+.send-object .so-preview img { max-width: 100%; max-height: 40vh; object-fit: contain; border-radius: 8px; background: var(--ion-color-step-100, #f2f2f2); }
+.send-object .so-facts { margin: 0; font-size: 0.9rem; text-align: center; overflow-wrap: anywhere; }
+.send-object .so-error { margin: 0; font-size: 0.9rem; color: var(--mc5-error-color); text-align: center; }
+.send-object .so-note { margin: 16px 0 0; font-size: 0.85rem; color: var(--bubble-meta-color); text-align: center; }
+@media (max-height: 520px) {
+  .send-object .so-preview img { max-height: 25vh; }
+  .send-object .so-section { margin-bottom: 10px; }
+}

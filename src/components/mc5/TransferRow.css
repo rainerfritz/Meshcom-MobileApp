@@ -1,0 +1,25 @@
+.mc5-transfer { margin: 4px 0; }
+.mc5-transfer-text { font-size: 0.9em; color: var(--bubble-meta-color); overflow-wrap: anywhere; }
+.mc5-bar {
+  height: 6px;
+  margin-bottom: 4px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.18);
+}
+.mc5-bar-fill { height: 100%; background: var(--bubble-sender-color); transition: width 0.3s; }
+.mc5-incoming { min-width: 180px; }
+.mc5-incoming-what { overflow-wrap: anywhere; }
+.mc5-name { font-weight: 600; }
+.mc5-btn {
+  min-height: 44px;
+  min-width: 44px;
+  margin: 4px 6px 0 0;
+  padding: 0 14px;
+  border: 1px solid var(--bubble-sender-color);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--bubble-sender-color);
+  font: inherit;
+  font-weight: 600;
+}

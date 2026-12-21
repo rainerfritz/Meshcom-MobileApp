@@ -38,7 +38,7 @@ export interface Finding {
 // ---------- stores ----------
 const stores: Store<any>[] = []; // eslint-disable-line @typescript-eslint/no-explicit-any
 const initial = new Map<Store<any>, any>(); // eslint-disable-line @typescript-eslint/no-explicit-any
-const mods = import.meta.glob("../../store/*.ts", { eager: true }) as Record<string, { default?: unknown }>;
+const mods = import.meta.glob(["../../store/*.ts", "!../../store/*.test.ts"], { eager: true }) as Record<string, { default?: unknown }>;
 for (const m of Object.values(mods)) {
   if (m.default instanceof Store) {
     stores.push(m.default);

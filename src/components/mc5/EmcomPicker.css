@@ -1,0 +1,46 @@
+.emcom-button {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  font-size: 24px;
+  color: var(--ion-text-color);
+}
+.emcom-button:disabled { opacity: 0.4; }
+.emcom-button.emcom-p1 { color: var(--ion-color-warning); }
+.emcom-button.emcom-p2 { color: var(--ion-color-danger); }
+
+.emcom-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 0 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* fixed colours: the danger colour of the theme with white text is below 4.5:1 */
+.emcom-banner.emcom-p1 { background: #ffc409; color: #000; }
+.emcom-banner.emcom-p2 { background: #b00020; color: #fff; }
+.emcom-banner-clear {
+  min-width: 44px;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font-size: 22px;
+}
+
+.emcom-badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.emcom-badge.emcom-p1 { background: #ffc409; color: #000; }
+.emcom-badge.emcom-p2 { background: #b00020; color: #fff; }

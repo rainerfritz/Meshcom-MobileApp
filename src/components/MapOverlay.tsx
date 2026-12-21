@@ -1,4 +1,4 @@
-import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonCol, IonGrid, IonRow, IonText } from "@ionic/react";
+import { IonButton, IonCard, IonCardContent, IonCardHeader, IonCardTitle, IonText } from "@ionic/react";
 
 import { PosType } from "../utils/AppInterfaces";
 import { useState } from "react";
@@ -18,7 +18,7 @@ interface MapOverlayProps extends PosType {
                   onCloseOverlay={onCloseOverlay}
    */
 
-export const MapOverlay: React.FunctionComponent<MapOverlayProps> = ({ callSign, lat, lon, alt, bat, hw, pressure, humidity, temperature, qnh, timestamp, comment, name, temp_2, co2, gas_res, neighbour_count, groups, symbol_table, symbol, din, vbus, vcurrent, onCloseOverlay }) => {
+export const MapOverlay: React.FunctionComponent<MapOverlayProps> = ({ callSign, lat, lon, alt, bat, hw, pressure, humidity, temperature, qnh, comment, name, temp_2, co2, gas_res, neighbour_count, groups, symbol_table, symbol, din, vbus, vcurrent, onCloseOverlay }) => {
 
     const navigate = useNavigate();
 
@@ -41,7 +41,7 @@ export const MapOverlay: React.FunctionComponent<MapOverlayProps> = ({ callSign,
     // handle DM Button and switch to chat page
     const handleDM = (toCall:string) => {
         DMfrmMapStore.update(s => {
-            s.dmfDMfrmMap.shDMfrmMap = true,
+            s.dmfDMfrmMap.shDMfrmMap = true;
             s.dmfDMfrmMap.dmCallMap = toCall
         });
         // close the overlay

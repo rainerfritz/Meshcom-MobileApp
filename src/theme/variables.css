@@ -85,6 +85,7 @@ http://ionicframework.com/docs/theming/ */
   --bubble-received-text: #0b2e42;
 
   --bubble-meta-color: #36444b;
+  --mc5-error-color: #b00020; /* 4.5:1 on the page, the danger colour is below it */
   --bubble-via-opacity: 1;
   --bubble-sender-color: #0d5f9e;
   --bubble-ack-color: #147a6d;
@@ -180,6 +181,7 @@ http://ionicframework.com/docs/theming/ */
     --bubble-received-text: #eaf6ff;
 
     --bubble-meta-color: #a9c2cc;
+    --mc5-error-color: #ff8a95;
     --bubble-via-opacity: 0.85;
     --bubble-sender-color: #6ec8ff;
     --bubble-ack-color: #3fe5c8;

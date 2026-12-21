@@ -1,5 +1,5 @@
-import { IonButton, IonActionSheet, IonContent, IonFab, IonFabButton, IonFooter, IonHeader, IonIcon, IonInput, IonItem, IonList, IonModal, IonNote, IonPage, IonRadio, IonRadioGroup, IonText, IonTitle, IonToolbar, useIonViewDidEnter, useIonViewWillEnter, IonAlert, useIonViewWillLeave, IonButtons, IonLabel, IonTextarea } from '@ionic/react';
-import React,{ useEffect, useRef, useState, createRef } from 'react';
+import { IonButton, IonContent, IonFab, IonFabButton, IonHeader, IonIcon, IonPage, IonTitle, IonToolbar, useIonViewDidEnter, useIonViewWillEnter, IonButtons } from '@ionic/react';
+import React,{ useCallback, useEffect, useRef, useState } from 'react';
 import {ConfType, MsgType, InfoData} from '../utils/AppInterfaces';
 import {useBLE} from '../hooks/BleHandler';
 import './Chat.css';
@@ -8,27 +8,50 @@ import { DevIDStore } from '../store';
 import { getConfigStore, getDevID, getMsgStore, getPlatformStore } from '../store/Selectors';
 import MsgStore from '../store/MsgStore';
 import ConfigStore from '../store/ConfStore';
-import { checkmark, cloudDoneOutline, cloudOutline, cloudOfflineOutline, caretForwardCircle, settings, mail, arrowBack, volumeHigh, volumeMute, chevronDownCircle, funnel, close as closeIcon, add as addIcon, createOutline, star, starOutline } from 'ionicons/icons';
-import { LocalNotifications } from '@capacitor/local-notifications';
+import { arrowBack, chevronDownCircle } from 'ionicons/icons';
 import PlatformStore from '../store/PlatformStore';
+import ChatList from '../components/chat/ChatList';
+import MessageList from '../components/chat/MessageList';
+import Composer from '../components/chat/Composer';
+import FilterModals from '../components/chat/FilterModals';
+import FavouritesModal from '../components/chat/FavouritesModal';
+import MessageActionSheet from '../components/chat/MessageActionSheet';
+import { BlockConfirmAlert, BlockScopeSheet } from '../components/chat/BlockDialogs';
+import { useLongPress } from '../components/chat/useLongPress';
+import { useChatScroll } from '../components/chat/useChatScroll';
+import { markObjectsSeen, useMc5Chat } from '../components/chat/useMc5Chat';
+import { EmcomBanner, EmcomButton } from '../components/mc5/EmcomPicker';
+import { Mc5Attach } from '../components/mc5/Mc5Attach';
+import { ObjectBubble } from '../components/mc5/ObjectBubble';
+import { TextStateRow } from '../components/mc5/TextStateRow';
+import { IncomingRow } from '../components/mc5/TransferRow';
+import { mc5App } from '../mc5/app';
+import { errorText } from '../mc5/errorText';
+import { stripEmcom } from '../mc5/rawText';
+import type { Priority, TextEntry } from '../mc5/types';
+import { textDest } from '../mc5/uiRules';
+import { emcomAvailable } from '../store/Mc5Store';
+import { useMsgInputResize } from '../components/chat/useMsgInputResize';
+import { useChatBackNavigation } from '../components/chat/useChatBackNavigation';
+import { useLocalNotify } from '../components/chat/useLocalNotify';
+import { useFavCallsigns } from '../components/chat/useFavCallsigns';
+import { useChatFilters } from '../components/chat/useChatFilters';
+import { getChannelLabel, notifyChannel, sendProblem } from '../components/chat/chatUtils';
 import { Keyboard } from '@capacitor/keyboard';
 import { Clipboard } from '@capacitor/clipboard';
 import type { OverlayEventDetail } from '@ionic/core';
 import AppActiveState  from '../store/AppActive';
-import {MsgTxtLink} from '../components/MsgTxtLink';
 import ConfigObject from '../utils/ConfigObject';
 import BLEconnStore from '../store/BLEconnected';
 import {getBLEconnStore} from '../store/Selectors';
 import DMfrmMapStore from '../store/DMfrmMap';
 import NotifyMsgState from '../store/NotifyMsg';
 import LogS from '../utils/LogService';
-import DatabaseService, { TextFilter } from '../DBservices/DataBaseService';
+import DatabaseService from '../DBservices/DataBaseService';
 import AlertCard from '../components/AlertCard';
 import NodeInfoStore from '../store/NodeInfoStore';
 import ChatSettingsStore from '../store/ChatSettingsStore';
-import ChatViewStore from '../store/ChatViewStore';
-import { useLocation } from 'react-router-dom';
-import { Capacitor } from '@capacitor/core';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { APP_SETTING_CHAT_FAV_CALLS } from '../utils/AppSettingKeys';
 import ChatUnseenStore from '../store/ChatUnseenStore';
 import ChatPreviewStore from '../store/ChatPreviewStore';
@@ -36,25 +59,19 @@ import { buildTestMsgs } from '../utils/TestMsgsPosis';
 import { buildChatText, buildTxtFrame, chatDestination, chatTextLength, checkChatText } from '../utils/BleTextFrame';
 import UpdateFW from '../store/UpdtFW';
 import { RECOMMENDED_FW_VERSION } from '../utils/FwVersion';
-import { PN_CONFIRM_TIMEOUT_MS, displayAckState, isOwnPn } from '../utils/PnRetry';
-
+import { displayAckState } from '../utils/PnRetry';
+import { SignButton } from '../components/mc5/SignButton';
+import { setSignSwitch } from '../mc5/signSwitch';
+import { useAckNow } from '../components/chat/useAckNow';
 
 // dev only: inject demo bubbles into the chat to check the bubble design without a connected
 // node. They live in the Pullstate store only, are never written to the database and vanish on
 // the next real store rebuild. Keep this false for normal operation and for commits.
 const INJECT_TEST_MSGS = false;
 
-
 const Tab3: React.FC = () => {
 
-
-  const MAX_CHAR_TEXTINPUT = 150;
-  const MAX_CHAR_CALLSIGN = 11;
-  const MIN_CHAR_CALLSIGN = 1;
-
-
-  const {sendDV, updateDevID, sendTxtCmdNode} = useBLE();
-
+  const {sendDV} = useBLE();
 
   // devid from store
   const devID_s = useStoreState(DevIDStore, getDevID);
@@ -71,17 +88,14 @@ const Tab3: React.FC = () => {
   // BLE connected from store
   const ble_connected:boolean = useStoreState(BLEconnStore, getBLEconnStore);
 
-  // reference to text input field
-  const textInputRef = useRef<HTMLIonInputElement>(null);
-
   // reference to the textarea input field
   const textAreaInputRef = useRef<HTMLIonTextareaElement>(null);
 
   // get platform info
   const thisPlatform = useStoreState(PlatformStore, getPlatformStore);
 
-  // store notifypermission
-  const canNotify = useRef<boolean>(false);
+  // notifications for new messages
+  const { hasNotifyPermission, notifyMsgUser } = useLocalNotify(thisPlatform);
 
   // flag we got a new message to fire notification - has full new message object
   const notifyMsg_s = useStoreState(NotifyMsgState, s => s.notifyMsg);
@@ -92,11 +106,11 @@ const Tab3: React.FC = () => {
   const callsignInputRef = useRef<HTMLIonInputElement>(null);
   // remember last dm to callsign
   const toCallsign_ = useRef<string>("");
+  const [, setTypedCall] = useState<string>(""); // typing renders: the EMCOM banner names the station
   // last callsign when DM segment was active
   const lastDMcallsign = useRef<string>("");
 
   // longpress event
-  const MIN_PRESS_TIME = 1000; //ms
   //actionsheet
   const [isOpenAS, setIsOpenAS] = useState(false);
   // message number from long press event
@@ -107,12 +121,6 @@ const Tab3: React.FC = () => {
 
   // DM callsign trigger from Map
   const dmFrmMap_ = DMfrmMapStore.useState(s => s.dmfDMfrmMap);
-
-  // stores the last timestamp of a message in chat to insert date panel
-  const lastMsgTime = useRef<number>(Date.now());
-
-  // remember if this page is active
-  const thisPageActive = useRef<boolean>(false);
 
   // alertcard handling
   const [shAlertCard, setShAlertCard] = useState<boolean>(false);
@@ -149,54 +157,41 @@ const Tab3: React.FC = () => {
   // text filters per channel key ("GLOBAL" | "ALL" | "DM" | group number)
   const textFilters = ChatSettingsStore.useState(s => s.textFilters);
 
-  // block-callsign flow: candidate callsign, scope-choice action sheet, confirmation alert
-  const [blockCandidateCall, setBlockCandidateCall] = useState<string>("");
-  const [isOpenBlockScopeAS, setIsOpenBlockScopeAS] = useState<boolean>(false);
-  const [shConfirmBlockAlert, setShConfirmBlockAlert] = useState<boolean>(false);
-  const [confirmBlockScope, setConfirmBlockScope] = useState<string>("");
+  // block callsign flow, filter management modal and text filter modal
+  const filters = useChatFilters();
+  const { setBlockCandidateCall, setIsOpenBlockScopeAS, openTextFilterForMessage, openFilterModal } = filters;
 
-  // filter management modal (funnel icon on list items)
-  const [showFilterModal, setShowFilterModal] = useState<boolean>(false);
-  const [filterModalChannel, setFilterModalChannel] = useState<string>("");
-  // inline "add blocked callsign" box: which section ("GLOBAL" or a channel key) is expanded, if any
-  const [addBlockOpenFor, setAddBlockOpenFor] = useState<string | null>(null);
-  const [addBlockText, setAddBlockText] = useState<string>("");
+  // Chat tab shown (derived from the route, Ionic view events do not fire in this tab setup)
+  const location = useLocation();
+  const chatTabActive = location.pathname.replace(/\/+$/, "") === "/chat";
+  const isVisible = () => chatTabActive && isAppActive;
 
-  // text filter creation/edit modal
-  const [isOpenTextFilterModal, setIsOpenTextFilterModal] = useState<boolean>(false);
-  const [tfChannelContext, setTfChannelContext] = useState<string>("ALL");
-  const [tfScope, setTfScope] = useState<string>("GLOBAL");
-  const [tfMatchType, setTfMatchType] = useState<'exact' | 'contains'>('exact');
-  const [tfText, setTfText] = useState<string>("");
-  const [tfEditId, setTfEditId] = useState<string | null>(null);
-  const [tfEditPrevScope, setTfEditPrevScope] = useState<string | null>(null);
+  // scrolling of the message list
+  const { contentRef, listRef, isAtBottomRef, showScrollDownBtn, scrollToBottom, keepAtBottom, clearUnseen, handleScroll, restoreScrollPosition } = useChatScroll(activeChatFilter, markObjectsSeen, isVisible);
 
-  // reference to the IonContent to control/observe scrolling
-  const contentRef = useRef<HTMLIonContentElement>(null);
-  // whether the user is currently scrolled to the bottom of the active chat
-  const isAtBottomRef = useRef<boolean>(true);
-  // show the "scroll to bottom" floating button when the user has scrolled up
-  const [showScrollDownBtn, setShowScrollDownBtn] = useState<boolean>(false);
-  // remember scroll position per channel so it's restored when switching back
-  const scrollPositions = useRef<Record<string, number>>({});
-  // remember whether each channel was scrolled to the bottom, so we re-scroll to the (possibly new) bottom instead of an outdated position
-  const atBottomPositions = useRef<Record<string, boolean>>({});
-  // true while we're programmatically animating a scroll, to ignore the scroll events it fires
-  const isProgrammaticScroll = useRef<boolean>(false);
+  const showAlert = (header: string, text: string) => { setAlHeader(header); setAlMsg(text); setShAlertCard(true); };
 
-  // Flag that we send a DM when in DM or group segment
-  const [sendDMGrpFlag, setSendDMGrpFlag] = useState<boolean>(false);
+  // the end of this channel is on the screen right now
+  const isSeenNow = (channel: string) => isVisible() && channel === activeChatFilter && isAtBottomRef.current;
 
-  // reference time for the derived ack state of own DMs ("unconfirmed" after PN_CONFIRM_TIMEOUT_MS without ACK)
-  const [ackNow, setAckNow] = useState<number>(Date.now());
+  // MeshCom 5: objects between the direct messages, texts that are not sent yet, attach and priority
+  const mc5 = useMc5Chat({
+    msgArr: msgArr_s,
+    activeChatFilter,
+    groups: [nodeInfo_s.GCB0, nodeInfo_s.GCB1, nodeInfo_s.GCB2, nodeInfo_s.GCB3, nodeInfo_s.GCB4, nodeInfo_s.GCB5].map(String),
+    isSeen: isSeenNow,
+    notify: notifyMsgUser,
+    onUnseenObject: at => { if (activeChatFilter === "DM" && dividerTimestampRef.current === null) setDividerTimestamp(at); },
+    onError: showAlert
+  });
+  // priority of the text in the input, back to normal after sending and in another chat
+  const [priority, setPriority] = useState<Priority>(0);
 
-
-
+  const [ackNow, updateAckNow] = useAckNow(msgArr_s, config_s.callSign);
 
   // Tasks we do when we entered the screen.
   useIonViewDidEnter (()=>{
     LogS.log(0,"Chat window did enter");
-    thisPageActive.current = true;
     // set the bottom reference
     if(bottomRef.current === null) bottomRef.current = document.getElementById('bottomRefID') as HTMLDivElement;
 
@@ -226,10 +221,9 @@ const Tab3: React.FC = () => {
 
     //const devid = devID_s;
     //updateDevID(devid);
-    setAckNow(Date.now());
+    updateAckNow();
     if (activeChatFilter !== null) scrollToBottom();
   }, [activeChatFilter]);
-
 
   // do everything we need to do before entering the screen
   useIonViewWillEnter(()=>{
@@ -241,12 +235,6 @@ const Tab3: React.FC = () => {
 
   }, [thisPlatform]);
 
-  // remember that we left the page
-  useIonViewWillLeave(()=>{
-    thisPageActive.current = false;
-  });
-
-
   // actions when app goes or comes from background
   useEffect(() => {
     LogS.log(0,"Chat - App active: " + isAppActive);
@@ -255,77 +243,20 @@ const Tab3: React.FC = () => {
     console.log("Chat - BLE DevID: " + devID_s);
     // scroll down if Chat screen gets active again
     if (isAppActive) {
-      setAckNow(Date.now());
+      updateAckNow();
 
       if (activeChatFilter !== null) scrollToBottom();
     } 
   }, [isAppActive]);
 
-
-  // The node does not report when it gives up retrying a DM, so the "unconfirmed" state is derived
-  // from the message timestamp. Re-render periodically, but only while an own DM is still waiting for its ACK.
-  useEffect(() => {
-    const hasPendingOwnDm = (now: number) =>
-      msgArr_s.some(m => m.ack !== 2 && isOwnPn(m, config_s.callSign) && now - m.timestamp <= PN_CONFIRM_TIMEOUT_MS);
-
-    setAckNow(Date.now());
-    if (!hasPendingOwnDm(Date.now())) return;
-
-    const timer = setInterval(() => {
-      const now = Date.now();
-      setAckNow(now);
-      // the last waiting DM ran into the timeout - nothing left to watch
-      if (!hasPendingOwnDm(now)) clearInterval(timer);
-    }, 30000);
-    return () => clearInterval(timer);
-  }, [msgArr_s, config_s.callSign]);
-
-
-
-
-  // always show last message in chat
-  const scrollToBottom = async () => {
-    if (contentRef.current) {
-      isProgrammaticScroll.current = true;
-      // retry a few times: the list content can still grow (late layout, images,
-      // messages appended after coming back from background) right after the
-      // first jump, which otherwise leaves the view short of the real bottom
-      for (let attempt = 0; attempt < 6; attempt++) {
-        await contentRef.current.scrollToBottom(attempt === 0 ? 300 : 0);
-        const el = await contentRef.current.getScrollElement();
-        if (el.scrollHeight - el.scrollTop - el.clientHeight < 2) break;
-        await new Promise(resolve => setTimeout(resolve, 150));
-      }
-      isProgrammaticScroll.current = false;
-    }
-    isAtBottomRef.current = true;
-    setShowScrollDownBtn(false);
-    if (activeChatFilter) {
-      ChatUnseenStore.update(s => { s.unseenFlags = { ...s.unseenFlags, [activeChatFilter]: false }; s.unseenCounts = { ...s.unseenCounts, [activeChatFilter]: 0 }; });
-    }
-  }
-
-  // detect scroll position to know if the user is at the bottom, show/hide the scroll-down button and remember position per channel
-  const handleScroll = async () => {
-    if (!contentRef.current || activeChatFilter === null || isProgrammaticScroll.current) return;
-    const el = await contentRef.current.getScrollElement();
-    const threshold = 60;
-    const atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < threshold;
-    isAtBottomRef.current = atBottom;
-    setShowScrollDownBtn(!atBottom);
-    scrollPositions.current[activeChatFilter] = el.scrollTop;
-    atBottomPositions.current[activeChatFilter] = atBottom;
-    if (atBottom) {
-      ChatUnseenStore.update(s => { s.unseenFlags = { ...s.unseenFlags, [activeChatFilter]: false }; s.unseenCounts = { ...s.unseenCounts, [activeChatFilter]: 0 }; });
-    }
-  }
-
-  
+  // back on this tab: what came in meanwhile is below the end that was in view
+  useEffect(() => { if (chatTabActive && activeChatFilter !== null) keepAtBottom(); }, [chatTabActive]);
 
   // destination the message in the input would be sent to, "" for all
-  const currentDestination = () => chatDestination(
-    shCallsign ? callsignInputRef.current?.value : null,
-    sendDMGrpFlag ? toCallsign_.current : null);
+  const currentGroup = activeChatFilter !== null && activeChatFilter !== "ALL" && activeChatFilter !== "DM" ? activeChatFilter : null;
+  const currentDestination = () => chatDestination(shCallsign ? callsignInputRef.current?.value : null, currentGroup);
+  // commands for the node always go as before, everything else over the MeshCom 5 functions while the node has them
+  const goesOverMc5 = (txt: string) => mc5.status.available && !txt.startsWith("--");
 
   // byte counter below the message input, 0 = nothing typed
   const [msgBytes, setMsgBytes] = useState<number>(0);
@@ -333,14 +264,21 @@ const Tab3: React.FC = () => {
   const updateMsgBytesRef = useRef<() => void>(() => {});
   updateMsgBytesRef.current = () => {
     const txt = (textAreaInputRef.current?.value ?? "").toString();
-    const { len, max } = chatTextLength(buildChatText(txt, currentDestination()));
+    const { len, max } = goesOverMc5(txt) ? { len: new TextEncoder().encode(txt).length, max: mc5.status.textMax }
+      : chatTextLength(buildChatText(txt, currentDestination()));
     setMsgBytes(txt ? len : 0);
     setMsgMaxBytes(max);
   };
   // after every render: destination and text are also set by code (reply, resend, channel change)
   useEffect(() => updateMsgBytesRef.current());
 
-  // sending a textmessage
+  // sending a textmessage, one at a time: a second tap while the first one is on its way does nothing
+  const sending = useRef<boolean>(false);
+  const onSend = async () => {
+    if (sending.current) return;
+    sending.current = true;
+    try { await sendMsg(); } finally { sending.current = false; }
+  }
   const sendMsg = async () => {
 
     if(!ble_connected){
@@ -349,85 +287,95 @@ const Tab3: React.FC = () => {
       BLEconnStore.update(s => { s.discoAlertRequestCount++; });
       return;
     }
-    console.log("Sending Message");
-    console.log("shCallsign: " + shCallsign);
-    console.log("sendDMGrpFlag: " + sendDMGrpFlag);
+    const text = (textAreaInputRef.current?.value ?? "").toString();
+    if (!text) return;
     const dest = currentDestination();
-    console.log("Destination: " + dest);
 
-    // remember the callsign of a DM (only possible when the DM segment is active)
-    if (dest && !sendDMGrpFlag) {
+    const problem = sendProblem({ text, dest, toField: shCallsign || activeChatFilter === "DM", priority, emcomAvailable: emcomAvailable(mc5.status) });
+    if (problem) {
+      showAlert(...problem);
+      return; // the text stays in the input
+    }
+
+    // remember the callsign of a DM
+    if (dest && currentGroup === null) {
       toCallsign_.current = dest;
       lastDMcallsign.current = dest;
     }
 
-    if(textAreaInputRef !== null){
-      
-      const txMsg = textAreaInputRef.current!.value;
-
-      if(txMsg){
-
-        if(txMsg !== null ){
-
-          const txMsg_str = txMsg.toString();
-
-          if(txMsg_str.length > 0){
-
-            const final_msg_str = buildChatText(txMsg_str, dest);
-
-            LogS.log(0,"CHAT SendMsg: " + final_msg_str);
-
-            // limits count UTF-8 bytes, the input field only counts characters
-            const lengthError = checkChatText(final_msg_str);
-            const frame = lengthError ? null : buildTxtFrame(final_msg_str);
-            if (frame === null) {
-              LogS.log(1,"CHAT - Message too long, not sent");
-              setAlHeader("Message too long");
-              setAlMsg(lengthError);
-              setShAlertCard(true);
-              return; // the text stays in the input to be shortened
-            }
-
-            try {
-              await sendDV(frame, ConfigObject.getBleDevId());
-            } catch (error) {
-              LogS.log(1,"CHAT - Error sending message to node: " + error);
-              setAlHeader("Error sending message");
-              setAlMsg("Error sending message to node: " + error);
-              setShAlertCard(true);
-              return;
-            }
-
-            // add message to queue
-            //addMsgQueue(final_msg_str);
-
-            // clear input
-            //textInputRef.current!.value = "";
-            textAreaInputRef.current!.value = "";
-            scheduleMsgInputResize();
-
-            // close dm input
-            //setShCallsign(false);
-            // close keyboard
-            Keyboard.hide();
-            
-            // always jump to the bottom to show the message just sent
-            scrollToBottom();
-            
-          }
-        }
+    if (goesOverMc5(text)) {
+      try {
+        // from here on the text stands below the messages until the node has confirmed it
+        await mc5App().session.sendText({ text, dst: textDest(dest), priority, sign: mc5.sign });
+      } catch (error) {
+        showAlert("Not sent", errorText(error));
+        return; // the text stays in the input
       }
+    } else if (!await sendOverOldPath(buildChatText(text, dest))) return;
+
+    if ((textAreaInputRef.current?.value ?? "").toString() === text) { // not what was typed meanwhile
+      fillInput("");
+      setPriority(0);
     }
+    Keyboard.hide().catch(() => undefined); // there is no keyboard plugin in the browser
+    // always jump to the bottom to show the message just sent
+    scrollToBottom();
   }
 
+  // text frame 0xA0, the only way in MeshCom 4 and for commands. false: not sent, the user was told
+  const sendOverOldPath = async (final_msg_str: string): Promise<boolean> => {
+    LogS.log(0,"CHAT SendMsg: " + final_msg_str);
 
+    // limits count UTF-8 bytes, the input field only counts characters
+    const lengthError = checkChatText(final_msg_str);
+    const frame = lengthError ? null : buildTxtFrame(final_msg_str);
+    if (frame === null) {
+      LogS.log(1,"CHAT - Message too long, not sent");
+      showAlert("Message too long", lengthError);
+      return false; // the text stays in the input to be shortened
+    }
+
+    try {
+      await sendDV(frame, ConfigObject.getBleDevId());
+    } catch (error) {
+      LogS.log(1,"CHAT - Error sending message to node: " + error);
+      showAlert("Error sending message", "Error sending message to node: " + error);
+      return false;
+    }
+    return true;
+  }
+
+  // put a text (back) into the input
+  const fillInput = (text: string) => {
+    if (!textAreaInputRef.current) return;
+    textAreaInputRef.current.value = text;
+    scheduleMsgInputResize();
+  }
+  const fillCallsign = (call: string) => {
+    toCallsign_.current = call;
+    lastDMcallsign.current = call;
+    setShCallsign(true);
+    if (callsignInputRef.current) callsignInputRef.current.value = call;
+  }
+  const editText = (t: TextEntry) => {
+    if ((textAreaInputRef.current?.value ?? "").trim() !== "") {
+      showAlert("Text in the input", "Send or delete the text in the input first, then edit this one.");
+      return;
+    }
+    fillInput(t.text);
+    setPriority(t.priority); // also while the node cannot send it: sendProblem() asks, it never becomes a normal one silently
+    if (activeChatFilter === "DM") fillCallsign(t.dst);
+    mc5.removeText(t.id);
+  }
 
   // run once at mount - the webview is resized natively for the keyboard,
   // we only have to keep the newest message in view when it opens or closes
+  const keepAtBottomRef = useRef(keepAtBottom);
+  keepAtBottomRef.current = keepAtBottom;
   useEffect(() => {
     const listeners = [
-      Keyboard.addListener('keyboardDidShow', () => scrollToBottom()),
-      Keyboard.addListener('keyboardDidHide', () => scrollToBottom())
+      Keyboard.addListener('keyboardDidShow', () => keepAtBottomRef.current()),
+      Keyboard.addListener('keyboardDidHide', () => keepAtBottomRef.current())
     ];
 
     LogS.log(0,"Chat - Mounted Page");
@@ -437,134 +385,15 @@ const Tab3: React.FC = () => {
     };
   }, []);
 
-
-  // Height of the message input: calculated here from the native textarea instead of Ionic's autoGrow.
-  // Ionic sizes the box from a hidden copy of the text (data-replicated-value) inside a grid with
-  // "grid-auto-rows: 100%" (a WebKit workaround). On iOS the box then sometimes stays one line high and the
-  // other lines are cut off. The scrollHeight of the textarea itself is reliable. Up to MSG_INPUT_MAX_LINES
-  // lines the box grows, then the text scrolls inside.
-  const MSG_INPUT_MAX_LINES = 4;
-  const resizeMsgInputRef = useRef<() => void>(() => {});
-  // called after the text was set by code, which fires no input event
-  const scheduleMsgInputResize = () => {
-    window.setTimeout(() => { resizeMsgInputRef.current(); updateMsgBytesRef.current(); }, 30);
-  };
-
-  useEffect(() => {
-    if (activeChatFilter === null) return;
-    const ionTa = textAreaInputRef.current;
-    if (!ionTa) return;
-
-    let nativeTa: HTMLTextAreaElement | null = null;
-    let observer: ResizeObserver | null = null;
-    let lastWidth = 0;
-    let rafId = 0;
-
-    const resize = () => {
-      if (!nativeTa) return;
-      const cs = window.getComputedStyle(nativeTa);
-      const lineH = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3 || 22;
-      const maxH = lineH * MSG_INPUT_MAX_LINES;
-      nativeTa.style.height = "auto";
-      const h = Math.max(lineH, Math.min(nativeTa.scrollHeight, maxH));
-      nativeTa.style.height = h + "px";
-      nativeTa.style.overflowY = nativeTa.scrollHeight > maxH ? "auto" : "hidden";
-    };
-    resizeMsgInputRef.current = resize;
-    const events = ["input", "keyup", "compositionend", "change", "focus"];
-
-    ionTa.getInputElement().then(el => {
-      nativeTa = el;
-      events.forEach(e => el.addEventListener(e, resize));
-      // the width changes with the orientation or the keyboard: the number of lines with it.
-      // resize() sets the height of the observed element, so it runs in the next frame: inside the
-      // callback it would trigger "ResizeObserver loop completed with undelivered notifications"
-      // (on iOS Capacitor logs that as STARTUP JS ERROR)
-      observer = new ResizeObserver(entries => {
-        const w = entries[0].contentRect.width;
-        if (w !== lastWidth) {
-          lastWidth = w;
-          cancelAnimationFrame(rafId);
-          rafId = requestAnimationFrame(resize);
-        }
-      });
-      observer.observe(el);
-      resize();
-    });
-
-    return () => {
-      if (nativeTa) events.forEach(e => nativeTa!.removeEventListener(e, resize));
-      observer?.disconnect();
-      cancelAnimationFrame(rafId);
-      resizeMsgInputRef.current = () => {};
-    };
-  }, [activeChatFilter]);
-
-
-  // check if we have permission for notifications
-  const hasNotifyPermission = async () => {
-
-    if((await LocalNotifications.checkPermissions()).display === 'granted'){
-      console.log("Local Notification are granted");
-      canNotify.current = true;
-
-      //create a channel for notify on adroid
-      if (thisPlatform === "android") {
-        // Also created in Connect.tsx right after permission grant, so channel '1' exists
-        // even if the Chat tab is never opened before the first notification fires; these
-        // calls are idempotent and just re-affirm the same channels.
-        try {
-          await LocalNotifications.createChannel({
-            id: '1',
-            name: 'channel1',
-            importance: 4,
-            visibility: 1,
-            vibration: true,
-            sound: 'morse_r.wav'
-          });
-          // silent channel used when audio alerts are disabled for a chat
-          await LocalNotifications.createChannel({
-            id: 'silent',
-            name: 'channel_silent',
-            importance: 3,
-            visibility: 1,
-            vibration: false,
-            sound: ''
-          });
-        } catch (e) {
-          console.log("Failed to create Android notification channels: " + e);
-        }
-        // sound: "android.resource://io.ionic.meshcom/raw/morse_r.wav"
-        const channels = await LocalNotifications.listChannels();
-        console.log("Channels:");
-        for (const ch of channels.channels) {
-          console.log("id: " + ch.id);
-          console.log("importance " + ch.importance);
-          console.log("sound " + ch.sound);
-          console.log("visibility " + ch.visibility);
-        }
-      }
-    } else {
-      // TODO action when no permission for notifies is set
-      console.log("No Notify Permission set!");
-      
-    }
-  }
-
+  // height of the message input, see useMsgInputResize
+  const scheduleMsgInputResize = useMsgInputResize(textAreaInputRef, activeChatFilter, updateMsgBytesRef);
 
   // scroll to bottom if new message arrives, but only if the user hasn't scrolled up
   useEffect(() => {
 
-    if (msgArr_s && msgArr_s.length > 0) {
-      console.log("Chat - New Message Arrived");          
+    if (msgArr_s.length + mc5.rows.length + mc5.incoming.length + mc5.openTexts.length > 0) keepAtBottom();
 
-      if (isAtBottomRef.current) {
-        scrollToBottom();
-      }
-    }
-
-  }, [msgArr_s]);
-
+  }, [msgArr_s, mc5.rows.length, mc5.incoming.length, mc5.openTexts.length]);
 
   // dev only (INJECT_TEST_MSGS): append demo bubbles to the store so the chat design can be
   // checked without a node. Depends on msgArr_s because handleSegmentChange rebuilds the store
@@ -580,7 +409,6 @@ const Tab3: React.FC = () => {
     MsgStore.update(s => { s.msgArr = [...s.msgArr, ...testMsgs]; });
   }, [activeChatFilter, msgArr_s, config_s.callSign]);
 
-
   // Trigger that we fire a notification on new message
   useEffect(() => {
     console.log("CHAT - New Message to Notify: ");
@@ -591,17 +419,7 @@ const Tab3: React.FC = () => {
 
     if (notifyMsg_s.isDM !== undefined && notifyMsg_s.isGrpMsg !== undefined) {
 
-      let msgType = "ALL";
-
-      if (notifyMsg_s.isDM === 0 && notifyMsg_s.isGrpMsg === 0) {
-        msgType = "ALL";
-      }
-      else if (notifyMsg_s.isDM === 1 && notifyMsg_s.isGrpMsg === 0) {
-        msgType = "DM";
-      }
-      else if (notifyMsg_s.isGrpMsg === 1 && notifyMsg_s.isDM === 1) {
-        msgType = notifyMsg_s.grpNum.toString();
-      }
+      const msgType = notifyChannel(notifyMsg_s.isDM, notifyMsg_s.isGrpMsg, notifyMsg_s.grpNum);
 
       console.log("Message Type: " + msgType);
 
@@ -614,7 +432,7 @@ const Tab3: React.FC = () => {
         notifyMsgUser(notify_title, notifyMsg_s.msgTXT, audioOn);
 
         // only counts as "seen" if the chat tab is visible, showing this exact channel, scrolled to the bottom
-        const isSeen = thisPageActive.current && isAppActive && msgType === activeChatFilter && isAtBottomRef.current;
+        const isSeen = isSeenNow(msgType);
         ChatUnseenStore.update(s => {
           s.unseenFlags = { ...s.unseenFlags, [msgType]: !isSeen };
           s.unseenCounts = { ...s.unseenCounts, [msgType]: isSeen ? 0 : (s.unseenCounts[msgType] ?? 0) + 1 };
@@ -629,93 +447,25 @@ const Tab3: React.FC = () => {
 
   }, [notifyMsg_s.msgNr]);
 
-
-  // local notification method — playSound controls whether sound is included
-  const notifyMsgUser = async (title_:string, body_:string, playSound: boolean = true) => {
-    if(canNotify.current === true){
-      if(thisPlatform === "ios"){
-        LocalNotifications.schedule({
-          notifications: [
-            {
-              title:title_,
-              body: body_,
-              id: Math.floor(Math.random() * 600000),
-              schedule: {
-                at: new Date(Date.now() + 1000 * 1), // in 1 secs
-                repeats: false
-              },
-              ...(playSound ? { sound: 'default' } : {}),
-            }]
-        });
-      }
-
-      if(thisPlatform === "android"){
-        LocalNotifications.schedule({
-          notifications: [
-            {
-              title: title_,
-              body: body_,
-              id: Math.floor(Math.random() * 600000),
-              schedule: {
-                at: new Date(Date.now() + 1000 * 1), // in 1 secs
-                repeats: false
-              },
-              channelId: playSound ? '1' : 'silent',
-              smallIcon: 'res://drawable/meshcom_logo_32x32_transp_gray',
-              largeIcon: 'res://drawable/meshcom_logo_64x64',
-              sound: playSound ? 'morse_r.wav' : ''
-            }]
-        });
-      }
-    }
-  }
-
-
-  // switch message type - own vs. received (all channel types look the same when received)
-  const msgType = (msg_:MsgType) =>{
-    return msg_.fromCall === config_s.callSign ? "own-message" : "received-message";
-  }
-
-
   // handle the Direct Message Button from the map
   useEffect(() => {
     if(dmFrmMap_.shDMfrmMap){
       console.log("Chat - DM from Map to Call: " + dmFrmMap_.dmCallMap);
-      toCallsign_.current = dmFrmMap_.dmCallMap;
-      setShCallsign(true);
+      // it goes into the direct messages, also when a group is open
+      lastDMcallsign.current = dmFrmMap_.dmCallMap;
+      void handleSegmentChange("DM");
+      if (activeChatFilter === "DM") fillCallsign(dmFrmMap_.dmCallMap);
       DMfrmMapStore.update(s => {
         s.dmfDMfrmMap.shDMfrmMap = false;
       });
     }
   }, [dmFrmMap_]);
 
-
-
   // LongPress Handling on Messages to fire actionsheet
-  // must be a ref (not a plain variable) so it survives re-renders between touchstart and touchend
-  const btnpresstime = useRef<number>(0);
-
-  const handleButtonPress = () => {
-    btnpresstime.current = Date.now();
-    console.log("Long Press time start: " + btnpresstime.current);
-  }
-
-  // check how long clicked on a message to show options
-  const handleButtonRelease = (msgNr: number) => {
-
-    const btnstop = Date.now();
-    const difftime = btnstop - btnpresstime.current;
-    console.log("Long Press time stop: " + btnstop);
-    console.log("Diff: " + difftime);
-
-    if (difftime >= MIN_PRESS_TIME) { // is click
-      console.log('selected msgnr: ' + msgNr);
-      setMsgNrAS(msgNr);
-      setIsOpenAS(true);
-    }
-  }
-
-
+  const { handleButtonPress, handleButtonRelease } = useLongPress((msgNr) => {
+    setMsgNrAS(msgNr);
+    setIsOpenAS(true);
+  });
 
   // handle actionsheet result copy text / send DM for specific message
   const handleActionSheet = (detailAS: OverlayEventDetail) => {
@@ -738,41 +488,19 @@ const Tab3: React.FC = () => {
 
       if (asActionDetail === "resend") {
         console.log("Resend pressed");
-        const resendTxt = selMsg[0].msgTXT;
-        // Fill message text into the textarea
-        if (textAreaInputRef.current) {
-          textAreaInputRef.current.value = resendTxt;
-          scheduleMsgInputResize();
-        }
+        const { priority: oldPriority, text } = stripEmcom(selMsg[0].msgTXT);
+        fillInput(text);
+        setPriority(oldPriority);
         // If DM segment is active, fill toCall (the original recipient) into To Callsign input
-        if (activeChatFilter === "DM") {
-          const toCallResend = selMsg[0].toCall;
-          toCallsign_.current = toCallResend;
-          lastDMcallsign.current = toCallResend;
-          setShCallsign(true);
-          if (callsignInputRef.current) {
-            callsignInputRef.current.value = toCallResend;
-          }
-        }
+        if (activeChatFilter === "DM") fillCallsign(selMsg[0].toCall);
       }
 
       if (asActionDetail === "replyTo") {
         console.log("Reply To pressed");
         const replyToCall = selMsg[0].fromCall;
-        if (activeChatFilter === "DM") {
-          toCallsign_.current = replyToCall;
-          lastDMcallsign.current = replyToCall;
-          setShCallsign(true);
-          if (callsignInputRef.current) {
-            callsignInputRef.current.value = replyToCall;
-          }
-        } else {
-          // in ALL/group channels prefill the message text with an @mention instead
-          if (textAreaInputRef.current) {
-            textAreaInputRef.current.value = "@" + replyToCall + " ";
-            scheduleMsgInputResize();
-          }
-        }
+        // in ALL/group channels prefill the message text with an @mention instead
+        if (activeChatFilter === "DM") fillCallsign(replyToCall);
+        else fillInput("@" + replyToCall + " ");
       }
 
       if (asActionDetail === "blockCallsign") {
@@ -809,7 +537,7 @@ const Tab3: React.FC = () => {
         setIsOpenAS(false);
 
         if(activeChatFilter !== "DM"){
-          handleSegmentChange("DM", false);
+          handleSegmentChange("DM");
         }
 
         setShCallsign(true);
@@ -820,7 +548,6 @@ const Tab3: React.FC = () => {
   }
   
 
-
   // write to clipboard - msg text copy
   const writeToClipboard = async (copytext:string) => {
     await Clipboard.write({
@@ -828,155 +555,8 @@ const Tab3: React.FC = () => {
     });
   };
 
-
-  // handle the Global / This Chat Only / Cancel choice after picking "Block Callsign"
-  const handleBlockScopeSheet = (detailAS: OverlayEventDetail) => {
-    setIsOpenBlockScopeAS(false);
-    if (detailAS.data && detailAS.data.scope && detailAS.data.scope !== "cancel") {
-      setConfirmBlockScope(detailAS.data.scope);
-      setShConfirmBlockAlert(true);
-    }
-  }
-
-  // apply the block after user confirms, persist it and refresh the shared store
-  const applyBlockCallsign = async () => {
-    setShConfirmBlockAlert(false);
-    await DatabaseService.blockCallsign(confirmBlockScope, blockCandidateCall);
-    ChatSettingsStore.update(s => { s.blockedCallsigns = DatabaseService.getBlockedCallsignsSnapshot(); });
-  }
-
-  // remove a single blocked callsign from a channel (or GLOBAL)
-  const handleUnblockCallsign = async (channel: string, callsign: string) => {
-    await DatabaseService.unblockCallsign(channel, callsign);
-    ChatSettingsStore.update(s => { s.blockedCallsigns = DatabaseService.getBlockedCallsignsSnapshot(); });
-  }
-
-  // remove all blocked callsigns for a channel (or GLOBAL)
-  const handleClearAllBlocks = async (channel: string) => {
-    await DatabaseService.clearBlockedCallsigns(channel);
-    ChatSettingsStore.update(s => { s.blockedCallsigns = DatabaseService.getBlockedCallsignsSnapshot(); });
-  }
-
-  // manually add a blocked callsign from the filter modal's inline input
-  const handleAddBlockedCallsign = async (channel: string) => {
-    if (!addBlockText.trim()) return;
-    await DatabaseService.blockCallsign(channel, addBlockText.trim());
-    ChatSettingsStore.update(s => { s.blockedCallsigns = DatabaseService.getBlockedCallsignsSnapshot(); });
-    setAddBlockOpenFor(null);
-    setAddBlockText("");
-  }
-
-  // open the create-text-filter modal, prefilled with a message's text (from the long-press menu)
-  const openTextFilterForMessage = (channel: string, msgTxt: string) => {
-    setTfChannelContext(channel);
-    setTfScope(channel);
-    setTfMatchType("exact");
-    setTfText(msgTxt);
-    setTfEditId(null);
-    setTfEditPrevScope(null);
-    setIsOpenTextFilterModal(true);
-  }
-
-  // open the edit-text-filter modal for an existing filter (from the filter management modal)
-  const openEditTextFilter = (channel: string, filter: TextFilter) => {
-    setTfChannelContext(channel);
-    setTfScope(channel);
-    setTfMatchType(filter.matchType);
-    setTfText(filter.text);
-    setTfEditId(filter.id);
-    setTfEditPrevScope(channel);
-    setIsOpenTextFilterModal(true);
-  }
-
-  // open the create-text-filter modal manually from the filter management modal (not tied to a message)
-  const openManualTextFilter = (scope: string) => {
-    setTfChannelContext(filterModalChannel);
-    setTfScope(scope);
-    setTfMatchType("contains");
-    setTfText("");
-    setTfEditId(null);
-    setTfEditPrevScope(null);
-    setIsOpenTextFilterModal(true);
-  }
-
-  // persist the create/edit text filter form, moving it between scopes if changed
-  const applyTextFilter = async () => {
-    if (!tfText.trim()) return;
-    const filter: TextFilter = {
-      id: tfEditId || (Date.now().toString(36) + Math.random().toString(36).slice(2)),
-      text: tfText,
-      matchType: tfMatchType,
-    };
-    if (tfEditId && tfEditPrevScope && tfEditPrevScope !== tfScope) {
-      await DatabaseService.removeTextFilter(tfEditPrevScope, tfEditId);
-    }
-    await DatabaseService.addOrUpdateTextFilter(tfScope, filter);
-    ChatSettingsStore.update(s => { s.textFilters = DatabaseService.getTextFiltersSnapshot(); });
-    setIsOpenTextFilterModal(false);
-    setTfEditId(null);
-    setTfEditPrevScope(null);
-    setTfText("");
-  }
-
-  // remove a single text filter from a channel (or GLOBAL)
-  const handleRemoveTextFilter = async (channel: string, filterId: string) => {
-    await DatabaseService.removeTextFilter(channel, filterId);
-    ChatSettingsStore.update(s => { s.textFilters = DatabaseService.getTextFiltersSnapshot(); });
-  }
-
-  // remove all text filters for a channel (or GLOBAL)
-  const handleClearAllTextFilters = async (channel: string) => {
-    await DatabaseService.clearTextFilters(channel);
-    ChatSettingsStore.update(s => { s.textFilters = DatabaseService.getTextFiltersSnapshot(); });
-  }
-
-  // renders the "callsign: message text" preview line under a chat list item's label, if a preview exists for that channel
-  const renderChatPreview = (channel: string) => {
-    const preview = chatPreviews[channel];
-    if (!preview) return null;
-    return <p className="chat-list-preview">{preview.fromCall}: {preview.msgTXT}</p>;
-  }
-
-  // human-readable label for a channel key, used in titles and the filter modal
-  const getChannelLabel = (channel: string): string => {
-    if (channel === "ALL") return "To All Channel";
-    if (channel === "DM") return "Direct Messages";
-    return "Group " + channel;
-  }
-
-  // open the filter management modal for a given channel
-  const openFilterModal = (channel: string, e: React.MouseEvent) => {
-    e.stopPropagation();
-    setFilterModalChannel(channel);
-    setShowFilterModal(true);
-  }
-
-  // whether a channel (or global) currently has any blocked callsigns or text filters, to color the funnel icon
-  const hasActiveFilter = (channel: string): boolean => {
-    const globalBlocked = blockedCallsigns["GLOBAL"] || [];
-    const chBlocked = blockedCallsigns[channel] || [];
-    const globalText = textFilters["GLOBAL"] || [];
-    const chText = textFilters[channel] || [];
-    return globalBlocked.length > 0 || chBlocked.length > 0 || globalText.length > 0 || chText.length > 0;
-  }
-
-
-
-  // store the favourite list in the store and the DB
-  const saveFavCallsigns = (list:string[]) => {
-    ChatSettingsStore.update(s => { s.favCallsigns = list; });
-    DatabaseService.setAppSetting(APP_SETTING_CHAT_FAV_CALLS, list.join(','));
-  }
-
-  const addFavCallsign = (call:string) => {
-    const c = call.trim().toUpperCase();
-    if (c.length < MIN_CHAR_CALLSIGN || favCallsigns.includes(c)) return;
-    saveFavCallsigns([...favCallsigns, c].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })));
-  }
-
-  const removeFavCallsign = (call:string) => {
-    saveFavCallsigns(favCallsigns.filter(c => c !== call));
-  }
+  // favourite callsigns: add / remove, kept in the store and the DB
+  const { addFavCallsign, removeFavCallsign } = useFavCallsigns(favCallsigns);
 
   // pick a favourite for the To Callsign field
   const selectFavCallsign = (call:string) => {
@@ -997,32 +577,8 @@ const Tab3: React.FC = () => {
 
     console.log("Input: " + inp);
     toCallsign_.current = inp;
-    updateMsgBytesRef.current();
+    setTypedCall(inp);
   }
-
-
-  // check if timestamps of two text messages have midnight in between to show date
-  const checkMidnight = (msg:MsgType) => {
-
-    const day_msg = new Date(msg.timestamp);
-    const day_last = new Date(lastMsgTime.current);
-
-    if(day_msg.getDate() !== day_last.getDate()){
-      lastMsgTime.current = msg.timestamp;
-      return true;
-    } else {
-      return false;
-    }
-  }
-
-
-  // return the date panel
-  const getLocalDate = (msg:MsgType) : string => {
-    const localDateString:string = new Date(msg.timestamp).toLocaleDateString();
-    return localDateString;
-  }
-
-
 
   // node firmware is older than RECOMMENDED_FW_VERSION (set by the connect page once the node config is loaded)
   const updtFW = UpdateFW.useState(s => s.updatefw);
@@ -1039,39 +595,24 @@ const Tab3: React.FC = () => {
     }
   }, [updtFW]);
 
-
-  // handle no Db connection in offline mode - no node connected
-  const handleNoDbConnFilter = () => {
-    setAlHeader("No Database Connection");
-    setAlMsg("Filtering is only available if a node is connected!");
-    setShAlertCard(true);
-  }
-
-
-  const modalDidDismiss = () => {
-    scrollToBottom();
-  }
-
-  const handleSegmentChange = async (val: string, isGrp: boolean) => {
+  const handleSegmentChange = async (val: string) => {
     console.log("Chat Filter Change to: " + val);
 
     setActiveChatFilter(val);
+    if (val !== activeChatFilter) fillInput(""); // a text belongs to the chat it was written in
 
     // snapshot the pre-reset unseen count first so the "New Messages" divider can be positioned once this channel's messages are loaded
     const unseenCountSnapshot = ChatUnseenStore.getRawState().unseenCounts[val] ?? 0;
+    const firstObject = val === "DM" ? mc5.firstUnseen() : null;
+    setPriority(0);
     setDividerTimestamp(null);
 
     await DatabaseService.setChatFilters(val);
 
     const freshMsgs = MsgStore.getRawState().msgArr;
     if (unseenCountSnapshot > 0 && unseenCountSnapshot < freshMsgs.length) {
-      setDividerTimestamp(freshMsgs[freshMsgs.length - unseenCountSnapshot].timestamp);
-    }
-
-    if (val === "ALL") {
-      setShCallsign(false);
-      setSendDMGrpFlag(false);
-    }
+      setDividerTimestamp(Math.min(freshMsgs[freshMsgs.length - unseenCountSnapshot].timestamp, firstObject ?? Infinity));
+    } else if (firstObject !== null && unseenCountSnapshot === 0) setDividerTimestamp(firstObject);
 
     if (val === "DM") {
       toCallsign_.current = lastDMcallsign.current;
@@ -1080,99 +621,24 @@ const Tab3: React.FC = () => {
       setShCallsign(false);
     }
 
-    if (isGrp) {
-      setSendDMGrpFlag(true);
-      toCallsign_.current = val;
-    } else {
-      setSendDMGrpFlag(false);
-    }
-
     // clear unseen flag + counter for this filter now that we're viewing it
-    ChatUnseenStore.update(s => { s.unseenFlags = { ...s.unseenFlags, [val]: false }; s.unseenCounts = { ...s.unseenCounts, [val]: 0 }; });
+    clearUnseen(val);
 
     // delay until chat DOM is rendered, then restore the saved scroll position or jump to bottom
     setTimeout(() => restoreScrollPosition(val), 100);
-  }
-
-  // restore a channel's saved scroll position, or scroll to bottom if it has none yet
-  const restoreScrollPosition = async (channel: string) => {
-    if (!contentRef.current) return;
-    const saved = scrollPositions.current[channel];
-    // if the channel was previously at the bottom, always jump to the (possibly new) bottom
-    // instead of restoring the old scrollTop, since messages may have arrived while away
-    if (saved !== undefined && !atBottomPositions.current[channel]) {
-      const el = await contentRef.current.getScrollElement();
-      el.scrollTop = saved;
-      const atBottom = el.scrollHeight - saved - el.clientHeight < 60;
-      isAtBottomRef.current = atBottom;
-      setShowScrollDownBtn(!atBottom);
-      if (atBottom) {
-        ChatUnseenStore.update(s => { s.unseenFlags = { ...s.unseenFlags, [channel]: false }; s.unseenCounts = { ...s.unseenCounts, [channel]: 0 }; });
-      }
-    } else {
-      await scrollToBottom();
-    }
   }
 
   const goBackToList = () => {
     // scroll position of the outgoing channel is already tracked continuously by handleScroll
     setActiveChatFilter(null);
     setShCallsign(false);
-    setSendDMGrpFlag(false);
+    setPriority(0);
     setDividerTimestamp(null);
   }
 
-  // Chat tab shown (derived from the route, Ionic view events do not fire in this tab setup)
-  const location = useLocation();
-  const chatTabActive = location.pathname.replace(/\/+$/, "") === "/chat";
-
-  // tell the app that a chat is open: it switches the router swipe back off (iOS), see ChatViewStore
-  useEffect(() => {
-    const inChat = chatTabActive && activeChatFilter !== null;
-    ChatViewStore.update(s => { s.inChatView = inChat; });
-    return () => { ChatViewStore.update(s => { s.inChatView = false; }); };
-  }, [chatTabActive, activeChatFilter]);
-
-  // iOS: swipe from the left edge to the right inside a chat leads back to the chat list
-  // (the router swipe would jump to the tab that was open before)
-  useEffect(() => {
-    if (Capacitor.getPlatform() !== "ios" || !chatTabActive || activeChatFilter === null) return;
-
-    const EDGE = 30, MIN_DX = 70, MAX_DY = 60;
-    let startX = -1, startY = 0;
-    const onStart = (e: TouchEvent) => {
-      const t = e.touches[0];
-      startX = t.clientX < EDGE ? t.clientX : -1;
-      startY = t.clientY;
-    };
-    const onEnd = (e: TouchEvent) => {
-      if (startX < 0) return;
-      const t = e.changedTouches[0];
-      if (t.clientX - startX > MIN_DX && Math.abs(t.clientY - startY) < MAX_DY) goBackToList();
-      startX = -1;
-    };
-    window.addEventListener("touchstart", onStart, { passive: true });
-    window.addEventListener("touchend", onEnd, { passive: true });
-    return () => {
-      window.removeEventListener("touchstart", onStart);
-      window.removeEventListener("touchend", onEnd);
-    };
-  }, [chatTabActive, activeChatFilter]);
-
-  // Android: the hardware back button inside a chat leads back to the chat list. Without this the router takes it
-  // and jumps to the tab that was open before. Priority 5: open overlays (100, e.g. a modal) still close first,
-  // the router's own handler (0) is not reached while a chat is open.
-  useEffect(() => {
-    if (!chatTabActive || activeChatFilter === null) return;
-
-    const onIonBackButton = (ev: Event) => {
-      (ev as CustomEvent).detail.register(5, () => {
-        goBackToList();
-      });
-    };
-    document.addEventListener("ionBackButton", onIonBackButton);
-    return () => document.removeEventListener("ionBackButton", onIonBackButton);
-  }, [chatTabActive, activeChatFilter]);
+  // tell the app that a chat is open (router swipe back off on iOS), iOS edge swipe and Android back button
+  // lead back to the chat list
+  useChatBackNavigation(chatTabActive, activeChatFilter, goBackToList);
 
   const toggleAudio = (channel: string, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -1183,9 +649,17 @@ const Tab3: React.FC = () => {
   }
   
 
-
   // ack state to show per message (own DMs turn "unconfirmed" after the timeout without ACK)
-  const ackStates = msgArr_s.map(m => displayAckState(m, config_s.callSign, ackNow));
+  const ackOf = (m: MsgType) => displayAckState(m, config_s.callSign, ackNow);
+
+  // the page with the keys, of one station or the own one
+  const navigate = useNavigate();
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  const openKeys = useCallback((call?: string) => navigateRef.current("/mc5keys" + (call ? "?call=" + encodeURIComponent(call) : "")), []);
+
+  const unseen = mc5.mergeUnseen(unseenCounts);
+  const target = currentGroup !== null ? "group " + currentGroup : shCallsign ? (toCallsign_.current.trim().toUpperCase() || "...") : "all";
 
   return (
     <IonPage>
@@ -1212,283 +686,53 @@ const Tab3: React.FC = () => {
           onDismiss={() => setShAlertCard(false)}
         />        
 
-        <IonAlert
-          isOpen={shConfirmBlockAlert}
-          header={`Block Callsign ${blockCandidateCall}`}
-          message={confirmBlockScope === "GLOBAL" ? "Block this callsign in all chats?" : `Block this callsign in ${getChannelLabel(confirmBlockScope)} only?`}
-          buttons={[
-            {
-              text: 'No',
-              role: 'cancel',
-              handler: () => setShConfirmBlockAlert(false),
-            },
-            {
-              text: 'Yes',
-              handler: () => applyBlockCallsign(),
-            },
-          ]}
+        <BlockConfirmAlert filters={filters} />
+
+        <MessageActionSheet
+          isOpen={isOpenAS}
+          msgArr={msgArr_s}
+          msgNrAS={msgNrAS}
+          activeChatFilter={activeChatFilter}
+          ownCall={config_s.callSign}
+          nodeCall={nodeInfo_s.CALL}
+          favCallsigns={favCallsigns}
+          onAction={handleActionSheet}
         />
 
-        <IonActionSheet
-          isOpen={isOpenAS}
-          buttons={[
-            {
-              text: 'Copy Text',
-              data: {
-                action: 'copy',
-              },
-            },
-            ...(msgArr_s.some(m => m.msgNr === msgNrAS && m.fromCall === nodeInfo_s.CALL) ? [{
-              text: 'Resend Message',
-              data: {
-                action: 'resend',
-              },
-            }] : []),
-            ...(activeChatFilter !== "DM" ? [{
-              text: 'Direct Message',
-              data: {
-                action: 'sendDM',
-              },
-            }] : []),
-            {
-              text: 'Reply To',
-              data: {
-                action: 'replyTo',
-              },
-            },
-            {
-              text: 'Filter Text',
-              data: {
-                action: 'filterText',
-              },
-            },
-            ...(activeChatFilter === "DM" && msgArr_s.some(m => m.msgNr === msgNrAS && !favCallsigns.includes(m.fromCall === config_s.callSign ? m.toCall : m.fromCall)) ? [{
-              text: 'Add Favourite',
-              data: {
-                action: 'addFavourite',
-              },
-            }] : []),
-            ...(msgArr_s.some(m => m.msgNr === msgNrAS && m.fromCall !== config_s.callSign) ? [{
-              text: 'Block Callsign',
-              data: {
-                action: 'blockCallsign',
-              },
-            }] : []),
-            {
-              text: 'Cancel',
-              role: 'cancel',
-              data: {
-                action: 'cancel',
-              },
-            },
-          ]}
-          onDidDismiss={({ detail }) => handleActionSheet(detail)}
-        ></IonActionSheet>
-
-        <IonActionSheet
-          isOpen={isOpenBlockScopeAS}
-          header={`Block ${blockCandidateCall}`}
-          buttons={[
-            {
-              text: 'Globally',
-              data: { scope: 'GLOBAL' },
-            },
-            {
-              text: 'This Chat Only',
-              data: { scope: activeChatFilter },
-            },
-            {
-              text: 'Cancel',
-              role: 'cancel',
-              data: { scope: 'cancel' },
-            },
-          ]}
-          onDidDismiss={({ detail }) => handleBlockScopeSheet(detail)}
-        ></IonActionSheet>
-
+        <BlockScopeSheet filters={filters} activeChatFilter={activeChatFilter} />
 
         {activeChatFilter === null ? (
-          <IonList>
-            <IonItem className="chat-list-item" button onClick={() => handleSegmentChange("ALL", false)}>
-              {unseenFlags["ALL"] && <IonIcon icon={mail} color="success" slot="start" />}
-              <IonLabel><h3>To All Channel</h3>{renderChatPreview("ALL")}</IonLabel>
-              <IonButton slot="end" fill="clear" onClick={e => openFilterModal("ALL", e)}>
-                <IonIcon icon={funnel} color={hasActiveFilter("ALL") ? "warning" : "medium"} />
-              </IonButton>
-              <IonButton slot="end" fill="clear" onClick={e => toggleAudio("ALL", e)}>
-                <IonIcon icon={audioFlags["ALL"] !== false ? volumeHigh : volumeMute} color={audioFlags["ALL"] !== false ? "primary" : "medium"} />
-              </IonButton>
-              {(unseenCounts["ALL"] ?? 0) > 0 && <IonNote slot="end" color="primary" className="unseen-count-badge">{unseenCounts["ALL"]}</IonNote>}
-            </IonItem>
-            <IonItem className="chat-list-item" button onClick={() => handleSegmentChange("DM", false)}>
-              {unseenFlags["DM"] && <IonIcon icon={mail} color="success" slot="start" />}
-              <IonLabel><h3>Direct Messages</h3>{renderChatPreview("DM")}</IonLabel>
-              <IonButton slot="end" fill="clear" onClick={e => openFilterModal("DM", e)}>
-                <IonIcon icon={funnel} color={hasActiveFilter("DM") ? "warning" : "medium"} />
-              </IonButton>
-              <IonButton slot="end" fill="clear" onClick={e => toggleAudio("DM", e)}>
-                <IonIcon icon={audioFlags["DM"] !== false ? volumeHigh : volumeMute} color={audioFlags["DM"] !== false ? "primary" : "medium"} />
-              </IonButton>
-              {(unseenCounts["DM"] ?? 0) > 0 && <IonNote slot="end" color="primary" className="unseen-count-badge">{unseenCounts["DM"]}</IonNote>}
-            </IonItem>
-            {nodeInfo_s.GCB0 !== 0 && (
-              <IonItem className="chat-list-item" button onClick={() => handleSegmentChange(nodeInfo_s.GCB0.toString(), true)}>
-                {unseenFlags[nodeInfo_s.GCB0.toString()] && <IonIcon icon={mail} color="success" slot="start" />}
-                <IonLabel><h3>Group {nodeInfo_s.GCB0}</h3>{renderChatPreview(nodeInfo_s.GCB0.toString())}</IonLabel>
-                <IonButton slot="end" fill="clear" onClick={e => openFilterModal(nodeInfo_s.GCB0.toString(), e)}>
-                  <IonIcon icon={funnel} color={hasActiveFilter(nodeInfo_s.GCB0.toString()) ? "warning" : "medium"} />
-                </IonButton>
-                <IonButton slot="end" fill="clear" onClick={e => toggleAudio(nodeInfo_s.GCB0.toString(), e)}>
-                  <IonIcon icon={audioFlags[nodeInfo_s.GCB0.toString()] !== false ? volumeHigh : volumeMute} color={audioFlags[nodeInfo_s.GCB0.toString()] !== false ? "primary" : "medium"} />
-                </IonButton>
-                {(unseenCounts[nodeInfo_s.GCB0.toString()] ?? 0) > 0 && <IonNote slot="end" color="primary" className="unseen-count-badge">{unseenCounts[nodeInfo_s.GCB0.toString()]}</IonNote>}
-              </IonItem>
-            )}
-            {nodeInfo_s.GCB1 !== 0 && (
-              <IonItem className="chat-list-item" button onClick={() => handleSegmentChange(nodeInfo_s.GCB1.toString(), true)}>
-                {unseenFlags[nodeInfo_s.GCB1.toString()] && <IonIcon icon={mail} color="success" slot="start" />}
-                <IonLabel><h3>Group {nodeInfo_s.GCB1}</h3>{renderChatPreview(nodeInfo_s.GCB1.toString())}</IonLabel>
-                <IonButton slot="end" fill="clear" onClick={e => openFilterModal(nodeInfo_s.GCB1.toString(), e)}>
-                  <IonIcon icon={funnel} color={hasActiveFilter(nodeInfo_s.GCB1.toString()) ? "warning" : "medium"} />
-                </IonButton>
-                <IonButton slot="end" fill="clear" onClick={e => toggleAudio(nodeInfo_s.GCB1.toString(), e)}>
-                  <IonIcon icon={audioFlags[nodeInfo_s.GCB1.toString()] !== false ? volumeHigh : volumeMute} color={audioFlags[nodeInfo_s.GCB1.toString()] !== false ? "primary" : "medium"} />
-                </IonButton>
-                {(unseenCounts[nodeInfo_s.GCB1.toString()] ?? 0) > 0 && <IonNote slot="end" color="primary" className="unseen-count-badge">{unseenCounts[nodeInfo_s.GCB1.toString()]}</IonNote>}
-              </IonItem>
-            )}
-            {nodeInfo_s.GCB2 !== 0 && (
-              <IonItem className="chat-list-item" button onClick={() => handleSegmentChange(nodeInfo_s.GCB2.toString(), true)}>
-                {unseenFlags[nodeInfo_s.GCB2.toString()] && <IonIcon icon={mail} color="success" slot="start" />}
-                <IonLabel><h3>Group {nodeInfo_s.GCB2}</h3>{renderChatPreview(nodeInfo_s.GCB2.toString())}</IonLabel>
-                <IonButton slot="end" fill="clear" onClick={e => openFilterModal(nodeInfo_s.GCB2.toString(), e)}>
-                  <IonIcon icon={funnel} color={hasActiveFilter(nodeInfo_s.GCB2.toString()) ? "warning" : "medium"} />
-                </IonButton>
-                <IonButton slot="end" fill="clear" onClick={e => toggleAudio(nodeInfo_s.GCB2.toString(), e)}>
-                  <IonIcon icon={audioFlags[nodeInfo_s.GCB2.toString()] !== false ? volumeHigh : volumeMute} color={audioFlags[nodeInfo_s.GCB2.toString()] !== false ? "primary" : "medium"} />
-                </IonButton>
-                {(unseenCounts[nodeInfo_s.GCB2.toString()] ?? 0) > 0 && <IonNote slot="end" color="primary" className="unseen-count-badge">{unseenCounts[nodeInfo_s.GCB2.toString()]}</IonNote>}
-              </IonItem>
-            )}
-            {nodeInfo_s.GCB3 !== 0 && (
-              <IonItem className="chat-list-item" button onClick={() => handleSegmentChange(nodeInfo_s.GCB3.toString(), true)}>
-                {unseenFlags[nodeInfo_s.GCB3.toString()] && <IonIcon icon={mail} color="success" slot="start" />}
-                <IonLabel><h3>Group {nodeInfo_s.GCB3}</h3>{renderChatPreview(nodeInfo_s.GCB3.toString())}</IonLabel>
-                <IonButton slot="end" fill="clear" onClick={e => openFilterModal(nodeInfo_s.GCB3.toString(), e)}>
-                  <IonIcon icon={funnel} color={hasActiveFilter(nodeInfo_s.GCB3.toString()) ? "warning" : "medium"} />
-                </IonButton>
-                <IonButton slot="end" fill="clear" onClick={e => toggleAudio(nodeInfo_s.GCB3.toString(), e)}>
-                  <IonIcon icon={audioFlags[nodeInfo_s.GCB3.toString()] !== false ? volumeHigh : volumeMute} color={audioFlags[nodeInfo_s.GCB3.toString()] !== false ? "primary" : "medium"} />
-                </IonButton>
-                {(unseenCounts[nodeInfo_s.GCB3.toString()] ?? 0) > 0 && <IonNote slot="end" color="primary" className="unseen-count-badge">{unseenCounts[nodeInfo_s.GCB3.toString()]}</IonNote>}
-              </IonItem>
-            )}
-            {nodeInfo_s.GCB4 !== 0 && (
-              <IonItem className="chat-list-item" button onClick={() => handleSegmentChange(nodeInfo_s.GCB4.toString(), true)}>
-                {unseenFlags[nodeInfo_s.GCB4.toString()] && <IonIcon icon={mail} color="success" slot="start" />}
-                <IonLabel><h3>Group {nodeInfo_s.GCB4}</h3>{renderChatPreview(nodeInfo_s.GCB4.toString())}</IonLabel>
-                <IonButton slot="end" fill="clear" onClick={e => openFilterModal(nodeInfo_s.GCB4.toString(), e)}>
-                  <IonIcon icon={funnel} color={hasActiveFilter(nodeInfo_s.GCB4.toString()) ? "warning" : "medium"} />
-                </IonButton>
-                <IonButton slot="end" fill="clear" onClick={e => toggleAudio(nodeInfo_s.GCB4.toString(), e)}>
-                  <IonIcon icon={audioFlags[nodeInfo_s.GCB4.toString()] !== false ? volumeHigh : volumeMute} color={audioFlags[nodeInfo_s.GCB4.toString()] !== false ? "primary" : "medium"} />
-                </IonButton>
-                {(unseenCounts[nodeInfo_s.GCB4.toString()] ?? 0) > 0 && <IonNote slot="end" color="primary" className="unseen-count-badge">{unseenCounts[nodeInfo_s.GCB4.toString()]}</IonNote>}
-              </IonItem>
-            )}
-            {nodeInfo_s.GCB5 !== 0 && (
-              <IonItem className="chat-list-item" button onClick={() => handleSegmentChange(nodeInfo_s.GCB5.toString(), true)}>
-                {unseenFlags[nodeInfo_s.GCB5.toString()] && <IonIcon icon={mail} color="success" slot="start" />}
-                <IonLabel><h3>Group {nodeInfo_s.GCB5}</h3>{renderChatPreview(nodeInfo_s.GCB5.toString())}</IonLabel>
-                <IonButton slot="end" fill="clear" onClick={e => openFilterModal(nodeInfo_s.GCB5.toString(), e)}>
-                  <IonIcon icon={funnel} color={hasActiveFilter(nodeInfo_s.GCB5.toString()) ? "warning" : "medium"} />
-                </IonButton>
-                <IonButton slot="end" fill="clear" onClick={e => toggleAudio(nodeInfo_s.GCB5.toString(), e)}>
-                  <IonIcon icon={audioFlags[nodeInfo_s.GCB5.toString()] !== false ? volumeHigh : volumeMute} color={audioFlags[nodeInfo_s.GCB5.toString()] !== false ? "primary" : "medium"} />
-                </IonButton>
-                {(unseenCounts[nodeInfo_s.GCB5.toString()] ?? 0) > 0 && <IonNote slot="end" color="primary" className="unseen-count-badge">{unseenCounts[nodeInfo_s.GCB5.toString()]}</IonNote>}
-              </IonItem>
-            )}
-          </IonList>
+          <ChatList
+            nodeInfo={nodeInfo_s}
+            unseenFlags={{ ...unseenFlags, DM: unseenFlags["DM"] || (unseen["DM"] ?? 0) > 0 }}
+            unseenCounts={unseen}
+            chatPreviews={mc5.mergePreviews(chatPreviews)}
+            audioFlags={audioFlags}
+            blockedCallsigns={blockedCallsigns}
+            textFilters={textFilters}
+            onOpenChat={handleSegmentChange}
+            onOpenFilter={openFilterModal}
+            onToggleAudio={toggleAudio}
+          />
         ) : (
           <>
             <div id="spacer-top"></div>
-            <div id="msg-box" >
-
-              {msgArr_s.map((msg, i) => (
-                <>
-                  {checkMidnight(msg) &&
-                    <div className="date-panel">
-                      <IonText className="msg-time">{getLocalDate(msg)}</IonText>
-                    </div>}
-
-                  {dividerTimestamp !== null && msg.timestamp === dividerTimestamp &&
-                    <div className="new-msg-divider">
-                      <span>New Messages</span>
-                    </div>}
-
-                  {msg.msgNr !== 0 ? <>
-
-                    <div key={i} onTouchStart={handleButtonPress} onTouchEnd={() => handleButtonRelease(msg.msgNr)} className={msgType(msg)}>
-
-                      <div className="ion-text-start msg-meta-line">
-                        <IonText className="msg-time">{msg.msgTime}</IonText>
-                        {msg.via.length > 1 ? <>
-                          <IonText className="msg-via"> · via {msg.via}</IonText>
-                        </> : <></>}
-                      </div>
-
-                      <div className="ion-text-start">
-                        {msg.isDM ? <>
-                          {msg.fromCall === config_s.callSign ? <>
-                            {(activeChatFilter === "ALL" || activeChatFilter === "DM") && (
-                              <div className="ion-text-start">
-                                <IonText className="msg-sender">To: {msg.toCall}</IonText>
-                              </div>
-                            )}
-                          </>:<>
-                          <IonText className="msg-sender" >{msg.fromCall}: </IonText>
-                          </>}
-                        </> : <>
-                        <IonText className="msg-sender" >{msg.fromCall}: </IonText>
-                        </>}
-
-                      </div>
-
-                      <div id="spacer-txtbox"></div>
-
-                      <div className="msg_text">
-                        
-                        <MsgTxtLink msgTxt={msg.msgTXT} />
-                        
-                      </div>
-                      <div className='chkIcon'>
-
-                        {msg.fromCall === config_s.callSign ? <>
-                          {msg.ackCall && (ackStates[i] === 'heard' || ackStates[i] === 'acked') ? <>
-                            <IonText className="msg-ack-call">{msg.ackCall}</IonText>
-                          </> : <></>}
-                          {ackStates[i] === 'sent' ? <>
-                            <IonIcon icon={checkmark} className="ack-icon" size='small' slot='end' title="sent" />
-                          </> : <></>}
-                          {ackStates[i] === 'heard' ? <>
-                            <IonIcon icon={cloudOutline} className="ack-icon" size='small' slot='end' title={msg.ackCall ? `heard by ${msg.ackCall}` : 'heard'} />
-                          </> : <></>}
-                          {ackStates[i] === 'acked' ? <>
-                            <IonIcon icon={cloudDoneOutline} className="ack-icon" size='small' slot='end' title={msg.ackCall ? `acked by ${msg.ackCall}` : 'acked'} />
-                          </> : <></>}
-                          {ackStates[i] === 'unconfirmed' ? <>
-                            <IonIcon icon={cloudOfflineOutline} className="ack-icon ack-icon-unconfirmed" size='small' slot='end' title="not confirmed" />
-                          </> : <></>}
-                        </> : <></>}
-                      </div>
-                    </div>
-
-                  </> : <></>}
-
-                </>
-              ))}
-
+            <div ref={listRef} className="chat-rows">
+            <MessageList
+              rows={mc5.rows}
+              ownCall={config_s.callSign}
+              activeChatFilter={activeChatFilter}
+              ackOf={ackOf}
+              markOf={mc5.markOf}
+              unsignedOf={mc5.unsignedOf}
+              onOpenKey={openKeys}
+              renderObject={o => <ObjectBubble object={o} transfer={mc5.transferOf(o)} load={mc5.load} {...mc5.actions} />}
+              dividerTimestamp={dividerTimestamp}
+              onPress={handleButtonPress}
+              onRelease={handleButtonRelease}
+            />
+            {mc5.incoming.map(t => <IncomingRow key={t.key} row={t} onCancel={mc5.actions.onCancel} />)}
+            {mc5.openTexts.map(t => <TextStateRow key={t.id} entry={t} onRetry={mc5.retryText} onEdit={editText} onDelete={mc5.removeText} />)}
             </div>
             <div id="bottom" style={{ height: "3px" }}/>
             <div ref={bottomRef} id="bottomRefID"/>
@@ -1504,258 +748,41 @@ const Tab3: React.FC = () => {
         )}
       </IonContent>
 
-      <IonModal isOpen={showFilterModal} onDidDismiss={() => { setShowFilterModal(false); setAddBlockOpenFor(null); }}>
-        <IonHeader>
-          <IonToolbar>
-            <IonTitle>Filters</IonTitle>
-            <IonButtons slot="end">
-              <IonButton onClick={() => setShowFilterModal(false)}>Close</IonButton>
-            </IonButtons>
-          </IonToolbar>
-        </IonHeader>
-        <IonContent className="ion-padding">
-          <IonText color="primary"><h2>Filter Global</h2></IonText>
+      <FilterModals filters={filters} blockedCallsigns={blockedCallsigns} textFilters={textFilters} />
 
-          <div className="filter-subgroup-header">
-            <IonText><h3>Blocked Callsigns</h3></IonText>
-            <IonButton size="small" fill="clear" onClick={() => { setAddBlockOpenFor(addBlockOpenFor === "GLOBAL" ? null : "GLOBAL"); setAddBlockText(""); }}>
-              <IonIcon icon={addIcon} />
-            </IonButton>
-          </div>
-          {addBlockOpenFor === "GLOBAL" && (
-            <IonItem>
-              <IonInput placeholder="Callsign" value={addBlockText} onIonInput={e => setAddBlockText((e.detail.value ?? "").toString())}></IonInput>
-              <IonButton slot="end" onClick={() => handleAddBlockedCallsign("GLOBAL")}>Apply</IonButton>
-              <IonButton slot="end" fill="clear" onClick={() => { setAddBlockOpenFor(null); setAddBlockText(""); }}>
-                <IonIcon icon={closeIcon} />
-              </IonButton>
-            </IonItem>
-          )}
-          <IonList>
-            {(blockedCallsigns["GLOBAL"] || []).map(call => (
-              <IonItem key={"global-block-" + call}>
-                <IonLabel>{call}</IonLabel>
-                <IonButton slot="end" fill="clear" onClick={() => handleUnblockCallsign("GLOBAL", call)}>
-                  <IonIcon icon={closeIcon} color="danger" />
-                </IonButton>
-              </IonItem>
-            ))}
-          </IonList>
-          <IonButton expand="block" fill="outline" color="danger" onClick={() => handleClearAllBlocks("GLOBAL")}>Delete All Callsign Blocks</IonButton>
-
-          <div id="spacer_modal"></div>
-
-          <div className="filter-subgroup-header">
-            <IonText><h3>Text Filters</h3></IonText>
-            <IonButton size="small" fill="clear" onClick={() => openManualTextFilter("GLOBAL")}>
-              <IonIcon icon={addIcon} />
-            </IonButton>
-          </div>
-          <IonList>
-            {(textFilters["GLOBAL"] || []).map(filter => (
-              <IonItem key={"global-text-" + filter.id}>
-                <IonLabel>{filter.text} ({filter.matchType === "exact" ? "Exact" : "Consists Of"})</IonLabel>
-                <IonButton slot="end" fill="clear" onClick={() => openEditTextFilter("GLOBAL", filter)}>
-                  <IonIcon icon={createOutline} />
-                </IonButton>
-                <IonButton slot="end" fill="clear" onClick={() => handleRemoveTextFilter("GLOBAL", filter.id)}>
-                  <IonIcon icon={closeIcon} color="danger" />
-                </IonButton>
-              </IonItem>
-            ))}
-          </IonList>
-          <IonButton expand="block" fill="outline" color="danger" onClick={() => handleClearAllTextFilters("GLOBAL")}>Delete All Textfilters</IonButton>
-
-          <div id="spacer_modal"></div>
-
-          <IonText color="primary"><h2>Filter {getChannelLabel(filterModalChannel)}</h2></IonText>
-
-          <div className="filter-subgroup-header">
-            <IonText><h3>Blocked Callsigns</h3></IonText>
-            <IonButton size="small" fill="clear" onClick={() => { setAddBlockOpenFor(addBlockOpenFor === filterModalChannel ? null : filterModalChannel); setAddBlockText(""); }}>
-              <IonIcon icon={addIcon} />
-            </IonButton>
-          </div>
-          {addBlockOpenFor === filterModalChannel && (
-            <IonItem>
-              <IonInput placeholder="Callsign" value={addBlockText} onIonInput={e => setAddBlockText((e.detail.value ?? "").toString())}></IonInput>
-              <IonButton slot="end" onClick={() => handleAddBlockedCallsign(filterModalChannel)}>Apply</IonButton>
-              <IonButton slot="end" fill="clear" onClick={() => { setAddBlockOpenFor(null); setAddBlockText(""); }}>
-                <IonIcon icon={closeIcon} />
-              </IonButton>
-            </IonItem>
-          )}
-          <IonList>
-            {(blockedCallsigns[filterModalChannel] || []).map(call => (
-              <IonItem key={"channel-block-" + call}>
-                <IonLabel>{call}</IonLabel>
-                <IonButton slot="end" fill="clear" onClick={() => handleUnblockCallsign(filterModalChannel, call)}>
-                  <IonIcon icon={closeIcon} color="danger" />
-                </IonButton>
-              </IonItem>
-            ))}
-          </IonList>
-          <IonButton expand="block" fill="outline" color="danger" onClick={() => handleClearAllBlocks(filterModalChannel)}>Delete All Callsign Blocks</IonButton>
-
-          <div id="spacer_modal"></div>
-
-          <div className="filter-subgroup-header">
-            <IonText><h3>Text Filters</h3></IonText>
-            <IonButton size="small" fill="clear" onClick={() => openManualTextFilter(filterModalChannel)}>
-              <IonIcon icon={addIcon} />
-            </IonButton>
-          </div>
-          <IonList>
-            {(textFilters[filterModalChannel] || []).map(filter => (
-              <IonItem key={"channel-text-" + filter.id}>
-                <IonLabel>{filter.text} ({filter.matchType === "exact" ? "Exact" : "Consists Of"})</IonLabel>
-                <IonButton slot="end" fill="clear" onClick={() => openEditTextFilter(filterModalChannel, filter)}>
-                  <IonIcon icon={createOutline} />
-                </IonButton>
-                <IonButton slot="end" fill="clear" onClick={() => handleRemoveTextFilter(filterModalChannel, filter.id)}>
-                  <IonIcon icon={closeIcon} color="danger" />
-                </IonButton>
-              </IonItem>
-            ))}
-          </IonList>
-          <IonButton expand="block" fill="outline" color="danger" onClick={() => handleClearAllTextFilters(filterModalChannel)}>Delete All Textfilters</IonButton>
-        </IonContent>
-      </IonModal>
-
-      <IonModal isOpen={isOpenTextFilterModal} onDidDismiss={() => setIsOpenTextFilterModal(false)}>
-        <IonHeader>
-          <IonToolbar>
-            <IonTitle>Filter Text</IonTitle>
-            <IonButtons slot="end">
-              <IonButton onClick={() => setIsOpenTextFilterModal(false)}>Close</IonButton>
-            </IonButtons>
-          </IonToolbar>
-        </IonHeader>
-        <IonContent className="ion-padding">
-          <IonText><h3>Apply To</h3></IonText>
-          <IonRadioGroup value={tfScope} onIonChange={e => setTfScope(e.detail.value)}>
-            <IonItem>
-              <IonLabel>Globally</IonLabel>
-              <IonRadio slot="end" value="GLOBAL" />
-            </IonItem>
-            <IonItem>
-              <IonLabel>{getChannelLabel(tfChannelContext)}</IonLabel>
-              <IonRadio slot="end" value={tfChannelContext} />
-            </IonItem>
-          </IonRadioGroup>
-
-          <div id="spacer_modal"></div>
-
-          <IonText><h3>Match Type</h3></IonText>
-          <IonRadioGroup value={tfMatchType} onIonChange={e => setTfMatchType(e.detail.value)}>
-            <IonItem>
-              <IonLabel>Exact Match</IonLabel>
-              <IonRadio slot="end" value="exact" />
-            </IonItem>
-            <IonItem>
-              <IonLabel>Consists Of</IonLabel>
-              <IonRadio slot="end" value="contains" />
-            </IonItem>
-          </IonRadioGroup>
-
-          <div id="spacer_modal"></div>
-
-          <IonItem>
-            <IonTextarea
-              value={tfText}
-              onIonInput={e => setTfText(e.detail.value ?? "")}
-              autoGrow={true}
-              rows={3}
-              placeholder="Text to filter">
-            </IonTextarea>
-          </IonItem>
-
-          <div id="spacer_modal"></div>
-
-          <IonButton expand="block" onClick={() => applyTextFilter()}>Apply</IonButton>
-        </IonContent>
-      </IonModal>
-
-      <IonModal isOpen={isOpenFavModal} onDidDismiss={() => { setIsOpenFavModal(false); setAddFavText(""); }}>
-        <IonHeader>
-          <IonToolbar>
-            <IonTitle>Favourites</IonTitle>
-            <IonButtons slot="end">
-              <IonButton onClick={() => setIsOpenFavModal(false)}>Close</IonButton>
-            </IonButtons>
-          </IonToolbar>
-        </IonHeader>
-        <IonContent className="ion-padding">
-          <IonItem className="fav-add">
-            <IonInput placeholder="Add Callsign" maxlength={MAX_CHAR_CALLSIGN} value={addFavText} onIonInput={e => setAddFavText((e.detail.value ?? "").toString())}></IonInput>
-            <IonButton slot="end" onClick={() => { addFavCallsign(addFavText); setAddFavText(""); }}>Add</IonButton>
-          </IonItem>
-          <IonList>
-            {favCallsigns.map(call => (
-              <IonItem className="fav-item" key={"fav-" + call} button onClick={() => selectFavCallsign(call)}>
-                <IonIcon className="fav-item-star" icon={starOutline} slot="start" color="warning" />
-                <IonLabel>{call}</IonLabel>
-                <IonButton slot="end" fill="clear" onClick={e => { e.stopPropagation(); removeFavCallsign(call); }}>
-                  <IonIcon className="fav-item-del" icon={closeIcon} color="danger" />
-                </IonButton>
-              </IonItem>
-            ))}
-            {favCallsigns.length === 0 && <IonItem><IonLabel color="medium">No favourites yet</IonLabel></IonItem>}
-          </IonList>
-        </IonContent>
-      </IonModal>
+      <FavouritesModal
+        isOpen={isOpenFavModal}
+        onClose={() => setIsOpenFavModal(false)}
+        favCallsigns={favCallsigns}
+        addFavText={addFavText}
+        setAddFavText={setAddFavText}
+        addFavCallsign={addFavCallsign}
+        removeFavCallsign={removeFavCallsign}
+        selectFavCallsign={selectFavCallsign}
+      />
 
       {activeChatFilter !== null && (
-      <IonFooter>
-        <div className="send-text">
-
-          <div className='input_bar'>
-            {shCallsign &&
-              <div className="textarea_field">
-                <IonItem>
-                  <IonInput
-                    className='custominput'
-                    ref={callsignInputRef}
-                    placeholder='To Callsign'
-                    type='text'
-                    maxlength={MAX_CHAR_CALLSIGN}
-                    onIonInput={(ev) => handleInput(ev)}
-                    disabled={!ble_connected}
-                    value={toCallsign_.current}>
-                  </IonInput>
-                  <IonButton slot="end" fill="clear" disabled={!ble_connected} onClick={() => setIsOpenFavModal(true)}>
-                    <IonIcon className="fav-star" icon={star} color="warning" />
-                  </IonButton>
-                </IonItem>
-              </div>}
-
-            <div className="textarea_field">
-              <IonItem>
-                <IonTextarea 
-                  className='customTextAreaInput'
-                  ref={textAreaInputRef}
-                  autoCorrect='on' 
-                  spellcheck={true} 
-                  autoGrow={false} 
-                  maxlength={MAX_CHAR_TEXTINPUT} 
-                  rows={1}
-                  placeholder='Type Message'
-                  onIonInput={() => updateMsgBytesRef.current()}
-                  disabled={!ble_connected}>
-                </IonTextarea>
-              </IonItem>
-              {/* always rendered, so the footer does not change its height while typing */}
-              <div className={msgBytes > msgMaxBytes ? "byte-counter byte-counter-over" : "byte-counter"}>
-                {msgBytes > 0 ? `${msgBytes} / ${msgMaxBytes} bytes` : ""}
-              </div>
-            </div>
-          </div>
-
-          <div className='send_btn'>
-            <IonIcon slot='end' icon={caretForwardCircle} onClick={() => sendMsg()} {...{ color: ble_connected ? "primary" : "danger" }} size='large'></IonIcon>
-          </div>
-        </div>
-      </IonFooter>
+        <Composer
+          shCallsign={shCallsign}
+          toCallsign={toCallsign_.current}
+          bleConnected={ble_connected}
+          callsignInputRef={callsignInputRef}
+          textAreaInputRef={textAreaInputRef}
+          msgBytes={msgBytes}
+          msgMaxBytes={msgMaxBytes}
+          onCallsignInput={handleInput}
+          onTextInput={() => updateMsgBytesRef.current()}
+          onOpenFavourites={() => setIsOpenFavModal(true)}
+          onSend={() => { void onSend(); }}
+          maxChars={mc5.status.available ? mc5.status.textMax : undefined}
+          attach={activeChatFilter === "DM" && <Mc5Attach status={mc5.status} favCallsigns={favCallsigns} onSend={mc5.sendObject}
+            getPeer={() => (callsignInputRef.current?.value ?? toCallsign_.current).toString().trim().toUpperCase()} />}
+          tools={<>
+            {emcomAvailable(mc5.status) && <EmcomButton priority={priority} onChange={setPriority} disabled={!ble_connected} />}
+            {mc5.canSign && <SignButton on={mc5.sign} hasKey={mc5.hasKey} disabled={!ble_connected} onChange={setSignSwitch} onSetup={openKeys} />}
+            <EmcomBanner priority={priority} target={target} onClear={() => setPriority(0)} />
+          </>}
+        />
       )}
       
     </IonPage>

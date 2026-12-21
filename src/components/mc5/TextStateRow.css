@@ -1,0 +1,15 @@
+.text-state-row { clear: both; box-sizing: border-box; }
+.text-state-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.8rem; font-weight: 600; }
+.text-state-text { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+.text-state-status { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; font-size: 0.85rem; }
+.text-state-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.text-state-buttons button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+  background: transparent;
+  color: inherit;
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  font: inherit;
+}

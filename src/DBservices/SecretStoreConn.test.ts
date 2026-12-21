@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import type { SQLiteConnection } from "@capacitor-community/sqlite";
 
 vi.mock("@capacitor/core", () => ({ Capacitor: { isNativePlatform: () => true } }));
 vi.mock("../utils/LogService", () => ({ default: { log: vi.fn() } }));
@@ -13,8 +14,10 @@ class FakePlugin {
   opened = new Set<string>();
   rows = new Map<string, string>();
   gate: Promise<void> = Promise.resolve();
+  ios = false;
 
   noConn(op: string, name: string): Error {
+    if (this.ios) return new Error("Connection to " + name + " not available"); // CapacitorSQLite.swift
     return new Error(op + ": No available connection for database " + name);
   }
 
@@ -115,6 +118,19 @@ describe("SecretStore connection", () => {
     p.opened.delete("meshcom_secrets");
 
     expect(await SecretStore.get("pin", "dev")).toBe("654321");
+    expect(await SecretStore.get("pin", "dev")).toBe("654321");
+  });
+});
+
+describe("SecretStore connection, iOS wording", () => {
+  it("makes the connection again when the plugin dropped it on the native side", async () => {
+    const { SecretStore } = await load();
+    const p = new FakePlugin();
+    p.ios = true;
+    await SecretStore.setup(p as unknown as SQLiteConnection);
+    await SecretStore.put("pin", "dev", "654321");
+    p.native.delete("meshcom_secrets");
+    p.opened.delete("meshcom_secrets");
     expect(await SecretStore.get("pin", "dev")).toBe("654321");
   });
 });
