@@ -82,6 +82,29 @@
         <dict>
             <key>NSAllowsLocalNetworking</key>
             <true/>
+            <!-- AppLink is plain ws:// (no TLS on the node). Allow it to HAMNET nodes:
+                 ampr.org names and AMPRNet 44.0.0.0/9 + 44.128.0.0/10 (44.192.0.0/10 is no longer AMPRNet).
+                 IP/CIDR exception keys need iOS 17+; older iOS allows IP addresses anyway. -->
+            <key>NSExceptionDomains</key>
+            <dict>
+                <key>ampr.org</key>
+                <dict>
+                    <key>NSIncludesSubdomains</key>
+                    <true/>
+                    <key>NSExceptionAllowsInsecureHTTPLoads</key>
+                    <true/>
+                </dict>
+                <key>44.0.0.0/9</key>
+                <dict>
+                    <key>NSExceptionAllowsInsecureHTTPLoads</key>
+                    <true/>
+                </dict>
+                <key>44.128.0.0/10</key>
+                <dict>
+                    <key>NSExceptionAllowsInsecureHTTPLoads</key>
+                    <true/>
+                </dict>
+            </dict>
         </dict>
 </dict>
 </plist>
