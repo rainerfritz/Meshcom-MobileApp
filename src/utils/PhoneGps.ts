@@ -1,8 +1,6 @@
 
 import { Geolocation } from '@capacitor/geolocation';
 import {useBLE} from '../hooks/BleHandler';
-import ConfigObject from './ConfigObject';
-import GpsDataStore from '../store/GpsData';
 import LogS from './LogService';
 import { classifyGeoError, PhonePosResult } from './GeoError';
 
@@ -10,7 +8,7 @@ import { classifyGeoError, PhonePosResult } from './GeoError';
 
 export function usePhoneGps() {
 
-  const {sendDV, sendTxtCmdNode} = useBLE();
+  const {sendTxtCmdNode} = useBLE();
   
 
   // get current position from GPS

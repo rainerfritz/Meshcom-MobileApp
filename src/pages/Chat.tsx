@@ -1,5 +1,5 @@
 import { IonButton, IonActionSheet, IonContent, IonFab, IonFabButton, IonFooter, IonHeader, IonIcon, IonInput, IonItem, IonList, IonModal, IonNote, IonPage, IonRadio, IonRadioGroup, IonText, IonTitle, IonToolbar, useIonViewDidEnter, useIonViewWillEnter, IonAlert, useIonViewWillLeave, IonButtons, IonLabel, IonTextarea } from '@ionic/react';
-import React,{ useEffect, useRef, useState, createRef } from 'react';
+import React,{ useEffect, useRef, useState } from 'react';
 import {ConfType, MsgType, InfoData} from '../utils/AppInterfaces';
 import {useBLE} from '../hooks/BleHandler';
 import './Chat.css';
@@ -8,7 +8,7 @@ import { DevIDStore } from '../store';
 import { getConfigStore, getDevID, getMsgStore, getPlatformStore } from '../store/Selectors';
 import MsgStore from '../store/MsgStore';
 import ConfigStore from '../store/ConfStore';
-import { checkmark, cloudDoneOutline, cloudOutline, cloudOfflineOutline, caretForwardCircle, settings, mail, arrowBack, volumeHigh, volumeMute, chevronDownCircle, funnel, close as closeIcon, add as addIcon, createOutline, star, starOutline } from 'ionicons/icons';
+import { checkmark, cloudDoneOutline, cloudOutline, cloudOfflineOutline, caretForwardCircle, mail, arrowBack, volumeHigh, volumeMute, chevronDownCircle, funnel, close as closeIcon, add as addIcon, createOutline, star, starOutline } from 'ionicons/icons';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import PlatformStore from '../store/PlatformStore';
 import { Keyboard } from '@capacitor/keyboard';
@@ -53,7 +53,7 @@ const Tab3: React.FC = () => {
   const MIN_CHAR_CALLSIGN = 1;
 
 
-  const {sendDV, updateDevID, sendTxtCmdNode} = useBLE();
+  const {sendDV} = useBLE();
 
 
   // devid from store
@@ -70,9 +70,6 @@ const Tab3: React.FC = () => {
 
   // BLE connected from store
   const ble_connected:boolean = useStoreState(BLEconnStore, getBLEconnStore);
-
-  // reference to text input field
-  const textInputRef = useRef<HTMLIonInputElement>(null);
 
   // reference to the textarea input field
   const textAreaInputRef = useRef<HTMLIonTextareaElement>(null);
@@ -1039,18 +1036,6 @@ const Tab3: React.FC = () => {
     }
   }, [updtFW]);
 
-
-  // handle no Db connection in offline mode - no node connected
-  const handleNoDbConnFilter = () => {
-    setAlHeader("No Database Connection");
-    setAlMsg("Filtering is only available if a node is connected!");
-    setShAlertCard(true);
-  }
-
-
-  const modalDidDismiss = () => {
-    scrollToBottom();
-  }
 
   const handleSegmentChange = async (val: string, isGrp: boolean) => {
     console.log("Chat Filter Change to: " + val);

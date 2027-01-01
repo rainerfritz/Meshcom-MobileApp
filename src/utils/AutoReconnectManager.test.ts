@@ -21,8 +21,8 @@ const DEV = "AA:BB:CC:DD:EE:FF";
 // a probe that returns whatever the test sets
 function setup(probe: () => ReconnectProbe | null, connect: () => Promise<boolean> = async () => true) {
   const mgr = new AutoReconnectManager();
-  const probeFn = vi.fn((_id: string) => probe());
-  const connectFn = vi.fn(async (_id: string) => connect());
+  const probeFn = vi.fn(() => probe());
+  const connectFn = vi.fn(async () => connect());
   mgr.register({ probeFn, connectFn });
   return { mgr, probeFn, connectFn };
 }
