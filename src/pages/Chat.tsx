@@ -36,6 +36,7 @@ import { buildTestMsgs } from '../utils/TestMsgsPosis';
 import { buildChatText, buildTxtFrame, chatDestination, chatTextLength, checkChatText } from '../utils/BleTextFrame';
 import UpdateFW from '../store/UpdtFW';
 import { RECOMMENDED_FW_VERSION } from '../utils/FwVersion';
+import { isSubscribedGroup } from '../utils/MsgFilter';
 import { PN_CONFIRM_TIMEOUT_MS, displayAckState, isOwnPn } from '../utils/PnRetry';
 
 
@@ -606,9 +607,16 @@ const Tab3: React.FC = () => {
       const isFiltered = DatabaseService.isBlocked(notifyMsg_s.fromCall, msgType) || DatabaseService.isTextFiltered(notifyMsg_s.msgTXT, msgType);
 
       if (!isFiltered) {
-        const audioOn = ChatSettingsStore.getRawState().audioFlags[msgType] !== false;
-        const notify_title = "New Message from " + notifyMsg_s.fromCall;
-        notifyMsgUser(notify_title, notifyMsg_s.msgTXT, audioOn);
+        // a node with no group set passes every group to the phone: only alert for groups set on the node.
+        // The message still counts as unseen, so it shows up as new if the group is added later
+        const isForeignGroup = notifyMsg_s.isGrpMsg === 1 && !isSubscribedGroup(notifyMsg_s.grpNum, NodeInfoStore.getRawState().infoData);
+        if (isForeignGroup) {
+          LogS.log(0, "Chat - No notification, group not set on the node: " + notifyMsg_s.grpNum);
+        } else {
+          const audioOn = ChatSettingsStore.getRawState().audioFlags[msgType] !== false;
+          const notify_title = "New Message from " + notifyMsg_s.fromCall;
+          notifyMsgUser(notify_title, notifyMsg_s.msgTXT, audioOn);
+        }
 
         // only counts as "seen" if the chat tab is visible, showing this exact channel, scrolled to the bottom
         const isSeen = thisPageActive.current && isAppActive && msgType === activeChatFilter && isAtBottomRef.current;
