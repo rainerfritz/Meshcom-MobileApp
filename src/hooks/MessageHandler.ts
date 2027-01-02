@@ -34,7 +34,7 @@ import {aprs_pri_symbols} from '../store/AprsSymbols';
 import {hwName} from '../store/HwTable';
 import { format } from "date-fns";
 import { parsePositionPayload, readFrameTrailer, readMsgId, readNodeTimestampMs, decodeFlags } from "../utils/AprsParser";
-import { isForeignDm } from "../utils/MsgFilter";
+import { isForeignDm, isOwnAckText } from "../utils/MsgFilter";
 import { stripPnSuffix } from "../utils/PnRetry";
 import GpsDataStore from '../store/GpsData';
 import { mapMheard } from '../utils/MheardMap';
@@ -573,6 +573,12 @@ export function useMSG() {
                     // a gateway also passes relayed server frames between third parties to the phone - no DM chat entry / notification for those
                     if(isForeignDm(from_callsign_, to_callsign_, node_call_ref.current, isDM_, isGrpMsg_)){
                         LogS.log(0, `Discarding DM not addressed to us: ${from_callsign_} > ${to_callsign_} (own ${node_call_ref.current})`);
+                        return;
+                    }
+
+                    // a gateway passes the ":ackNNN" text from the server on in addition to the 0x41 ack frame - no DM chat entry for it
+                    if(isOwnAckText(msg_text_, from_callsign_, node_call_ref.current, isDM_, isGrpMsg_)){
+                        LogS.log(0, `Discarding ack text from ${from_callsign_}: ${msg_text_}`);
                         return;
                     }
 
